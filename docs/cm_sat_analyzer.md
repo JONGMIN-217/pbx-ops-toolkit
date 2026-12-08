@@ -7,7 +7,7 @@
 ## 사용 범위 (v0.1)
 | 명령 | 판정 내용 |
 |---|---|
-| `list station` | 포트 미할당(X) 내선 |
+| `list station` | 포트 미할당(X) 내선 (정보 등급, 참고용) |
 | `status trunk <그룹>` | in-service 가 아닌 멤버(NE/FE 구분), Mtce Busy, 그룹 전 회선 비정상 |
 | `display alarms` | 미해결(Date Resolved = 00/00/00:00) 알람. MAJOR=심각, MINOR=경고, WARNING=주의 |
 | `list registered-ip-stations` | TCP 소켓 n, 기준 미만 펌웨어(`--min-release`) |

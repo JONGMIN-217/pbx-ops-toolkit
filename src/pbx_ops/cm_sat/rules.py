@@ -24,7 +24,7 @@ def check_stations(records: list[dict]) -> list[Finding]:
         if r["port"] == "X":
             out.append(
                 Finding(
-                    "list station", f"내선 {r['ext']}", "포트", "X", Severity.NOTICE,
+                    "list station", f"내선 {r['ext']}", "포트", "X", Severity.INFO,
                     "포트 미할당(하드웨어 없이 등록된 내선). 미사용이면 정리 대상, 사용 예정이면 포트 할당 필요",
                 )
             )

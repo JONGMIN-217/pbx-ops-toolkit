@@ -9,6 +9,7 @@ def _keys(result):
 def test_station_only(sample):
     r = analyze_text(sample("list_station.txt"))
     assert _keys(r) == {("list station", "내선 21006", "포트")}
+    assert r.findings[0].severity == Severity.INFO  # 사용자 확인: 참고용
     assert any("교차 점검" in n for n in r.notes)
 
 
