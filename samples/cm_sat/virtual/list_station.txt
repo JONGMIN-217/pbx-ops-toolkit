@@ -1,0 +1,24 @@
+# [가상 샘플] list station - 실제 장비 출력 아님
+list station                                                    Page   1
+
+                                     STATIONS
+
+Ext/          Port/   Name/                      Room/      Cv1/ COR/  Cable/
+Hunt-to       Type    Surv GK NN                 Move       Cv2  COS   TN    Jack
+
+21001         S00001  Lobby Phone                           1    1
+              9611                               no              1
+21002         S00002  Sales Team A                          1    1
+              9611                               no              1
+21003         S00003  Sales Team B                          1    1
+              9608                               no              1
+21004         S00004  Meeting Room 1                        1    1
+              9641                               no              1
+21005         S00005  Support Desk                          1    1
+              J179SIP                            no              1
+21006         X       Spare Station                         1    1
+              9611                               no              1
+21007         01A0101 Fax Line                              1    1
+              2500                               no              1
+
+Command successfully completed
