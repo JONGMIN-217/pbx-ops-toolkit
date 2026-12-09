@@ -5,12 +5,13 @@
 | 도구 | 설명 | 상태 |
 |---|---|---|
 | [CM SAT 출력 분석기](docs/cm_sat_analyzer.md) | SAT 출력(list/status/display)을 붙여 넣으면 이상 항목을 표로 정리 | v0.1 (실샘플 보정) |
-| [정기점검 보고서 채우기](docs/report_fill.md) | SAT 출력 분석 결과로 점검 보고서 양식(xlsx)의 Status/Remark 칸 채우기 | v0.1 |
+| [정기점검 보고서 채우기](docs/report_fill.md) | SAT 출력 분석 결과로 점검 보고서 양식(xlsx)의 Status 칸 채우기 | v0.1 |
+| [CM holiday-table 생성기](docs/holiday_table.md) | 공휴일 목록 → 주말 낀 날을 묶어 holiday-table 입력값(15줄 이내) 생성, 현재 테이블과 비교 | v0.1 |
 
 ## 설치
 Python 3.9 이상, 추가 패키지 없음.
 ```bash
-pip install -e .          # cm-sat-analyze, pbx-report-fill 명령 설치
+pip install -e .          # cm-sat-analyze, cm-holiday-table, pbx-report-fill 명령 설치
 pip install pytest        # 테스트할 때만
 ```
 
