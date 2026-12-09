@@ -25,6 +25,7 @@
 - (제외) 업무 캘린더 동기화: 다른 예약 작업으로 이미 운영 중 / 경비 엑셀 입력: 개인 업무라 이 레포 범위 밖
 
 ## 다음 할 일
+- ★ [G] 윈도우 exe 1단계 완료(PR: claude/windows-exe, 파일 분석 3종). 다음: 설계 문서 → SSH 수집기(모의 세션 테스트) → exe 에 collect 명령 추가. 반출 없이 점검 PC 안에서 끝나게
 0. [백로그2] 점검 보고서 채우기 v0.1 완료(PR #3). 다음: display capacity·software version·status health 항목 추가, 표지 날짜. 참고: '점검내역' 시트의 Commend 열(#display alarms 등) 텍스트로 행을 찾아 Status/Remark 칸만 채움. 양식 구조: 표지 / 점검내역(C:구분 D:Item E:Description F:Commend G:Status H:Remark) / CTI / 녹취 시트
 1. ~~[후보A] holiday-table 생성기~~ 완료 (PR #2). 사용자 확인 필요: 설명 칸 글자 수·한글 가능 여부, 12/31~01/01 1줄 입력 가능 여부
 2. [후보B] install_vm.py 자동 수정 — 실파일 없이 규칙 엔진 + 가상 스크립트로 테스트. 규칙은 설정으로 분리해 실파일 받으면 패턴만 보정
@@ -58,6 +59,7 @@
 ## 실행 기록
 | 일시 (KST) | 백로그 | 내용 | PR |
 |---|---|---|---|
+| 2026-12-09 11:35 | G | 통합 명령 pbx-ops(sat/holiday/report) + PyInstaller 윈도우 exe + GitHub Actions 빌드·해시 | (이번 PR) |
 | 2026-12-09 11:10 | 2 | 보고서 기준 반영: Status 는 OK/✓ 만, 알람 칸 항상 OK(MAJOR 는 화면 경고), 이상 항목은 칸 비우고 화면에 사유, Remark 는 --remark 일 때만 | #3 |
 | 2026-12-09 11:00 | 1 | 사용자 기준 반영: 알람은 MAJOR 만 표에 표시(--all-alarms 로 전체) | #1 |
 | 2026-12-09 10:10 | 2 | 점검 보고서 채우기 v0.1: Commend 열로 행 찾기, Status/Remark, 점검 일자, XML 직접 수정(로고 보존), pytest 8건 | #3 |
