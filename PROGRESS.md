@@ -73,7 +73,7 @@
 ## 실행 기록
 | 일시 (KST) | 백로그 | 내용 | PR |
 |---|---|---|---|
-| 2026-12-09 23:27 | G | SSH 수집기 v0.1: 설정(ini, 비밀번호 금지)·조회 명령 제한(SAT list/display/status, 셸 허용 목록)·SAT OSSI 세션(추정)·셸 실행·사이트/날짜 폴더 저장·manifest. exe 에 collect 추가(paramiko 포함). 모의 채널 + 로컬 가짜 SSH 서버 테스트 31건 | (이번 PR) |
+| 2026-12-09 23:27 | G | SSH 수집기 v0.1: 설정(ini, 비밀번호 금지)·조회 명령 제한(SAT list/display/status, 셸 허용 목록)·SAT OSSI 세션(추정)·셸 실행·사이트/날짜 폴더 저장·manifest. exe 에 collect 추가(paramiko 포함). 모의 채널 + 로컬 가짜 SSH 서버 테스트 49건 | #7 |
 | 2026-12-09 11:35 | G | 통합 명령 pbx-ops(sat/holiday/report) + PyInstaller 윈도우 exe + GitHub Actions 빌드·해시 | #5 |
 | 2026-12-09 11:20 | F·G | 입력 형식 다중화·자동 수집 백로그 추가 | #4 |
 | 2026-12-09 11:10 | 2 | 보고서 기준 반영: Status 는 OK/✓ 만, 알람 칸 항상 OK(MAJOR 는 화면 경고), 이상 항목은 칸 비우고 화면에 사유, Remark 는 --remark 일 때만 | #3 |
@@ -83,4 +83,4 @@
 | 2026-12-09 04:30 | 후보A | holiday-table 생성기 v0.1: 주말 브리지 묶음, 연말 분리, 영문 설명 변환, text/csv/md, 2027 공휴일 샘플(13줄), pytest 16건 추가 | #2 (분리) |
 | 2026-12-09 00:45 | - | 실무 자동화 후보 A~E 추가, 다음 할 일 재정렬(holiday-table·install_vm.py 우선) | #1 |
 | 2026-12-09 00:40 | 1 | 사용자 피드백 반영: 포트 X → 정보, 다음 할 일 재정렬(정상 요약·G450 우선) | #1 |
-| 2026-12-09 00:30 | 1 | CM SAT 분석기 v0.1: 4개 명령 파서, 판정 규칙, 교차 점검, md/csv/text 출력, CLI, pytest 30건 | (이번 PR) |
+| 2026-12-09 00:30 | 1 | CM SAT 분석기 v0.1: 4개 명령 파서, 판정 규칙, 교차 점검, md/csv/text 출력, CLI, pytest 30건 | #7 |
