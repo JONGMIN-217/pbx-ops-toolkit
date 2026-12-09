@@ -1,0 +1,82 @@
+"""pbx-report-fill: SAT 출력 분석 결과로 정기점검 보고서 양식을 채운다.
+
+  pbx-report-fill --template 양식.xlsx -o 결과.xlsx --date 2026-12-09 \
+      list_station.txt display_alarms.txt status_trunk.txt
+  pbx-report-fill --template 양식.xlsx --dry-run *.txt      # 바꿀 칸만 확인
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import zipfile
+from pathlib import Path
+
+from ..cm_sat.analyzer import analyze_text
+from .fill import MARKS, Layout, header_value_cells, plan_updates
+from .xlsx import read_cells, sheet_paths, write_copy
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="pbx-report-fill", description="SAT 출력으로 정기점검 보고서 양식을 채웁니다.")
+    p.add_argument("files", nargs="+", help="SAT 출력 텍스트 파일 (여러 개)")
+    p.add_argument("--template", required=True, help="점검 보고서 양식 xlsx (원본은 수정하지 않음)")
+    p.add_argument("-o", "--output", help="결과 xlsx 경로 (기본: 양식이름_작성.xlsx)")
+    p.add_argument("--sheet", default=Layout.sheet, help=f"채울 시트 이름 (기본 {Layout.sheet})")
+    p.add_argument("--date", help="'점검 일자' 머리글 아래 칸에 넣을 날짜 (비어 있을 때만)")
+    p.add_argument("--mark", choices=sorted(MARKS), default="ok", help="이상 없을 때 Status 표시: ok=OK(기본), check=✓")
+    p.add_argument("--remark", action="store_true", help="Remark 칸에 요약(내선 수 등)도 넣기 (기본: 안 넣음, 알람은 항상 안 넣음)")
+    p.add_argument("--dry-run", action="store_true", help="파일을 만들지 않고 바꿀 칸만 출력")
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    texts = []
+    for f in args.files:
+        try:
+            texts.append(Path(f).read_text(encoding="utf-8", errors="replace"))
+        except OSError as e:
+            print(f"파일을 읽을 수 없습니다: {f} ({e})", file=sys.stderr)
+            return 1
+    result = analyze_text("\n".join(texts))
+    if not result.parsed:
+        print("인식한 SAT 출력이 없습니다.", file=sys.stderr)
+        return 1
+
+    layout = Layout(sheet=args.sheet)
+    try:
+        with zipfile.ZipFile(args.template) as z:
+            paths = sheet_paths(z)
+            if layout.sheet not in paths:
+                print(f"시트 '{layout.sheet}' 가 없습니다. 있는 시트: {', '.join(paths)}", file=sys.stderr)
+                return 1
+            cells = read_cells(z, paths[layout.sheet])
+    except (OSError, zipfile.BadZipFile, KeyError) as e:
+        print(f"양식 파일을 열 수 없습니다: {e}", file=sys.stderr)
+        return 1
+
+    updates, warnings = plan_updates(cells, result, layout, MARKS[args.mark], args.remark)
+    if args.date:
+        for coord in header_value_cells(cells, "점검 일자"):
+            if not cells.get(coord, "").strip():
+                updates[coord] = args.date
+
+    for coord, text in sorted(updates.items(), key=lambda kv: (int("".join(c for c in kv[0] if c.isdigit())), kv[0])):
+        print(f"{coord}: {text}")
+    if not updates:
+        print("채울 칸이 없습니다 (Commend 열에 해당 명령이 없거나 이미 값이 있음).")
+    if warnings:
+        print("\n확인 사항 (보고서에는 쓰지 않음)")
+        for w in warnings:
+            print(f"  - {w}")
+    if args.dry_run:
+        return 0
+
+    out = args.output or str(Path(args.template).with_name(Path(args.template).stem + "_작성.xlsx"))
+    if Path(out).resolve() == Path(args.template).resolve():
+        print("결과 파일이 양식 파일과 같습니다. 다른 경로를 주세요.", file=sys.stderr)
+        return 1
+    write_copy(args.template, out, paths[layout.sheet], updates)
+    print(f"저장: {out} ({len(updates)}칸)")
+    return 0

@@ -4,9 +4,9 @@
 
 ## 현재 상태
 - PR은 작업별로 나눈다 (사용자 지시 2026-12-09). 브랜치: `claude/<작업명>`
-  - PR #1 `claude/project-thread-agphk7`: CM SAT 분석기 (실샘플 보정 포함)
+  - PR #1~#3 머지 완료 (SAT 분석기, holiday-table, 점검 보고서 채우기)
   - PR #2 `claude/holiday-table`: holiday-table 생성기
-  - PR #3 (예정) 점검 보고서 채우기
+  - PR #3 `claude/inspection-report`: 점검 보고서 채우기 (PR #1 위에 쌓음 → PR #1 머지 후 base 를 main 으로 변경)
 - 공통 파일(PROGRESS.md, README.md, pyproject.toml)은 PR끼리 충돌할 수 있음 → 먼저 머지된 쪽 기준으로 나머지 PR에 main 을 merge 해서 해결
 - 다음 실행이 할 일: 아래 "다음 할 일" 맨 위부터 1건
 
@@ -39,7 +39,7 @@
 
 ## 다음 할 일
 - ★ [F] export fields / export data 샘플 받으면 형식 판별·파서 추가 (최우선). [G] 자동 수집기: 설계 문서 → SSH 수집기(모의 세션 테스트) → 윈도우 단일 exe 빌드
-0. [백로그2] 점검 보고서 채우기 (PR #3): '점검내역' 시트의 Commend 열(#display alarms 등) 텍스트로 행을 찾아 Status/Remark 칸만 채움. 양식 구조: 표지 / 점검내역(C:구분 D:Item E:Description F:Commend G:Status H:Remark) / CTI / 녹취 시트
+0. [백로그2] 점검 보고서 채우기 v0.1 완료(PR #3). 다음: display capacity·software version·status health 항목 추가, 표지 날짜. 참고: '점검내역' 시트의 Commend 열(#display alarms 등) 텍스트로 행을 찾아 Status/Remark 칸만 채움. 양식 구조: 표지 / 점검내역(C:구분 D:Item E:Description F:Commend G:Status H:Remark) / CTI / 녹취 시트
 1. ~~[후보A] holiday-table 생성기~~ 완료 (PR #2). 사용자 확인 필요: 설명 칸 글자 수·한글 가능 여부, 12/31~01/01 1줄 입력 가능 여부
 2. [후보B] install_vm.py 자동 수정 — 실파일 없이 규칙 엔진 + 가상 스크립트로 테스트. 규칙은 설정으로 분리해 실파일 받으면 패턴만 보정
 3. [백로그1→2] `--format json` + "점검 항목별 정상/이상 요약" 출력 (정기점검은 이상이 드물어 정상 요약이 핵심)
@@ -74,7 +74,9 @@
 | 일시 (KST) | 백로그 | 내용 | PR |
 |---|---|---|---|
 | 2026-12-09 11:20 | F·G | 입력 형식 다중화·자동 수집 백로그 추가 | #4 |
+| 2026-12-09 11:10 | 2 | 보고서 기준 반영: Status 는 OK/✓ 만, 알람 칸 항상 OK(MAJOR 는 화면 경고), 이상 항목은 칸 비우고 화면에 사유, Remark 는 --remark 일 때만 | #3 |
 | 2026-12-09 11:00 | 1 | 사용자 기준 반영: 알람은 MAJOR 만 표에 표시(--all-alarms 로 전체) | #1 |
+| 2026-12-09 10:10 | 2 | 점검 보고서 채우기 v0.1: Commend 열로 행 찾기, Status/Remark, 점검 일자, XML 직접 수정(로고 보존), pytest 8건 | #3 |
 | 2026-12-09 09:40 | 1 | 실샘플 반영: 제목 없는 첫 페이지 판별, list station 토큰 파싱(빈 포트·Hunt-to), 알람 조회옵션 화면 skip·Svc FEB·중복 합치기·MO별 집계·내선 이름 붙이기. PR 분리 | #1 |
 | 2026-12-09 04:30 | 후보A | holiday-table 생성기 v0.1: 주말 브리지 묶음, 연말 분리, 영문 설명 변환, text/csv/md, 2027 공휴일 샘플(13줄), pytest 16건 추가 | #2 (분리) |
 | 2026-12-09 00:45 | - | 실무 자동화 후보 A~E 추가, 다음 할 일 재정렬(holiday-table·install_vm.py 우선) | #1 |
