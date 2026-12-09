@@ -37,7 +37,7 @@
 
 ## 다음 할 일
 - ★ [G] 윈도우 exe 1단계 완료(PR #5, 파일 분석 3종). 다음: 설계 문서 → SSH 수집기(모의 세션 테스트) → exe 에 collect 명령 추가. 반출 없이 점검 PC 안에서 끝나게
-- ★★ [F] 다중 형식 파서 — 진행 중 (브랜치 claude/multi-format)
+- ✅ [F] 다중 형식 파서 완료 (PR: claude/multi-format, 리뷰 대기). 남은 것: export data 다른 항목(trunk-group, route-pattern 등 사용자가 보여 준 목록) 파서, export data extra 열 활용 점검 항목
 0. [백로그2] 점검 보고서 채우기 v0.1 완료(PR #3). 다음: display capacity·software version·status health 항목 추가, 표지 날짜. 참고: '점검내역' 시트의 Commend 열(#display alarms 등) 텍스트로 행을 찾아 Status/Remark 칸만 채움. 양식 구조: 표지 / 점검내역(C:구분 D:Item E:Description F:Commend G:Status H:Remark) / CTI / 녹취 시트
 1. ~~[후보A] holiday-table 생성기~~ 완료 (PR #2). 사용자 확인 필요: 설명 칸 글자 수·한글 가능 여부, 12/31~01/01 1줄 입력 가능 여부
 2. [후보B] install_vm.py 자동 수정 — 실파일 없이 규칙 엔진 + 가상 스크립트로 테스트. 규칙은 설정으로 분리해 실파일 받으면 패턴만 보정
@@ -72,6 +72,7 @@
 ## 실행 기록
 | 일시 (KST) | 백로그 | 내용 | PR |
 |---|---|---|---|
+| 2026-12-09 18:40 | F | 다중 형식: screen/fields/export data 자동 판별, fields(station·alarms·holiday)·export data(station) 파서, 파일별 판별 후 합쳐서 판정, CP949 읽기, 세 형식 결과 동일 확인. pytest 90건 | (이번 PR) |
 | 2026-12-09 11:35 | G | 통합 명령 pbx-ops(sat/holiday/report) + PyInstaller 윈도우 exe + GitHub Actions 빌드·해시 | #5 |
 | 2026-12-09 11:20 | F·G | 입력 형식 다중화·자동 수집 백로그 추가 | #4 |
 | 2026-12-09 11:10 | 2 | 보고서 기준 반영: Status 는 OK/✓ 만, 알람 칸 항상 OK(MAJOR 는 화면 경고), 이상 항목은 칸 비우고 화면에 사유, Remark 는 --remark 일 때만 | #3 |

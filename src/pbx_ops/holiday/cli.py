@@ -12,20 +12,10 @@ import io
 import sys
 from pathlib import Path
 
+from ..textio import read_text_any
 from .core import InputError, build_ranges, compare, describe, parse_holidays, parse_table
 
 WEEKDAY_KO = "월화수목금토일"
-
-
-def read_text_any(path: str) -> str:
-    """UTF-8(BOM 포함) 우선, 안 되면 CP949(윈도우 엑셀 CSV 기본 인코딩)로 읽는다."""
-    data = Path(path).read_bytes()
-    for enc in ("utf-8-sig", "cp949"):
-        try:
-            return data.decode(enc)
-        except UnicodeDecodeError:
-            continue
-    return data.decode("utf-8", errors="replace")
 
 
 def build_parser() -> argparse.ArgumentParser:

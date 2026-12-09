@@ -112,3 +112,11 @@ def test_read_cells_shared_strings(template):
     with zipfile.ZipFile(template) as z:
         cells = read_cells(z, sheet_paths(z)["점검내역"])
     assert cells["F30"] == "#display alarms"
+
+
+def test_fill_with_fields_and_export_data(template, tmp_path):
+    out = tmp_path / "out.xlsx"
+    assert main(["--template", str(template), "-o", str(out),
+                 str(REAL / "export_data" / "station.txt"), str(REAL / "fields" / "display_alarms.txt")]) == 0
+    ws = openpyxl.load_workbook(out)["점검내역"]
+    assert ws["G30"].value == "OK" and ws["G50"].value == "OK"

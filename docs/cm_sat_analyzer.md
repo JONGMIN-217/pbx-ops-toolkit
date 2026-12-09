@@ -13,6 +13,19 @@
 | `list registered-ip-stations` | TCP 소켓 n, 기준 미만 펌웨어(`--min-release`) |
 | 교차 점검 | `list station` 의 IP 단말(포트 S#####) 중 등록 목록에 없는 내선. SIP 단말은 SM 등록이라 제외 |
 
+## 입력 형식 (자동 판별)
+| 형식 | ASA 메뉴 | 판별 기준 |
+|---|---|---|
+| screen | Report → export screen capture to file | 그 외 (화면 배치) |
+| fields | Report → export fields to file | 첫 줄 `날짜 시각 - Report for Voice System name:` + `"값","값"` 줄 |
+| export data | Export data (station) | 첫 줄이 `"Extension","Type","Port",...` 열 이름 |
+
+- fields 는 열 이름이 없어서 **파일 이름**(report_list_station, report_display_alarm 등) → **열 수·값**(알람 등급, 날짜 칸) 순으로 명령을 판별한다.
+- 여러 파일을 넣으면 파일마다 형식을 따로 판별하고, 형식이 섞여도 교차 점검(알람에 내선 이름 붙이기 등)이 된다.
+- 세 형식 모두 같은 레코드로 바뀌므로 판정 결과가 같다 (실샘플로 확인: tests/test_formats.py).
+- export data 의 나머지 열(Native Name, Coverage Path 등)은 레코드의 `extra` 에 보관 → 이후 점검 항목 확장에 사용.
+- 파일 인코딩: UTF-8(BOM 포함) 우선, 안 되면 CP949.
+
 ## 처리 흐름
 ```
 붙여 넣은 텍스트

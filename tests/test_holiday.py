@@ -172,3 +172,11 @@ def test_cp949_csv_from_excel(tmp_path, capsys):
     f.write_bytes("2027-05-05,어린이날\r\n".encode("cp949"))
     assert main([str(f)]) == 0
     assert "어린이날" in capsys.readouterr().out
+
+
+def test_cli_current_with_fields_format(tmp_path, capsys):
+    f = tmp_path / "kr2024.txt"
+    f.write_text(KR_2024, encoding="utf-8")
+    fields = Path(__file__).resolve().parent.parent / "samples" / "cm_sat" / "real" / "fields" / "display_holiday_table_1.txt"
+    assert main([str(f), "--current", str(fields)]) == 0
+    assert "빠짐: 05/15(수) 부처님오신날" in capsys.readouterr().out

@@ -12,7 +12,8 @@ import argparse
 import sys
 from pathlib import Path
 
-from .analyzer import analyze_text
+from ..textio import read_text_any
+from .analyzer import analyze_texts
 from .models import Severity
 from .preprocess import SHORT_TYPES
 from .report import FORMATTERS
@@ -38,16 +39,15 @@ def main(argv: list[str] | None = None) -> int:
         texts = []
         for f in args.files:
             try:
-                texts.append(Path(f).read_text(encoding="utf-8", errors="replace"))
+                texts.append((Path(f).name, read_text_any(f)))
             except OSError as e:
                 print(f"파일을 읽을 수 없습니다: {f} ({e})", file=sys.stderr)
                 return 1
-        text = "\n".join(texts)
     else:
-        text = sys.stdin.read()
+        texts = [("", sys.stdin.read())]
 
     forced = SHORT_TYPES[args.type] if args.type else None
-    result = analyze_text(text, forced, RuleOptions(min_release=args.min_release, all_alarms=args.all_alarms))
+    result = analyze_texts(texts, forced, RuleOptions(min_release=args.min_release, all_alarms=args.all_alarms))
     rendered = FORMATTERS[args.format](result)
 
     if args.output:
