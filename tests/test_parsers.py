@@ -11,7 +11,7 @@ def test_station_parse(sample):
     assert not res.unparsed
     assert len(res.records) == 7
     first = res.records[0]
-    assert first == {"ext": "21001", "port": "S00001", "name": "Lobby Phone", "type": "9611"}
+    assert first == {"ext": "21001", "port": "S00001", "name": "Lobby Phone", "type": "9611", "hunt_to": ""}
     by_ext = {r["ext"]: r for r in res.records}
     assert by_ext["21004"]["name"] == "Meeting Room 1"  # 공백 포함 이름
     assert by_ext["21005"]["type"] == "J179SIP"
@@ -28,6 +28,7 @@ def test_station_hunt_to_on_second_line_is_not_new_record():
     res = station.parse(lines)
     assert len(res.records) == 1
     assert res.records[0]["type"] == "9611"
+    assert res.records[0]["hunt_to"] == "21009"
 
 
 def test_trunk_parse(sample):

@@ -43,7 +43,17 @@ SHORT_TYPES: dict[str, str] = {
 
 _PAGE_SUFFIX = re.compile(r"\s+Page\s+\d+(\s+of\s+\d+)?\s*$", re.I)
 _CMD_ECHO = re.compile(r"^\s*(?:command:\s*)?(list|status|display)\s+([\w-]+)\s*(.*)$", re.I)
+# 제목 없이 열 머리글만 있는 경우(리포트 내보내기 첫 페이지 등) 머리글로 명령 판별
+HEADER_SIGNATURES: list[tuple[re.Pattern, str]] = [
+    (re.compile(r"^\s*Ext/\s+Port/\s+Name/"), "list station"),
+    (re.compile(r"^\s*Port\s+(Mtce|Maintenance)\s+On\b"), "display alarms"),
+    (re.compile(r"^\s*The following options control which alarms", re.I), "display alarms"),  # 조회 옵션 화면
+    (re.compile(r"^\s*Member\s+Port\s+Service State"), "status trunk"),
+    (re.compile(r"^\s*Station Ext\s+Set Type/"), "list registered-ip-stations"),
+]
+
 _NOISE = [
+    re.compile(r"Voice System name:", re.I),
     re.compile(r"command successfully completed", re.I),
     re.compile(r"press\s+CANCEL\s+to\s+quit", re.I),
     re.compile(r"^\s*Page\s+\d+(\s+of\s+\d+)?\s*$", re.I),
@@ -103,6 +113,9 @@ def split_sections(text: str, forced_command: str | None = None) -> list[Section
             args = pending_args if current is not None and current.command == title_cmd else ""
             current = start(title_cmd, args)
             continue
+        sig_cmd = next((cmd for pat, cmd in HEADER_SIGNATURES if pat.match(line)), None)
+        if sig_cmd and (current is None or current.command != sig_cmd):
+            current = start(sig_cmd, "")
         if current is None:
             if forced_command:
                 current = start(forced_command, "")

@@ -62,19 +62,52 @@ def check_trunks(records: list[dict]) -> list[Finding]:
 # ---------------------------------------------------------------- display alarms
 _ALARM_SEV = {"MAJOR": Severity.CRITICAL, "MINOR": Severity.WARNING, "WARNING": Severity.NOTICE}
 
+# MO(Maintenance Name)별 확인 안내. 일반적인 안내이며 현장 기준으로 보정한다.
+MO_HINTS = {
+    "DIG-IP-S": "IP 단말 미등록/통신 불가. 단말 전원·네트워크·로그인 확인 (status station)",
+    "H323-SGR": "H.323 시그널링 그룹 상태 확인 (status signaling-group)",
+    "PLAT-ALM": "서버 플랫폼 알람. 서버 로그·SMI 알람 확인",
+    "MG-DS1": "게이트웨이 E1/T1 보드. 회선 연결·클럭 확인 (status trunk, show faults)",
+    "MG-ANA": "게이트웨이 아날로그 보드. 보드·포트 상태 확인",
+    "CO-TRK": "CO 트렁크 멤버 (Alt Name = 그룹/멤버). status trunk 로 상태 확인",
+    "SEC-CDR": "CDR 관련 알람. CDR 링크 상태 확인 (status cdr-link)",
+}
 
-def check_alarms(records: list[dict]) -> list[Finding]:
-    out = []
+
+def check_alarms(records: list[dict], ext_names: dict[str, str] | None = None) -> list[Finding]:
+    """미해결 알람. 같은 알람이 여러 줄이면 1행으로 합치고 건수를 적는다."""
+    ext_names = ext_names or {}
+    grouped: dict[tuple, list[dict]] = {}
     for r in records:
         if not r["active"]:
             continue
-        port = r["port"] or "-"
-        target = f"{r['maint']} @ {port}"
-        ack = "확인(ack)됨" if r["ack"] else "미확인"
-        svc = f", 서비스 {r['svc_state']}" if r["svc_state"] else ""
-        out.append(Finding("display alarms", target, "미해결 알람", r["type"], _ALARM_SEV[r["type"]],
-                           f"발생 {r['alarmed']}, {ack}{svc}. 해당 MO 의 error log·test 결과 확인"))
+        key = (r["port"], r["maint"], r["alt"], r["type"], r["svc_state"], r["alarmed"])
+        grouped.setdefault(key, []).append(r)
+    out = []
+    for (port, maint, alt, typ, svc, alarmed), rows in grouped.items():
+        target = f"{maint} @ {port or '-'}"
+        if alt:
+            who = ext_names.get(alt)
+            target += f" (내선 {alt}{' ' + who if who else ''})" if alt.isdigit() else f" ({alt})"
+        ack = "확인(ack)됨" if any(r["ack"] for r in rows) else "미확인"
+        svc_txt = f", 서비스 {svc}" if svc else ""
+        dup = f", 동일 {len(rows)}건" if len(rows) > 1 else ""
+        hint = MO_HINTS.get(maint, "해당 MO 의 error log·test 결과 확인")
+        out.append(Finding("display alarms", target, "미해결 알람", typ, _ALARM_SEV[typ],
+                           f"발생 {alarmed}, {ack}{svc_txt}{dup}. {hint}"))
     return out
+
+
+def alarm_summary(records: list[dict]) -> str:
+    """MO별 미해결 알람 집계 (예: DIG-IP-S WARNING 13건)."""
+    counts: dict[tuple[str, str], int] = {}
+    for r in records:
+        if r["active"]:
+            k = (r["maint"], r["type"])
+            counts[k] = counts.get(k, 0) + 1
+    order = {"MAJOR": 0, "MINOR": 1, "WARNING": 2}
+    items = sorted(counts.items(), key=lambda kv: (order[kv[0][1]], -kv[1]))
+    return ", ".join(f"{m} {t} {n}건" for (m, t), n in items)
 
 
 # ---------------------------------------------------------------- list registered-ip-stations

@@ -9,6 +9,7 @@ from .parsers import PARSERS
 from .preprocess import split_sections
 from .rules import (
     RuleOptions,
+    alarm_summary,
     check_alarms,
     check_registered,
     check_stations,
@@ -52,7 +53,11 @@ def analyze_text(text: str, forced_command: str | None = None, opts: RuleOptions
     if "status trunk" in p:
         result.findings += check_trunks(p["status trunk"].records)
     if "display alarms" in p:
-        result.findings += check_alarms(p["display alarms"].records)
+        ext_names = {r["ext"]: r["name"] for r in p["list station"].records} if "list station" in p else {}
+        result.findings += check_alarms(p["display alarms"].records, ext_names)
+        summary = alarm_summary(p["display alarms"].records)
+        if summary:
+            result.notes.append(f"미해결 알람 MO별: {summary}")
     if "list registered-ip-stations" in p:
         result.findings += check_registered(p["list registered-ip-stations"].records, opts)
     if "list station" in p and "list registered-ip-stations" in p:

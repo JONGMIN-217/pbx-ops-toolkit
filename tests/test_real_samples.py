@@ -1,0 +1,64 @@
+"""실샘플(마스킹본) 회귀 테스트. 실제 출력 형식이 바뀌지 않았는지 지킨다."""
+
+from pathlib import Path
+
+from pbx_ops.cm_sat import Severity, analyze_text
+from pbx_ops.cm_sat.parsers import alarms, station
+from pbx_ops.cm_sat.preprocess import split_sections
+
+REAL = Path(__file__).resolve().parent.parent / "samples" / "cm_sat" / "real"
+
+
+def _read(name):
+    return (REAL / name).read_text(encoding="utf-8")
+
+
+def test_station_detected_without_title():
+    secs = split_sections(_read("list_station.txt"))
+    assert [s.command for s in secs] == ["list station"]
+
+
+def test_station_real_parse():
+    res = station.parse(split_sections(_read("list_station.txt"))[0].lines)
+    assert not res.unparsed
+    assert len(res.records) == 25
+    by = {r["ext"]: r for r in res.records}
+    assert by["5001"] == {"ext": "5001", "port": "001V406", "name": "", "type": "CallrID", "hunt_to": ""}
+    assert by["5002"]["port"] == "" and by["5002"]["name"] == "test" and by["5002"]["type"] == "virtual"
+    assert by["5004"]["port"] == "" and by["5004"]["name"] == "" and by["5004"]["type"] == "XMOBILE"
+    assert by["5005"]["port"] == "S000007" and by["5005"]["name"] == "User 01"
+    assert by["5018"]["hunt_to"] == "5009" and by["5018"]["type"] == "9611"
+    assert by["5021"]["name"] == "(Fax) 0X-XXXX-XXXX"
+    assert by["5024"]["name"] == "" and by["5024"]["type"] == "9608"
+
+
+def test_alarms_real_parse():
+    secs = split_sections(_read("display_alarms.txt"))
+    assert [s.command for s in secs] == ["display alarms"]
+    res = alarms.parse(secs[0].lines)
+    assert not res.unparsed
+    assert len(res.records) == 23
+    first = res.records[0]
+    assert (first["port"], first["maint"], first["type"], first["ack"]) == ("SERVER", "PLAT-ALM", "MAJOR", "y")
+    sgr = res.records[1]
+    assert sgr["svc_state"] == "FEB" and sgr["ack"] == ""
+    no_port = [r for r in res.records if r["maint"] == "SEC-CDR"]
+    assert len(no_port) == 2 and no_port[0]["port"] == ""
+
+
+def test_real_combined_analysis():
+    text = _read("list_station.txt") + "\n" + _read("display_alarms.txt")
+    r = analyze_text(text)
+    alarm_rows = [f for f in r.findings if f.command == "display alarms"]
+    # 23줄 중 중복 2쌍(SEC-CDR, CO-TRK)은 1행으로 합쳐짐
+    assert len(alarm_rows) == 21
+    assert alarm_rows[0].severity == Severity.CRITICAL and alarm_rows[0].value == "MAJOR"
+    # DIG-IP-S 알람에 station 이름이 붙음
+    assert any(f.target == "DIG-IP-S @ S000051 (내선 5016 User 11)" for f in alarm_rows)
+    co = [f for f in alarm_rows if f.target.startswith("CO-TRK")]
+    assert len(co) == 1 and "동일 2건" in co[0].reason and "(0002/0001)" in co[0].target
+    assert any(n.startswith("미해결 알람 MO별: PLAT-ALM MAJOR 1건, DIG-IP-S WARNING 13건") for n in r.notes)
+    # 포트 X 내선은 정보 등급
+    x = [f for f in r.findings if f.command == "list station"]
+    assert [(f.target, f.severity) for f in x] == [("내선 5003", Severity.INFO)]
+    assert not any("해석하지 못한" in n for n in r.notes)
