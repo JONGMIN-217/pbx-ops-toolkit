@@ -32,8 +32,14 @@ def test_whole_trunk_group_down():
     assert ("status trunk", "트렁크 그룹 2", "그룹 전체") in _keys(r)
 
 
-def test_alarms_only_active(sample):
+def test_alarms_major_only_by_default(sample):
     r = analyze_text(sample("display_alarms.txt"))
+    assert [f.value for f in r.findings] == ["MAJOR"]
+    assert any("--all-alarms" in n for n in r.notes)
+
+
+def test_alarms_only_active(sample):
+    r = analyze_text(sample("display_alarms.txt"), opts=RuleOptions(all_alarms=True))
     assert [f.value for f in r.findings] == ["MAJOR", "MINOR", "WARNING"]
     assert [f.severity for f in r.findings] == [Severity.CRITICAL, Severity.WARNING, Severity.NOTICE]
 

@@ -5,6 +5,7 @@ from pathlib import Path
 from pbx_ops.cm_sat import Severity, analyze_text
 from pbx_ops.cm_sat.parsers import alarms, station
 from pbx_ops.cm_sat.preprocess import split_sections
+from pbx_ops.cm_sat.rules import RuleOptions
 
 REAL = Path(__file__).resolve().parent.parent / "samples" / "cm_sat" / "real"
 
@@ -48,7 +49,9 @@ def test_alarms_real_parse():
 
 def test_real_combined_analysis():
     text = _read("list_station.txt") + "\n" + _read("display_alarms.txt")
-    r = analyze_text(text)
+    major = [f for f in analyze_text(text).findings if f.command == "display alarms"]
+    assert [f.target for f in major] == ["PLAT-ALM @ SERVER"]  # 기본은 MAJOR 만
+    r = analyze_text(text, opts=RuleOptions(all_alarms=True))
     alarm_rows = [f for f in r.findings if f.command == "display alarms"]
     # 23줄 중 중복 2쌍(SEC-CDR, CO-TRK)은 1행으로 합쳐짐
     assert len(alarm_rows) == 21

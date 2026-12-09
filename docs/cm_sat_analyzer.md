@@ -9,7 +9,7 @@
 |---|---|
 | `list station` | 포트 미할당(X) 내선 (정보 등급, 참고용) |
 | `status trunk <그룹>` | in-service 가 아닌 멤버(NE/FE 구분), Mtce Busy, 그룹 전 회선 비정상 |
-| `display alarms` | 미해결(Date Resolved = 00/00/00:00) 알람. MAJOR=심각, MINOR=경고, WARNING=주의 |
+| `display alarms` | 미해결(Date Resolved = 00/00/00:00) 알람. 기본은 MAJOR(심각)만 표에 표시, `--all-alarms` 로 MINOR=경고·WARNING=주의 포함. MO별 집계는 항상 참고에 표시 |
 | `list registered-ip-stations` | TCP 소켓 n, 기준 미만 펌웨어(`--min-release`) |
 | 교차 점검 | `list station` 의 IP 단말(포트 S#####) 중 등록 목록에 없는 내선. SIP 단말은 SM 등록이라 제외 |
 
