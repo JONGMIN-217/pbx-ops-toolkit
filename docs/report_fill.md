@@ -11,17 +11,23 @@ pbx-report-fill --template 양식.xlsx --dry-run *.txt    # 바꿀 칸만 확인
 ```
 
 ## 채우는 칸 (v0.1)
-`점검내역` 시트에서 **Commend(F) 열의 글자**로 행을 찾아 **Status(G)·Remark(H)** 를 채운다. 양식마다 행 번호가 달라도 된다.
+`점검내역` 시트에서 **Commend(F) 열의 글자**로 행을 찾아 **Status(G)** 를 채운다. 양식마다 행 번호가 달라도 된다.
 
-| Commend 열에 있는 글자 | 넣는 출력 | Status | Remark 예 |
+현장 기준 (2026-12-09 사용자 확인)
+- Status 는 '정상' 같은 글자 대신 **OK**(기본) 또는 **✓**(`--mark check`)만 쓴다.
+- 알람: MAJOR 가 아닌 알람은 보고하지 않는다. MAJOR 도 현장에서 해결하고 보고서에는 쓰지 않는다.
+  → 알람 칸은 OK, MAJOR 가 있으면 **화면에만** "현장에서 해결 후 작성" 경고.
+- 그 외 항목에 이상이 있으면 칸을 **비워 두고** 화면에 사유를 보여 준다 (사람이 확인 후 작성).
+
+| Commend 열에 있는 글자 | 넣는 출력 | 이상 없을 때 | 이상 있을 때 |
 |---|---|---|---|
-| `display alarms` | display alarms | 정상 / 확인 필요 (미해결 N건) | 미해결 23건: PLAT-ALM MAJOR 1건, DIG-IP-S WARNING 13건 … |
-| `status station` | list station (+ list registered-ip-stations) | 정상 / 확인 필요 (N건) | 내선 25개 (IP 18, 포트 미할당 1) |
-| `list trunk-group` | status trunk | 정상 / 확인 필요 (N건) | 멤버 6개 중 비정상 2 |
+| `display alarms` | display alarms | OK | OK + 화면 경고(MAJOR) |
+| `status station` | list station (+ list registered-ip-stations) | OK | 비워 둠 + 화면 사유 |
+| `list trunk-group` | status trunk | OK | 비워 둠 + 화면 사유 |
 
+- `--remark`: Remark(H) 칸에 요약(내선 25개 (IP 18) 등)도 넣는다. 알람 칸은 항상 비운다.
 - `점검 일자` 머리글 아래 칸에 `--date` 값.
 - **이미 값이 있는 칸은 건드리지 않는다.** 해당 출력이 없는 항목도 비워 둔다.
-- 포트 미할당(정보 등급)은 '정상'으로 본다.
 
 ## 양식 보존
 openpyxl 로 저장하면 양식의 그림(wmf 로고)이 빠지는 문제가 있어, xlsx 안의 해당 시트 XML 셀만 고치고

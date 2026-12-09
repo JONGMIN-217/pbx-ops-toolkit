@@ -13,7 +13,7 @@ import zipfile
 from pathlib import Path
 
 from ..cm_sat.analyzer import analyze_text
-from .fill import Layout, header_value_cells, plan_updates
+from .fill import MARKS, Layout, header_value_cells, plan_updates
 from .xlsx import read_cells, sheet_paths, write_copy
 
 
@@ -24,6 +24,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-o", "--output", help="결과 xlsx 경로 (기본: 양식이름_작성.xlsx)")
     p.add_argument("--sheet", default=Layout.sheet, help=f"채울 시트 이름 (기본 {Layout.sheet})")
     p.add_argument("--date", help="'점검 일자' 머리글 아래 칸에 넣을 날짜 (비어 있을 때만)")
+    p.add_argument("--mark", choices=sorted(MARKS), default="ok", help="이상 없을 때 Status 표시: ok=OK(기본), check=✓")
+    p.add_argument("--remark", action="store_true", help="Remark 칸에 요약(내선 수 등)도 넣기 (기본: 안 넣음, 알람은 항상 안 넣음)")
     p.add_argument("--dry-run", action="store_true", help="파일을 만들지 않고 바꿀 칸만 출력")
     return p
 
@@ -54,7 +56,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"양식 파일을 열 수 없습니다: {e}", file=sys.stderr)
         return 1
 
-    updates = plan_updates(cells, result, layout)
+    updates, warnings = plan_updates(cells, result, layout, MARKS[args.mark], args.remark)
     if args.date:
         for coord in header_value_cells(cells, "점검 일자"):
             if not cells.get(coord, "").strip():
@@ -64,6 +66,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{coord}: {text}")
     if not updates:
         print("채울 칸이 없습니다 (Commend 열에 해당 명령이 없거나 이미 값이 있음).")
+    if warnings:
+        print("\n확인 사항 (보고서에는 쓰지 않음)")
+        for w in warnings:
+            print(f"  - {w}")
     if args.dry_run:
         return 0
 

@@ -58,17 +58,29 @@ def test_fill_end_to_end(template, tmp_path, capsys):
     args = ["--template", str(template), "-o", str(out), "--date", "2026-12-09",
             str(REAL / "list_station.txt"), str(REAL / "display_alarms.txt"), str(VIRTUAL / "status_trunk.txt")]
     assert main(args) == 0
-    wb = openpyxl.load_workbook(out)
-    ws = wb["점검내역"]
-    assert ws["G30"].value == "확인 필요 (23건)"
-    assert ws["H30"].value.startswith("미해결 23건: PLAT-ALM MAJOR 1건, DIG-IP-S WARNING 13건")
-    assert ws["G50"].value == "정상"
-    assert ws["H50"].value == "내선 25개 (IP 18, 포트 미할당 1)"
-    assert ws["G52"].value == "확인 필요 (3건)"
+    printed = capsys.readouterr().out
+    ws = openpyxl.load_workbook(out)["점검내역"]
+    # 알람: 보고서에는 OK 만, MAJOR 는 화면에만 경고
+    assert ws["G30"].value == "OK" and ws["H30"].value is None
+    assert "MAJOR 알람 PLAT-ALM @ SERVER" in printed
+    # 내선: 이상 없음(포트 미할당은 정보) → OK, Remark 는 기본으로 안 넣음
+    assert ws["G50"].value == "OK" and ws["H50"].value is None
+    # 트렁크(가상 샘플, OOS 포함): 칸 비워 두고 화면에 사유
+    assert ws["G52"].value is None
+    assert "G52 칸은 비워 둠" in printed and "0001/004" in printed
     assert ws["G39"].value is None  # 시그널링 그룹 행은 건드리지 않음
-    assert ws["G53"].value is None and ws["H53"].value == "기존 메모"  # 해당 없음·기존 값 유지
+    assert ws["G53"].value is None and ws["H53"].value == "기존 메모"
     assert ws["H10"].value == "2026-12-09"
     assert ws["G10"].value == "고객사명"
+
+
+def test_check_mark_and_remark_option(template, tmp_path):
+    out = tmp_path / "out.xlsx"
+    main(["--template", str(template), "-o", str(out), "--mark", "check", "--remark",
+          str(REAL / "list_station.txt"), str(REAL / "display_alarms.txt")])
+    ws = openpyxl.load_workbook(out)["점검내역"]
+    assert ws["G30"].value == "✓" and ws["H30"].value is None  # 알람 Remark 는 항상 비움
+    assert ws["G50"].value == "✓" and ws["H50"].value == "내선 25개 (IP 18, 포트 미할당 1)"
 
 
 def test_other_parts_unchanged(template, tmp_path):
@@ -84,7 +96,7 @@ def test_other_parts_unchanged(template, tmp_path):
 
 def test_dry_run_writes_nothing(template, tmp_path, capsys):
     assert main(["--template", str(template), "--dry-run", str(REAL / "display_alarms.txt")]) == 0
-    assert "G30: 확인 필요 (23건)" in capsys.readouterr().out
+    assert "G30: OK" in capsys.readouterr().out
     assert not list(tmp_path.glob("*_작성.xlsx"))
 
 
