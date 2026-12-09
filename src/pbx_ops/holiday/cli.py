@@ -17,6 +17,17 @@ from .core import InputError, build_ranges, compare, describe, parse_holidays, p
 WEEKDAY_KO = "월화수목금토일"
 
 
+def read_text_any(path: str) -> str:
+    """UTF-8(BOM 포함) 우선, 안 되면 CP949(윈도우 엑셀 CSV 기본 인코딩)로 읽는다."""
+    data = Path(path).read_bytes()
+    for enc in ("utf-8-sig", "cp949"):
+        try:
+            return data.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return data.decode("utf-8", errors="replace")
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="cm-holiday-table", description="공휴일 목록으로 CM holiday-table 입력값을 만듭니다.")
     p.add_argument("file", nargs="?", help="공휴일 목록 파일 (없으면 표준입력)")
@@ -90,7 +101,7 @@ def render_md(rows) -> str:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        text = Path(args.file).read_text(encoding="utf-8") if args.file else sys.stdin.read()
+        text = read_text_any(args.file) if args.file else sys.stdin.read()
     except OSError as e:
         print(f"파일을 읽을 수 없습니다: {e}", file=sys.stderr)
         return 1
@@ -116,7 +127,7 @@ def main(argv: list[str] | None = None) -> int:
                 "md": lambda: render_md(rows)}[args.format]()
     if args.current:
         try:
-            rendered += render_compare(Path(args.current).read_text(encoding="utf-8", errors="replace"), holidays)
+            rendered += render_compare(read_text_any(args.current), holidays)
         except OSError as e:
             print(f"현재 테이블 파일을 읽을 수 없습니다: {e}", file=sys.stderr)
             return 1

@@ -13,6 +13,13 @@
 
 2027년 공휴일(24일)은 13줄로 묶인다. `--drop-weekend-only`를 주면 일요일 현충일처럼 주말에만 걸친 줄을 빼서 12줄이 된다.
 
+## 설치 (처음 한 번)
+- 맥: 터미널에서 `git clone https://github.com/JONGMIN-217/pbx-ops-toolkit.git` → `cd pbx-ops-toolkit` → `pip3 install -e .`
+- 윈도우: python.org 에서 Python 설치("Add python.exe to PATH" 체크) → GitHub 에서 Code → Download ZIP, 압축 해제
+  → 그 폴더 탐색기 주소창에 `powershell` 입력 → `pip install -e .`
+- 이후 맥·윈도우 모두 `cm-holiday-table` 명령으로 실행 (윈도우 경로는 `samples\holiday\kr_2027.txt` 처럼 역슬래시)
+- 공휴일 목록은 메모장(UTF-8) 또는 엑셀 CSV(CP949) 모두 읽음
+
 ## 사용
 ```bash
 cm-holiday-table samples/holiday/kr_2027.txt                 # 화면 입력용 표

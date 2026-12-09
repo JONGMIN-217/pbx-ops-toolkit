@@ -165,3 +165,10 @@ def test_cli_current_option(tmp_path, capsys):
 def test_desc_option(capsys):
     main([str(SAMPLE), "--desc"])
     assert "Seollal" in capsys.readouterr().out
+
+
+def test_cp949_csv_from_excel(tmp_path, capsys):
+    f = tmp_path / "excel.csv"
+    f.write_bytes("2027-05-05,어린이날\r\n".encode("cp949"))
+    assert main([str(f)]) == 0
+    assert "어린이날" in capsys.readouterr().out
