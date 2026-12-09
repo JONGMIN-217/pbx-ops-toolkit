@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+.venv/
+# 실제 장비 원본 출력은 절대 커밋하지 않는다 (마스킹본만 samples/ 에)
+raw/
+*.raw.txt

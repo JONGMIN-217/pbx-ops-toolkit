@@ -1,0 +1,14 @@
+# [가상 샘플] display alarms - 실제 장비 출력 아님
+display alarms                                                  Page   1
+
+                                 ALARM REPORT
+
+Port      Maintenance On  Alt          Alarm   Svc   Ack?  Date        Date
+          Name        Brd? Name        Type    State 1 2   Alarmed     Resolved
+
+001V1     MG-DS1      y                MAJOR         y     12/08/07:15 00/00/00:00
+          IP-SVR      n                MINOR   RDY         12/08/09:30 00/00/00:00
+001V104   CO-TRK      n                WARNING OUT         12/07/22:10 00/00/00:00
+01A0101   ANL-LINE    n                MINOR   IN    y     12/06/11:02 12/06/11:40
+
+Command successfully completed

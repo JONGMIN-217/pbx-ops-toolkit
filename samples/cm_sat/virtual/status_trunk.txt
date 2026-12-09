@@ -1,0 +1,16 @@
+# [가상 샘플] status trunk 1 - 실제 장비 출력 아님
+status trunk 1                                                  Page   1
+
+                              TRUNK GROUP STATUS
+
+Member   Port     Service State       Mtce Connected Ports
+                                      Busy
+
+0001/001 001V101  in-service/idle     no
+0001/002 001V102  in-service/active   no   S00002
+0001/003 001V103  in-service/idle     yes
+0001/004 001V104  out-of-service-NE   no
+0001/005 001V105  OOS/FE-idle         no
+0001/006 001V106  in-service/idle     no
+
+Command successfully completed

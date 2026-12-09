@@ -1,0 +1,18 @@
+# [가상 샘플] list registered-ip-stations - 실제 장비 출력 아님
+list registered-ip-stations                                     Page   1
+
+                            REGISTERED IP STATIONS
+
+Station Ext    Set Type/   Prod ID/   TCP  Station IP Address/            Net
+or Orig Port   Net Rgn     Release    Skt  Gatekeeper IP Address          Rgn
+
+21001          9611        IP_Phone   y    192.0.2.11                     1
+               1           6.8502          198.51.100.10
+21002          9611        IP_Phone   y    192.0.2.12                     1
+               1           6.8502          198.51.100.10
+21003          9608        IP_Phone   n    192.0.2.13                     1
+               1           6.8502          198.51.100.10
+21004          9641        IP_Phone   y    192.0.2.14                     1
+               1           6.6302          198.51.100.10
+
+Command successfully completed
