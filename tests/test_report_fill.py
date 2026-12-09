@@ -1,0 +1,114 @@
+import zipfile
+from pathlib import Path
+
+import pytest
+
+from pbx_ops.report_fill.cli import main
+from pbx_ops.report_fill.xlsx import read_cells, set_cells, sheet_paths
+
+openpyxl = pytest.importorskip("openpyxl")  # 테스트용 양식 생성에만 사용 (도구 자체는 표준 라이브러리만)
+
+ROOT = Path(__file__).resolve().parent.parent
+REAL = ROOT / "samples" / "cm_sat" / "real"
+VIRTUAL = ROOT / "samples" / "cm_sat" / "virtual"
+
+
+@pytest.fixture
+def template(tmp_path):
+    """정기점검 양식과 같은 열 배치의 일반 양식 (고객사 정보 없음)."""
+    wb = openpyxl.Workbook()
+    wb.active.title = "표지"
+    ws = wb.create_sheet("점검내역")
+    ws["G9"], ws["H9"] = "고객사", "점검 일자"
+    ws["G10"] = "고객사명"
+    for col, v in zip("CDEFGH", ["*", "Item", "Description", "Commend", "Status", "Remark"]):
+        ws[f"{col}13"] = v
+    rows = {
+        30: ("A", "Alarms", "Service Alarms", "#display alarms"),
+        39: ("U", "PBX - Session Manager Link Status", "", "#test singnaling-group N, #status trunk-group N"),
+        50: ("A", "Extension", "내선번호 상태 확인", "#status station"),
+        52: ("A", "Trunk", "회선 상태 확인", "#list trunk-group N, #status trunk-group N"),
+        53: ("A", "COR", "COR 상태 확인", "#list cor"),
+    }
+    for r, vals in rows.items():
+        for col, v in zip("CDEF", vals):
+            ws[f"{col}{r}"] = v
+    ws["H53"] = "기존 메모"
+    ws["G50"].number_format = "@"  # 값 없는 서식 셀
+    path = tmp_path / "template.xlsx"
+    wb.save(path)
+    return path
+
+
+def test_set_cells_replace_and_insert():
+    xml = '<sheetData><row r="5"><c r="C5" s="1"/><c r="G5" s="3"/><c r="J5" t="s"><v>0</v></c></row></sheetData>'
+    out = set_cells(xml, {"G5": "정상 <ok> & 확인", "H5": "메모"})
+    assert '<c r="G5" s="3" t="inlineStr"><is><t xml:space="preserve">정상 &lt;ok&gt; &amp; 확인</t></is></c>' in out
+    # H5 는 G5 와 J5 사이에 들어가야 함
+    assert out.index('r="G5"') < out.index('r="H5"') < out.index('r="J5"')
+
+
+def test_set_cells_missing_row():
+    with pytest.raises(ValueError):
+        set_cells('<sheetData><row r="1"/></sheetData>', {"A9": "x"})
+
+
+def test_fill_end_to_end(template, tmp_path, capsys):
+    out = tmp_path / "out.xlsx"
+    args = ["--template", str(template), "-o", str(out), "--date", "2026-12-09",
+            str(REAL / "list_station.txt"), str(REAL / "display_alarms.txt"), str(VIRTUAL / "status_trunk.txt")]
+    assert main(args) == 0
+    printed = capsys.readouterr().out
+    ws = openpyxl.load_workbook(out)["점검내역"]
+    # 알람: 보고서에는 OK 만, MAJOR 는 화면에만 경고
+    assert ws["G30"].value == "OK" and ws["H30"].value is None
+    assert "MAJOR 알람 PLAT-ALM @ SERVER" in printed
+    # 내선: 이상 없음(포트 미할당은 정보) → OK, Remark 는 기본으로 안 넣음
+    assert ws["G50"].value == "OK" and ws["H50"].value is None
+    # 트렁크(가상 샘플, OOS 포함): 칸 비워 두고 화면에 사유
+    assert ws["G52"].value is None
+    assert "G52 칸은 비워 둠" in printed and "0001/004" in printed
+    assert ws["G39"].value is None  # 시그널링 그룹 행은 건드리지 않음
+    assert ws["G53"].value is None and ws["H53"].value == "기존 메모"
+    assert ws["H10"].value == "2026-12-09"
+    assert ws["G10"].value == "고객사명"
+
+
+def test_check_mark_and_remark_option(template, tmp_path):
+    out = tmp_path / "out.xlsx"
+    main(["--template", str(template), "-o", str(out), "--mark", "check", "--remark",
+          str(REAL / "list_station.txt"), str(REAL / "display_alarms.txt")])
+    ws = openpyxl.load_workbook(out)["점검내역"]
+    assert ws["G30"].value == "✓" and ws["H30"].value is None  # 알람 Remark 는 항상 비움
+    assert ws["G50"].value == "✓" and ws["H50"].value == "내선 25개 (IP 18, 포트 미할당 1)"
+
+
+def test_other_parts_unchanged(template, tmp_path):
+    out = tmp_path / "out.xlsx"
+    main(["--template", str(template), "-o", str(out), str(REAL / "display_alarms.txt")])
+    a, b = zipfile.ZipFile(template), zipfile.ZipFile(out)
+    with zipfile.ZipFile(template) as z:
+        target = sheet_paths(z)["점검내역"]
+    changed = [n for n in a.namelist() if a.read(n) != b.read(n)]
+    assert changed == [target]
+    assert a.namelist() == b.namelist()
+
+
+def test_dry_run_writes_nothing(template, tmp_path, capsys):
+    assert main(["--template", str(template), "--dry-run", str(REAL / "display_alarms.txt")]) == 0
+    assert "G30: OK" in capsys.readouterr().out
+    assert not list(tmp_path.glob("*_작성.xlsx"))
+
+
+def test_missing_sheet(template, capsys):
+    assert main(["--template", str(template), "--sheet", "없는시트", str(REAL / "display_alarms.txt")]) == 1
+
+
+def test_output_same_as_template_refused(template):
+    assert main(["--template", str(template), "-o", str(template), str(REAL / "display_alarms.txt")]) == 1
+
+
+def test_read_cells_shared_strings(template):
+    with zipfile.ZipFile(template) as z:
+        cells = read_cells(z, sheet_paths(z)["점검내역"])
+    assert cells["F30"] == "#display alarms"
