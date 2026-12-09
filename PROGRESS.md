@@ -5,8 +5,6 @@
 ## 현재 상태
 - PR은 작업별로 나눈다 (사용자 지시 2026-12-09). 브랜치: `claude/<작업명>`
   - PR #1~#3 머지 완료 (SAT 분석기, holiday-table, 점검 보고서 채우기)
-  - PR #2 `claude/holiday-table`: holiday-table 생성기
-  - PR #3 `claude/inspection-report`: 점검 보고서 채우기 (PR #1 위에 쌓음 → PR #1 머지 후 base 를 main 으로 변경)
 - 공통 파일(PROGRESS.md, README.md, pyproject.toml)은 PR끼리 충돌할 수 있음 → 먼저 머지된 쪽 기준으로 나머지 PR에 main 을 merge 해서 해결
 - 다음 실행이 할 일: 아래 "다음 할 일" 맨 위부터 1건
 
