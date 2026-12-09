@@ -8,7 +8,11 @@
 | [정기점검 보고서 채우기](docs/report_fill.md) | SAT 출력 분석 결과로 점검 보고서 양식(xlsx)의 Status 칸 채우기 | v0.1 |
 | [CM holiday-table 생성기](docs/holiday_table.md) | 공휴일 목록 → 주말 낀 날을 묶어 holiday-table 입력값(15줄 이내) 생성, 현재 테이블과 비교 | v0.1 |
 
-## 설치
+## 윈도우 실행 파일 (Python 없는 점검 PC용)
+`pbx-ops.exe` 하나로 세 도구를 모두 실행합니다 (`pbx-ops.exe sat|holiday|report ...`).
+받는 법·쓰는 법·반입 승인용 정보: [packaging/build_exe.md](packaging/build_exe.md)
+
+## 설치 (Python 있는 PC)
 Python 3.9 이상, 추가 패키지 없음.
 ```bash
 pip install -e .          # cm-sat-analyze, cm-holiday-table, pbx-report-fill 명령 설치

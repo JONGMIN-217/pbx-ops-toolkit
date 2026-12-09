@@ -1,0 +1,47 @@
+name: build-windows-exe
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "src/**"
+      - "packaging/**"
+      - "tests/**"
+      - "pyproject.toml"
+      - ".github/workflows/build-windows-exe.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e . pytest openpyxl pyinstaller
+      - name: Test
+        run: python -m pytest -q
+      - name: Build exe
+        run: pyinstaller --onefile --name pbx-ops --paths src packaging/pbx_ops_entry.py
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          ./dist/pbx-ops.exe --version
+          ./dist/pbx-ops.exe sat samples/cm_sat/real/list_station.txt samples/cm_sat/real/display_alarms.txt
+          ./dist/pbx-ops.exe holiday samples/holiday/kr_2027.txt
+          (Get-FileHash dist/pbx-ops.exe -Algorithm SHA256).Hash | Out-File -Encoding ascii dist/pbx-ops.exe.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pbx-ops-windows
+          path: |
+            dist/pbx-ops.exe
+            dist/pbx-ops.exe.sha256
+          retention-days: 30
