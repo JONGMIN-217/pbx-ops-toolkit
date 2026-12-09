@@ -17,6 +17,7 @@ pbx-ops = "pbx_ops.cli:main"
 cm-sat-analyze = "pbx_ops.cm_sat.cli:main"
 pbx-report-fill = "pbx_ops.report_fill.cli:main"
 cm-holiday-table = "pbx_ops.holiday.cli:main"
+vm-patch = "pbx_ops.vmpatch.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

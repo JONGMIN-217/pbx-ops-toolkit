@@ -11,6 +11,7 @@ exe 가 있는 폴더에서 탐색기 주소창에 `cmd` 입력 → 명령 프�
 pbx-ops.exe sat list_station.txt display_alarms.txt
 pbx-ops.exe holiday kr_2027.txt --current 현재테이블.txt
 pbx-ops.exe report --template 양식.xlsx -o 점검결과.xlsx --date 2026-12-09 list_station.txt display_alarms.txt
+pbx-ops.exe vmpatch install_vm.py --os rocky --product smgr --version 10.3 --dry-run
 ```
 - 결과는 점검 PC 안에서 끝남(보고서 xlsx 생성). 반출 불필요.
 - 네트워크 접속 없음 (현재 버전은 파일 분석만).

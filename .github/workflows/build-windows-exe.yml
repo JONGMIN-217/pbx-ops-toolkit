@@ -37,6 +37,7 @@ jobs:
           ./dist/pbx-ops.exe --version
           ./dist/pbx-ops.exe sat samples/cm_sat/real/list_station.txt samples/cm_sat/real/display_alarms.txt
           ./dist/pbx-ops.exe holiday samples/holiday/kr_2027.txt
+          ./dist/pbx-ops.exe vmpatch samples/vmpatch/virtual/install_vm.py --os rocky --product smgr --version 10.3 --dry-run
           (Get-FileHash dist/pbx-ops.exe -Algorithm SHA256).Hash | Out-File -Encoding ascii dist/pbx-ops.exe.sha256
       - uses: actions/upload-artifact@v4
         with:

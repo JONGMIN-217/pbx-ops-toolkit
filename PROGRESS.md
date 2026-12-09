@@ -36,11 +36,11 @@
 - (제외) 업무 캘린더 동기화: 다른 예약 작업으로 이미 운영 중 / 경비 엑셀 입력: 개인 업무라 이 레포 범위 밖
 
 ## 다음 할 일
-- ★ [G] 윈도우 exe 1단계 완료(PR #5, 파일 분석 3종). 다음: 설계 문서 → SSH 수집기(모의 세션 테스트) → exe 에 collect 명령 추가. 반출 없이 점검 PC 안에서 끝나게
-- ★ [F] export fields / export data 샘플 받으면 형식 판별·파서 추가
+- ★ [G] SSH 수집기 v0.1 PR #7 (claude/ssh-collector, 머지 대기). 다음: 수집 → 분석 → 보고서 한 번에 연결 (PR #6·#7 머지 후), OSSI 실샘플 받으면 형식 보정
+- ★ [F] 형식 판별·fields/export data 파서 PR #6 (claude/multi-format, 머지 대기). 다음: 다른 항목(trunk-group 등) export data 파서
 0. [백로그2] 점검 보고서 채우기 v0.1 완료(PR #3). 다음: display capacity·software version·status health 항목 추가, 표지 날짜. 참고: '점검내역' 시트의 Commend 열(#display alarms 등) 텍스트로 행을 찾아 Status/Remark 칸만 채움. 양식 구조: 표지 / 점검내역(C:구분 D:Item E:Description F:Commend G:Status H:Remark) / CTI / 녹취 시트
 1. ~~[후보A] holiday-table 생성기~~ 완료 (PR #2). 사용자 확인 필요: 설명 칸 글자 수·한글 가능 여부, 12/31~01/01 1줄 입력 가능 여부
-2. [후보B] install_vm.py 자동 수정 — 실파일 없이 규칙 엔진 + 가상 스크립트로 테스트. 규칙은 설정으로 분리해 실파일 받으면 패턴만 보정
+2. ~~[후보B] install_vm.py 자동 수정~~ v0.1 PR 올림(claude/vm-patch, `pbx-ops vmpatch`). 실파일 받으면 함수명·호출 형태·Rocky 교체 코드 보정
 3. [백로그1→2] `--format json` + "점검 항목별 정상/이상 요약" 출력 (정기점검은 이상이 드물어 정상 요약이 핵심)
 4. [백로그3] G450 상태 요약기 (`show system`, `show faults`, `show mgc`, `show voip-dsp`, `show utilization` 가상 샘플)
 5. [백로그4 + 후보D] virt-install 생성기 + 배포 입력값 사전 검사
@@ -56,7 +56,7 @@
 4. `status trunk <그룹>` (가능하면 OOS 멤버 포함)
 5. `list trunk-group`, `status media-gateways`
 6. 점검 보고서 엑셀 양식 (빈 양식) — 백로그2용
-7. install_vm.py (OVA 동봉본, 마스킹) — 후보B 규칙 보정용
+7. ★ install_vm.py (OVA 동봉본, 마스킹) + 현장에서 손으로 고친 전/후 — 후보B(vmpatch) 규칙 보정용
 8. ivr_conf.ini 공휴일 부분 (마스킹) — 후보C용
 9. astramprc.sh 출력 + 정상 0 항목 목록 — 후보E용
 
@@ -72,6 +72,7 @@
 ## 실행 기록
 | 일시 (KST) | 백로그 | 내용 | PR |
 |---|---|---|---|
+| 2026-12-10 04:27 | B | install_vm.py 자동 수정 v0.1: 규칙 엔진(함수 교체·호출 주석), 내장 규칙 2종(Rocky get_network_ifaces, SMGR 10.3 setSessionsTimeout), 백업·diff·멱등성·CRLF 유지·문법 검사, JSON 규칙 파일, 가상 install_vm.py, pytest 12건. #6·#7 머지 대기라 [G] 연결 단계 대신 진행 | (이번 PR) |
 | 2026-12-09 11:35 | G | 통합 명령 pbx-ops(sat/holiday/report) + PyInstaller 윈도우 exe + GitHub Actions 빌드·해시 | #5 |
 | 2026-12-09 11:20 | F·G | 입력 형식 다중화·자동 수집 백로그 추가 | #4 |
 | 2026-12-09 11:10 | 2 | 보고서 기준 반영: Status 는 OK/✓ 만, 알람 칸 항상 OK(MAJOR 는 화면 경고), 이상 항목은 칸 비우고 화면에 사유, Remark 는 --remark 일 때만 | #3 |
