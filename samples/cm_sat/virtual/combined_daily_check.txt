@@ -1,0 +1,80 @@
+# [가상 샘플] 일일 점검 묶음 (list station / list registered-ip-stations / status trunk 1 / display alarms) - 실제 장비 출력 아님
+
+list station                                                    Page   1
+
+                                     STATIONS
+
+Ext/          Port/   Name/                      Room/      Cv1/ COR/  Cable/
+Hunt-to       Type    Surv GK NN                 Move       Cv2  COS   TN    Jack
+
+21001         S00001  Lobby Phone                           1    1
+              9611                               no              1
+21002         S00002  Sales Team A                          1    1
+              9611                               no              1
+21003         S00003  Sales Team B                          1    1
+              9608                               no              1
+press CANCEL to quit --  press NEXT PAGE to continue
+
+list station                                                    Page   2
+
+                                     STATIONS
+
+Ext/          Port/   Name/                      Room/      Cv1/ COR/  Cable/
+Hunt-to       Type    Surv GK NN                 Move       Cv2  COS   TN    Jack
+
+21004         S00004  Meeting Room 1                        1    1
+              9641                               no              1
+21005         S00005  Support Desk                          1    1
+              J179SIP                            no              1
+21006         X       Spare Station                         1    1
+              9611                               no              1
+21007         01A0101 Fax Line                              1    1
+              2500                               no              1
+
+Command successfully completed
+
+list registered-ip-stations                                     Page   1
+
+                            REGISTERED IP STATIONS
+
+Station Ext    Set Type/   Prod ID/   TCP  Station IP Address/            Net
+or Orig Port   Net Rgn     Release    Skt  Gatekeeper IP Address          Rgn
+
+21001          9611        IP_Phone   y    192.0.2.11                     1
+               1           6.8502          198.51.100.10
+21003          9608        IP_Phone   n    192.0.2.13                     1
+               1           6.8502          198.51.100.10
+21004          9641        IP_Phone   y    192.0.2.14                     1
+               1           6.6302          198.51.100.10
+
+Command successfully completed
+
+status trunk 1                                                  Page   1
+
+                              TRUNK GROUP STATUS
+
+Member   Port     Service State       Mtce Connected Ports
+                                      Busy
+
+0001/001 001V101  in-service/idle     no
+0001/002 001V102  in-service/active   no   S00002
+0001/003 001V103  in-service/idle     yes
+0001/004 001V104  out-of-service-NE   no
+0001/005 001V105  OOS/FE-idle         no
+0001/006 001V106  in-service/idle     no
+
+Command successfully completed
+
+display alarms                                                  Page   1
+
+                                 ALARM REPORT
+
+Port      Maintenance On  Alt          Alarm   Svc   Ack?  Date        Date
+          Name        Brd? Name        Type    State 1 2   Alarmed     Resolved
+
+001V1     MG-DS1      y                MAJOR         y     12/08/07:15 00/00/00:00
+          IP-SVR      n                MINOR   RDY         12/08/09:30 00/00/00:00
+001V104   CO-TRK      n                WARNING OUT         12/07/22:10 00/00/00:00
+01A0101   ANL-LINE    n                MINOR   IN    y     12/06/11:02 12/06/11:40
+
+Command successfully completed

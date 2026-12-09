@@ -4,16 +4,48 @@
 ## 도구
 | 도구 | 설명 | 상태 |
 |---|---|---|
+| [CM SAT 출력 분석기](docs/cm_sat_analyzer.md) | SAT 출력(list/status/display)을 붙여 넣으면 이상 항목을 표로 정리 | v0.1 (가상 샘플 기준) |
 | [CM holiday-table 생성기](docs/holiday_table.md) | 공휴일 목록 → 주말 낀 날을 묶어 holiday-table 입력값(15줄 이내) 생성, 현재 테이블과 비교 | v0.1 |
 
 ## 설치
 Python 3.9 이상, 추가 패키지 없음.
 ```bash
-pip install -e .
+pip install -e .          # cm-sat-analyze, cm-holiday-table 명령 설치
 pip install pytest        # 테스트할 때만
 ```
+
+## CM SAT 출력 분석기 사용법
+```bash
+# 파일
+cm-sat-analyze samples/cm_sat/virtual/combined_daily_check.txt
+
+# 맥 클립보드에서 바로 (SAT 화면 복사 후)
+pbpaste | cm-sat-analyze
+
+# 여러 출력 합쳐서 교차 점검 + 엑셀용 CSV 저장
+cm-sat-analyze station.txt regip.txt --format csv -o 점검결과.csv
+
+# 표 부분만 복사했을 때 명령 지정, 펌웨어 기준 지정
+cm-sat-analyze trunk.txt --type trunk
+cm-sat-analyze regip.txt --min-release 6.8
+
+# 정기점검 스크립트 연동: 심각 항목이 있으면 종료코드 2
+cm-sat-analyze daily.txt --fail-on 심각
+```
+
+출력 예 (가상 샘플):
+
+| 심각도 | 명령 | 대상 | 항목 | 값 | 판정 사유 |
+|---|---|---|---|---|---|
+| 심각 | status trunk | 트렁크 0001/004 (001V104) | 서비스 상태 | out-of-service-NE | 정상(in-service) 아님 (NE: 우리 쪽 장비 측 원인). 회선·보드 상태와 알람 확인 |
+| 경고 | 교차 점검 | 내선 21002 (Sales Team A) | IP 등록 | 미등록 | list station 에는 IP 단말(9611)로 있으나 등록 목록에 없음. 단말 전원·네트워크·로그인 확인 |
+| 정보 | list station | 내선 21006 | 포트 | X | 포트 미할당(하드웨어 없이 등록된 내선). 미사용이면 정리 대상, 사용 예정이면 포트 할당 필요 |
 
 ## 테스트
 ```bash
 python -m pytest -q
 ```
+
+## 데이터 원칙
+- 실제 장비에는 접속하지 않습니다. 입력은 사람이 붙여 넣은 출력뿐입니다.
+- 레포에는 가상 샘플 또는 마스킹(IP·고객사명·번호·계정 제거)된 샘플만 둡니다.

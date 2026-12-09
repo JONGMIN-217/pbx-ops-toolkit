@@ -1,0 +1,88 @@
+# [실샘플·마스킹] 사내 테스트 CM 출력. 내선·이름·번호는 가상 값으로 치환함
+                   Voice System name:                                                                                 
+Ext/          Port/   Name/                          Room/      Cv1/  COR/      
+ Hunt-to       Type      Surv GK NN      Move  Cable   Jack   Cv2  COS  TN      
+                                                                                
+5001             001V406                                              1         
+                 CallrID                   no                        1  1       
+5002                     test                                         1         
+                 virtual                   no                        1  1       
+5003             X       test                                         1         
+                 CallrID                   no                        1  1       
+5004                                                                  99        
+                 XMOBILE                   no                        1  1       
+5005             S000007 User 01                                 9001 1         
+                 9611                      no                        1  1       
+5006             S000008 User 02                                 9002 1         
+                 9641                      no                        1  1       
+5007             S000045 User 03                                 9003 1         
+                 9641                      no                        1  1       
+                                                                                
+                                                                                
+                                                                                
+                                  STATIONS                                      
+                                                                                
+Ext/          Port/   Name/                          Room/      Cv1/  COR/      
+ Hunt-to       Type      Surv GK NN      Move  Cable   Jack   Cv2  COS  TN      
+                                                                                
+5008             001V405 User 04                                      1         
+                 2500                      no                        1  1       
+5009             S000009 User 05                                 9004 1         
+                 9641                      no                        1  1       
+5010             S000010 User 06                                 9005 1         
+                 9640                      no                        1  1       
+5011             S000011 User 07                                 9005 1         
+                 9640                      no                        1  1       
+5012             S000013 SE team                                 9006 1         
+                 9640                      no                        1  1       
+5013             S000014 User 08                                      1         
+                 9608                      no                        1  1       
+5014             S000035 User 09                                      1         
+                 9640                      no                        1  1       
+                                                                                
+                                                                                
+                                                                                
+                                  STATIONS                                      
+                                                                                
+Ext/          Port/   Name/                          Room/      Cv1/  COR/      
+ Hunt-to       Type      Surv GK NN      Move  Cable   Jack   Cv2  COS  TN      
+                                                                                
+5015             S000048 User 10                                      1         
+                 9611                      no                        1  1       
+5016             S000051 User 11                                      1         
+                 9608                      no                        1  1       
+5017                     block test                                   99        
+                 XMOBILE                   no                        1  1       
+5018             S000023 Helpdesk-ALL                                 1         
+5009             9611                      no                        1  1       
+5019             S000053 Conference RM01                              1         
+                 9620                      no                        1  1       
+5020             S000054 Conference RM02                              1         
+                 9620                      no                        1  1       
+5021             001V408 (Fax) 0X-XXXX-XXXX                           1         
+                 CallrID                   no                        1  1       
+                                                                                
+                                                                                
+                                                                                
+                                  STATIONS                                      
+                                                                                
+Ext/          Port/   Name/                          Room/      Cv1/  COR/      
+ Hunt-to       Type      Surv GK NN      Move  Cable   Jack   Cv2  COS  TN      
+                                                                                
+5022             S000001 5022                                         1         
+                 1608                      no                        1  1       
+5023             S000000 1608                                         1         
+                 1608                      no                        1  1       
+5024             S000005                                              1         
+                 9608                      no                        2  1       
+5025             S000002                                              1         
+                 9608                      no                        1  1       
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                

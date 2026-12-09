@@ -1,0 +1,74 @@
+from pbx_ops.cm_sat.parsers import alarms, regip, station, trunk
+from pbx_ops.cm_sat.preprocess import split_sections
+
+
+def _lines(text):
+    return split_sections(text)[0].lines
+
+
+def test_station_parse(sample):
+    res = station.parse(_lines(sample("list_station.txt")))
+    assert not res.unparsed
+    assert len(res.records) == 7
+    first = res.records[0]
+    assert first == {"ext": "21001", "port": "S00001", "name": "Lobby Phone", "type": "9611", "hunt_to": ""}
+    by_ext = {r["ext"]: r for r in res.records}
+    assert by_ext["21004"]["name"] == "Meeting Room 1"  # 공백 포함 이름
+    assert by_ext["21005"]["type"] == "J179SIP"
+    assert by_ext["21006"]["port"] == "X"
+    assert by_ext["21007"]["port"] == "01A0101"
+
+
+def test_station_hunt_to_on_second_line_is_not_new_record():
+    lines = [
+        "Ext/          Port/   Name/                      Room/      Cv1/ COR/  Cable/",
+        "21001         S00001  Lobby Phone                           1    1",
+        "21009         9611                               no              1",
+    ]
+    res = station.parse(lines)
+    assert len(res.records) == 1
+    assert res.records[0]["type"] == "9611"
+    assert res.records[0]["hunt_to"] == "21009"
+
+
+def test_trunk_parse(sample):
+    res = trunk.parse(_lines(sample("status_trunk.txt")))
+    assert not res.unparsed
+    assert len(res.records) == 6
+    r = res.records[1]
+    assert r["member"] == "0001/002" and r["group"] == "1"
+    assert r["state"] == "in-service/active" and r["connected"] == "S00002"
+    assert res.records[2]["mtce_busy"] == "yes"
+
+
+def test_alarm_parse(sample):
+    res = alarms.parse(_lines(sample("display_alarms.txt")))
+    assert not res.unparsed
+    assert len(res.records) == 4
+    major, minor_noport, warn, resolved = res.records
+    assert major["port"] == "001V1" and major["type"] == "MAJOR" and major["ack"] == "y" and major["active"]
+    assert minor_noport["port"] == "" and minor_noport["svc_state"] == "RDY" and minor_noport["ack"] == ""
+    assert warn["type"] == "WARNING" and warn["svc_state"] == "OUT"
+    assert not resolved["active"] and resolved["resolved"] == "12/06/11:40"
+
+
+def test_alarm_with_alt_name():
+    line = "01B0201   DIG-LINE    n   AltBoard     MINOR   IN          12/08/01:00 00/00/00:00"
+    res = alarms.parse([line])
+    assert res.records[0]["alt"] == "AltBoard"
+    assert res.records[0]["svc_state"] == "IN"
+
+
+def test_alarm_garbage_goes_to_unparsed():
+    res = alarms.parse(["this is not an alarm row"])
+    assert res.records == [] and res.unparsed == ["this is not an alarm row"]
+
+
+def test_regip_parse(sample):
+    res = regip.parse(_lines(sample("list_registered_ip_stations.txt")))
+    assert not res.unparsed
+    assert len(res.records) == 4
+    r = res.records[0]
+    assert r["ext"] == "21001" and r["set_type"] == "9611" and r["tcp_skt"] == "y"
+    assert r["station_ip"] == "192.0.2.11" and r["release"] == "6.8502"
+    assert r["gatekeeper_ip"] == "198.51.100.10" and r["set_net_rgn"] == "1"
