@@ -72,7 +72,7 @@
 ## 실행 기록
 | 일시 (KST) | 백로그 | 내용 | PR |
 |---|---|---|---|
-| 2026-12-10 04:27 | B | install_vm.py 자동 수정 v0.1: 규칙 엔진(함수 교체·호출 주석), 내장 규칙 2종(Rocky get_network_ifaces, SMGR 10.3 setSessionsTimeout), 백업·diff·멱등성·CRLF 유지·문법 검사, JSON 규칙 파일, 가상 install_vm.py, pytest 12건. #6·#7 머지 대기라 [G] 연결 단계 대신 진행 | (이번 PR) |
+| 2026-12-10 04:27 | B | install_vm.py 자동 수정 v0.1: 규칙 엔진(함수 교체·호출 주석), 내장 규칙 2종(Rocky get_network_ifaces, SMGR 10.3 setSessionsTimeout), 백업·diff·멱등성·CRLF 유지·문법 검사, JSON 규칙 파일, 가상 install_vm.py, pytest 12건. #6·#7 머지 대기라 [G] 연결 단계 대신 진행 | #8 |
 | 2026-12-09 11:35 | G | 통합 명령 pbx-ops(sat/holiday/report) + PyInstaller 윈도우 exe + GitHub Actions 빌드·해시 | #5 |
 | 2026-12-09 11:20 | F·G | 입력 형식 다중화·자동 수집 백로그 추가 | #4 |
 | 2026-12-09 11:10 | 2 | 보고서 기준 반영: Status 는 OK/✓ 만, 알람 칸 항상 OK(MAJOR 는 화면 경고), 이상 항목은 칸 비우고 화면에 사유, Remark 는 --remark 일 때만 | #3 |
