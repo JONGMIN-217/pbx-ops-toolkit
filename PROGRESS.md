@@ -36,7 +36,7 @@
 - (제외) 업무 캘린더 동기화: 다른 예약 작업으로 이미 운영 중 / 경비 엑셀 입력: 개인 업무라 이 레포 범위 밖
 
 ## 다음 할 일
-- ★ [G] 윈도우 exe 1단계 완료(PR #5, 파일 분석 3종). 다음: 설계 문서 → SSH 수집기(모의 세션 테스트) → exe 에 collect 명령 추가. 반출 없이 점검 PC 안에서 끝나게
+- ★ [G] SSH 수집기 v0.1 PR 올림(claude/ssh-collector, `pbx-ops collect`). 다음: ① OSSI 실샘플 받으면 형식 보정·명령별 필드 매핑 ② 수집 → 분석(sat) → 보고서(report) 한 번에 (`collect --analyze --template`), 형식 다중화 PR(claude/multi-format) 머지 후 ③ 셸 허용 명령 목록 사용자 확인
 - ★ [F] export fields / export data 샘플 받으면 형식 판별·파서 추가
 0. [백로그2] 점검 보고서 채우기 v0.1 완료(PR #3). 다음: display capacity·software version·status health 항목 추가, 표지 날짜. 참고: '점검내역' 시트의 Commend 열(#display alarms 등) 텍스트로 행을 찾아 Status/Remark 칸만 채움. 양식 구조: 표지 / 점검내역(C:구분 D:Item E:Description F:Commend G:Status H:Remark) / CTI / 녹취 시트
 1. ~~[후보A] holiday-table 생성기~~ 완료 (PR #2). 사용자 확인 필요: 설명 칸 글자 수·한글 가능 여부, 12/31~01/01 1줄 입력 가능 여부
@@ -48,7 +48,8 @@
 7. [백로그3] AES / SM 상태 요약기
 
 ## 필요한 실샘플 (마스킹 후 붙여 넣기)
-- ★ ASA Report "export fields to file" / "export data" 형식으로 list station, display alarms, display holiday-table 1
+- ★ 사내 테스트 CM 에 SSH 5022 접속 → 터미널 타입 `ossi` 입력 → `list station` 실행 화면 (수집기 OSSI 형식 확인용). 안 되면 터미널 타입 질문 화면만이라도
+- ★ CM 셸(SSH 22)에서 점검 때 실제로 쓰는 명령 목록 (수집기 허용 목록용)
 우선순위 순. 사내 테스트 환경 출력이면 충분.
 1. `list station` (2페이지 이상, IP·SIP·아날로그 단말 섞인 것)
 2. `list registered-ip-stations`
@@ -72,6 +73,7 @@
 ## 실행 기록
 | 일시 (KST) | 백로그 | 내용 | PR |
 |---|---|---|---|
+| 2026-12-09 23:27 | G | SSH 수집기 v0.1: 설정(ini, 비밀번호 금지)·조회 명령 제한(SAT list/display/status, 셸 허용 목록)·SAT OSSI 세션(추정)·셸 실행·사이트/날짜 폴더 저장·manifest. exe 에 collect 추가(paramiko 포함). 모의 채널 + 로컬 가짜 SSH 서버 테스트 31건 | (이번 PR) |
 | 2026-12-09 11:35 | G | 통합 명령 pbx-ops(sat/holiday/report) + PyInstaller 윈도우 exe + GitHub Actions 빌드·해시 | #5 |
 | 2026-12-09 11:20 | F·G | 입력 형식 다중화·자동 수집 백로그 추가 | #4 |
 | 2026-12-09 11:10 | 2 | 보고서 기준 반영: Status 는 OK/✓ 만, 알람 칸 항상 OK(MAJOR 는 화면 경고), 이상 항목은 칸 비우고 화면에 사유, Remark 는 --remark 일 때만 | #3 |
