@@ -22,9 +22,20 @@
 - C. **IVR 공휴일 ivr_conf.ini 갱신 도구**: 날짜 붙은 백업 파일명 생성 → 공휴일 줄 추가 → 형식 검사. 3개 사이트 반복 (A의 공휴일 목록 재사용)
 - D. **배포 입력값 사전 검사** (→ 백로그4 virt-install 생성기의 검증 기능으로 묶음): 디스크 여유 공간(64GB 중 56GB 사용으로 배포 실패 사례), DNS 0.0.0.0 금지(SMGR 검증 실패 사례), CM 이중화 상대 IP에 호스트 IP 입력 실수 검출, VM별 브리지·대역 대조(관리용 VM이 다른 브리지에 붙어 통신 불가 사례)
 - E. **Astra CTI 프로세스 점검 판정**: astramprc.sh 출력에서 정상적으로 0인 항목과 이상 항목 구분 — 실샘플·판정 기준 필요
+### 입력 형식·자동 수집 (사용자 요청 2026-12-09)
+- F. **입력 형식 자동 판별 + 다중 형식 파서**: 지금은 ASA(Avaya Site Administration) Report의 "export screen capture to file"(화면 그대로, 80열, CRLF, "Voice System name:" 머리) 기준.
+  "export fields to file", "export data" 형식도 같은 분석기로 처리. 파일 내용으로 형식을 판별해 공통 레코드(dict)로 변환 → 판정·보고서 코드는 그대로 재사용
+  - 필요 샘플: 같은 명령(list station, display alarms, display holiday-table 1)을 두 형식으로 각각 export
+- G. **자동 수집 도구 (사용자 PC/사내망에서 실행)**: 사람이 뽑지 않아도 정해진 명령 출력을 모아 분석기·보고서 채우기까지 연결
+  - 설계 방향(추정, 확인 필요): CM SAT 에 SSH 접속 → OSSI(필드 구분 출력) 또는 화면 모드로 명령 실행 → 사이트/날짜별 폴더에 저장 → cm-sat-analyze / pbx-report-fill 자동 실행
+  - 안전: list/display/status 등 **조회 명령만 허용**(change/add/remove/busyout 등 차단), 명령 목록은 설정 파일
+  - 접속 정보(IP·계정·비밀번호)는 레포에 넣지 않음: 사용자 PC 의 로컬 설정 파일/환경변수/OS 키체인
+  - 클라우드 작업은 실제 장비에 접속하지 않음 → 수집기는 가상 응답(모의 SSH 서버)으로 테스트
+  - 필요 정보: 평소 CM 접속 방법(ASA/SSH/텔넷, 포트), 점검 PC OS(윈도우), 사내망에서 Python 실행 가능 여부
 - (제외) 업무 캘린더 동기화: 다른 예약 작업으로 이미 운영 중 / 경비 엑셀 입력: 개인 업무라 이 레포 범위 밖
 
 ## 다음 할 일
+- ★ [F] export fields / export data 샘플 받으면 형식 판별·파서 추가 (최우선). [G] 자동 수집기는 접속 방법 확인 후 설계 문서부터
 0. [백로그2] 점검 보고서 채우기 (PR #3): '점검내역' 시트의 Commend 열(#display alarms 등) 텍스트로 행을 찾아 Status/Remark 칸만 채움. 양식 구조: 표지 / 점검내역(C:구분 D:Item E:Description F:Commend G:Status H:Remark) / CTI / 녹취 시트
 1. ~~[후보A] holiday-table 생성기~~ 완료 (PR #2). 사용자 확인 필요: 설명 칸 글자 수·한글 가능 여부, 12/31~01/01 1줄 입력 가능 여부
 2. [후보B] install_vm.py 자동 수정 — 실파일 없이 규칙 엔진 + 가상 스크립트로 테스트. 규칙은 설정으로 분리해 실파일 받으면 패턴만 보정
@@ -35,6 +46,7 @@
 7. [백로그3] AES / SM 상태 요약기
 
 ## 필요한 실샘플 (마스킹 후 붙여 넣기)
+- ★ ASA Report "export fields to file" / "export data" 형식으로 list station, display alarms, display holiday-table 1
 우선순위 순. 사내 테스트 환경 출력이면 충분.
 1. `list station` (2페이지 이상, IP·SIP·아날로그 단말 섞인 것)
 2. `list registered-ip-stations`
@@ -58,6 +70,7 @@
 ## 실행 기록
 | 일시 (KST) | 백로그 | 내용 | PR |
 |---|---|---|---|
+| 2026-12-09 11:20 | F·G | 입력 형식 다중화·자동 수집 백로그 추가 | #4 |
 | 2026-12-09 11:00 | 1 | 사용자 기준 반영: 알람은 MAJOR 만 표에 표시(--all-alarms 로 전체) | #1 |
 | 2026-12-09 09:40 | 1 | 실샘플 반영: 제목 없는 첫 페이지 판별, list station 토큰 파싱(빈 포트·Hunt-to), 알람 조회옵션 화면 skip·Svc FEB·중복 합치기·MO별 집계·내선 이름 붙이기. PR 분리 | #1 |
 | 2026-12-09 04:30 | 후보A | holiday-table 생성기 v0.1: 주말 브리지 묶음, 연말 분리, 영문 설명 변환, text/csv/md, 2027 공휴일 샘플(13줄), pytest 16건 추가 | #2 (분리) |
