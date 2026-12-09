@@ -15,6 +15,8 @@ from .models import Finding, Severity
 class RuleOptions:
     # 이 버전보다 낮은 IP 단말 펌웨어를 '주의'로 표시 (예: "6.8"). None 이면 검사 안 함.
     min_release: str | None = None
+    # 알람: 기본은 MAJOR 만 표에 올림 (현장 기준: MINOR/WARNING 은 보고 안 함). True 면 전체
+    all_alarms: bool = False
 
 
 # ---------------------------------------------------------------- list station
@@ -74,12 +76,16 @@ MO_HINTS = {
 }
 
 
-def check_alarms(records: list[dict], ext_names: dict[str, str] | None = None) -> list[Finding]:
-    """미해결 알람. 같은 알람이 여러 줄이면 1행으로 합치고 건수를 적는다."""
+def check_alarms(records: list[dict], ext_names: dict[str, str] | None = None,
+                 all_alarms: bool = False) -> list[Finding]:
+    """미해결 알람. 같은 알람이 여러 줄이면 1행으로 합치고 건수를 적는다.
+
+    all_alarms=False 면 MAJOR 만 (MINOR/WARNING 은 MO별 집계 참고에만 나옴).
+    """
     ext_names = ext_names or {}
     grouped: dict[tuple, list[dict]] = {}
     for r in records:
-        if not r["active"]:
+        if not r["active"] or (not all_alarms and r["type"] != "MAJOR"):
             continue
         key = (r["port"], r["maint"], r["alt"], r["type"], r["svc_state"], r["alarmed"])
         grouped.setdefault(key, []).append(r)

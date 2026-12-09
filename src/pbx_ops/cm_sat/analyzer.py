@@ -54,10 +54,12 @@ def analyze_text(text: str, forced_command: str | None = None, opts: RuleOptions
         result.findings += check_trunks(p["status trunk"].records)
     if "display alarms" in p:
         ext_names = {r["ext"]: r["name"] for r in p["list station"].records} if "list station" in p else {}
-        result.findings += check_alarms(p["display alarms"].records, ext_names)
+        result.findings += check_alarms(p["display alarms"].records, ext_names, opts.all_alarms)
         summary = alarm_summary(p["display alarms"].records)
         if summary:
             result.notes.append(f"미해결 알람 MO별: {summary}")
+            if not opts.all_alarms and any(r["active"] and r["type"] != "MAJOR" for r in p["display alarms"].records):
+                result.notes.append("MINOR/WARNING 알람은 표에서 뺐습니다. 전체를 보려면 --all-alarms")
     if "list registered-ip-stations" in p:
         result.findings += check_registered(p["list registered-ip-stations"].records, opts)
     if "list station" in p and "list registered-ip-stations" in p:

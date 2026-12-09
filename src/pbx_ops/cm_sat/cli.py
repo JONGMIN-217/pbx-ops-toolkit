@@ -26,6 +26,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--format", choices=sorted(FORMATTERS), default="md", help="출력 형식 (기본 md)")
     p.add_argument("-o", "--output", help="결과 저장 파일 (없으면 화면 출력). csv 는 엑셀용 UTF-8 BOM 포함")
     p.add_argument("--min-release", help="IP 단말 최소 펌웨어 버전 (예: 6.8). 미만이면 '주의'")
+    p.add_argument("--all-alarms", action="store_true", help="MINOR/WARNING 알람도 표에 표시 (기본: MAJOR 만)")
     p.add_argument("--fail-on", choices=["주의", "경고", "심각"],
                    help="이 심각도 이상 항목이 있으면 종료코드 2 (스크립트/정기점검 연동용)")
     return p
@@ -46,7 +47,7 @@ def main(argv: list[str] | None = None) -> int:
         text = sys.stdin.read()
 
     forced = SHORT_TYPES[args.type] if args.type else None
-    result = analyze_text(text, forced, RuleOptions(min_release=args.min_release))
+    result = analyze_text(text, forced, RuleOptions(min_release=args.min_release, all_alarms=args.all_alarms))
     rendered = FORMATTERS[args.format](result)
 
     if args.output:
