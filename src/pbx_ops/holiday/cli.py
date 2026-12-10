@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 from ..textio import read_text_any
-from .core import InputError, build_ranges, compare, describe, parse_holidays, parse_table
+from .core import InputError, build_ranges, compare, describe, parse_holidays, parse_table, plan_slots
 
 WEEKDAY_KO = "월화수목금토일"
 
@@ -53,6 +53,34 @@ def render_text(rows, total_days, args, table_name) -> str:
             note += f"~{r.end:%m/%d}({WEEKDAY_KO[r.end.weekday()]}) {r.days}일"
         notes.append(f"  {i:>2}. {note}  {', '.join(r.names)}")
     out += ["", "# 참고 (입력하지 않는 부분)"] + notes
+    return "\n".join(out) + "\n"
+
+
+def _fmt_old(e) -> str:
+    return f"{e.start[0]:02d}/{e.start[1]:02d}~{e.end[0]:02d}/{e.end[1]:02d}" if e else "-"
+
+
+def render_slot_plan(current_text: str, rows, max_slots: int) -> str:
+    """현재 테이블과 새 테이블을 화면 줄 번호별로 나란히 + 할 일."""
+    _, _, entries = parse_table(current_text)
+    plan = plan_slots(entries, rows, max_slots)
+    cnt = {a: sum(1 for p in plan if p.action == a) for a in ("그대로", "변경", "추가", "지우기")}
+    out = ["", f"# 줄별 작업 (change holiday-table 화면 줄 번호 기준) — 변경 {cnt['변경']}, 추가 {cnt['추가']}, "
+               f"지우기 {cnt['지우기']}, 그대로 {cnt['그대로']}",
+           "  줄  현재(-:빈 줄)  작업    입력값 (Month Day Hour Min / Month Day Hour Min / Description)"]
+    for p in plan:
+        if not p.action:
+            out.append(f"  {p.slot:>2}  -")
+            continue
+        if p.new:
+            val = f"{p.new.start:%m} {p.new.start:%d} 00 00 / {p.new.end:%m} {p.new.end:%d} 23 59"
+            if p.new_desc:
+                val += f" / {p.new_desc}"
+        else:
+            val = "줄 전체 비우기"
+        if p.action == "그대로":
+            val = ""
+        out.append(f"  {p.slot:>2}  {_fmt_old(p.old):<11}  {p.action:<5}  {val}".rstrip())
     return "\n".join(out) + "\n"
 
 
@@ -117,7 +145,10 @@ def main(argv: list[str] | None = None) -> int:
                 "md": lambda: render_md(rows)}[args.format]()
     if args.current:
         try:
-            rendered += render_compare(read_text_any(args.current), holidays)
+            cur = read_text_any(args.current)
+            rendered += render_compare(cur, holidays)
+            if args.format == "text":
+                rendered += render_slot_plan(cur, rows, args.max_entries)
         except OSError as e:
             print(f"현재 테이블 파일을 읽을 수 없습니다: {e}", file=sys.stderr)
             return 1

@@ -180,3 +180,42 @@ def test_cli_current_with_fields_format(tmp_path, capsys):
     fields = Path(__file__).resolve().parent.parent / "samples" / "cm_sat" / "real" / "fields" / "display_holiday_table_1.txt"
     assert main([str(f), "--current", str(fields)]) == 0
     assert "빠짐: 05/15(수) 부처님오신날" in capsys.readouterr().out
+
+
+def test_real_table_slots_count_blank_rows():
+    _, _, entries = parse_table(REAL_TABLE.read_text(encoding="utf-8"))
+    assert [e.slot for e in entries] == [1, 2, 3, 4, 5, 6, 7, 9, 10, 12, 14]
+    fields = Path(__file__).resolve().parent.parent / "samples" / "cm_sat" / "real" / "fields" / "display_holiday_table_1.txt"
+    _, _, fentries = parse_table(fields.read_text(encoding="utf-8"))
+    assert [e.slot for e in fentries] == [1, 2, 3, 4, 5, 6, 7, 9, 10, 12, 14]
+
+
+def test_plan_slots_real_table_to_2027():
+    from pbx_ops.holiday.core import plan_slots
+
+    _, _, entries = parse_table(REAL_TABLE.read_text(encoding="utf-8"))
+    rows = [(r, "") for r in build_ranges(parse_holidays(SAMPLE.read_text(encoding="utf-8")))]
+    plan = {p.slot: p for p in plan_slots(entries, rows)}
+    assert len(plan) == 15
+    assert plan[1].action == "그대로"                      # 01/01 그대로
+    assert plan[7].action == "변경" and f"{plan[7].new.end:%m%d}" == "0816"  # 08/15 → 08/15~08/16 같은 줄
+    assert plan[9].action == "변경" and f"{plan[9].new.start:%m%d}" == "0914"  # 추석 같은 줄
+    assert plan[2].action == "변경"                        # 04/10(공휴일 아님) 줄 재사용
+    assert plan[13].action == "" and plan[15].action == ""
+    assert sum(p.new is not None for p in plan.values()) == 13
+
+
+def test_plan_slots_clears_leftover():
+    from pbx_ops.holiday.core import plan_slots
+
+    _, _, entries = parse_table(REAL_TABLE.read_text(encoding="utf-8"))
+    rows = [(r, "") for r in build_ranges(parse_holidays("2027-01-01 신정\n"))]
+    plan = plan_slots(entries, rows)
+    assert sum(p.action == "지우기" for p in plan) == 10
+
+
+def test_cli_current_prints_slot_plan(capsys):
+    assert main([str(SAMPLE), "--current", str(REAL_TABLE)]) == 0
+    out = capsys.readouterr().out
+    assert "# 줄별 작업" in out
+    assert "   7  08/15~08/15  변경     08 15 00 00 / 08 16 23 59" in out

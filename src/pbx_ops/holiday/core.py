@@ -170,6 +170,7 @@ class TableEntry:
     start: tuple[int, int]  # (월, 일)
     end: tuple[int, int]
     description: str = ""
+    slot: int = 0  # 화면상 줄 번호(1~15). 빈 줄도 센다. 0 = 모름
 
 
 def parse_table(text: str) -> tuple[str, str, list[TableEntry]]:
@@ -183,9 +184,16 @@ def parse_table(text: str) -> tuple[str, str, list[TableEntry]]:
         pr = parse_fields(text, forced_command="display holiday-table")
         if pr and pr.records:
             t = pr.records[0]
-            return t["number"], t["name"], [TableEntry(e["start"], e["end"], e["description"]) for e in t["entries"]]
+            return t["number"], t["name"], [
+                TableEntry(e["start"], e["end"], e["description"], e.get("slot", 0)) for e in t["entries"]
+            ]
     number, name, entries = "", "", []
+    slot = 0  # 열 머리("Month Day ...") 다음 줄부터 1번 줄
     for line in text.replace("\r\n", "\n").split("\n"):
+        if slot:
+            slot += 1
+        if "Month Day" in line:
+            slot = 1
         if line.lstrip().startswith("#"):
             continue
         h = _TABLE_HDR_RE.search(line)
@@ -195,7 +203,7 @@ def parse_table(text: str) -> tuple[str, str, list[TableEntry]]:
         m = _ENTRY_RE.match(line)
         if m:
             v = [int(m.group(i)) for i in range(1, 9)]
-            entries.append(TableEntry((v[0], v[1]), (v[4], v[5]), m.group(9)))
+            entries.append(TableEntry((v[0], v[1]), (v[4], v[5]), m.group(9), slot - 1 if slot else 0))
     return number, name, entries
 
 
@@ -228,3 +236,65 @@ def compare(entries: list[TableEntry], holidays: list[Holiday]) -> tuple[list[Ho
             seen.add(h.day)
     extra = sorted(d for d in cov if d not in hdays and not _is_weekend(d))
     return missing, extra
+
+
+# ---------------------------------------------------------------- 줄별 변경 계획
+@dataclass
+class SlotChange:
+    slot: int
+    old: TableEntry | None
+    new: HolidayRange | None
+    new_desc: str = ""
+
+    @property
+    def action(self) -> str:
+        if self.new is None:
+            return "지우기" if self.old else ""
+        if self.old is None:
+            return "추가"
+        same = self.old.start == (self.new.start.month, self.new.start.day) and \
+            self.old.end == (self.new.end.month, self.new.end.day) and self.old.description.strip() == self.new_desc
+        return "그대로" if same else "변경"
+
+
+def plan_slots(entries: list[TableEntry], rows: list[tuple[HolidayRange, str]], max_slots: int = 15) -> list[SlotChange]:
+    """현재 테이블 → 새 테이블을 `change holiday-table` 화면 줄 단위로 맞춘다.
+
+    같은 기간은 원래 줄에 둬서 입력할 줄을 줄이고, 나머지 새 기간은 바뀔 줄(옛 항목 → 빈 줄 순)에 날짜 순으로 넣는다.
+    남는 옛 항목은 지우기. 줄 번호를 모르는 입력(slot 0)은 위에서부터 차례로 번호를 매긴다.
+    """
+    old_by_slot: dict[int, TableEntry] = {}
+    nxt = 1
+    for e in entries:
+        s = e.slot
+        if not s or s in old_by_slot:
+            while nxt in old_by_slot:
+                nxt += 1
+            s = nxt
+        old_by_slot[s] = e
+    n_slots = max([max_slots, len(rows), *old_by_slot])
+    plan = {s: SlotChange(s, old_by_slot.get(s), None) for s in range(1, n_slots + 1)}
+
+    def key(r: HolidayRange):
+        return (r.start.month, r.start.day), (r.end.month, r.end.day)
+
+    pending = []
+    for r, desc in rows:
+        hit = next((p for p in plan.values() if p.new is None and p.old and (p.old.start, p.old.end) == key(r)), None)
+        if hit:
+            hit.new, hit.new_desc = r, desc
+        else:
+            pending.append((r, desc))
+    # 같은 공휴일을 고친 것(기간이 겹침, 예: 08/15 → 08/15~08/16)은 그 줄에서 고친다
+    rest = []
+    for r, desc in pending:
+        ns, ne = key(r)
+        hit = next((p for p in plan.values() if p.new is None and p.old and p.old.start <= ne and ns <= p.old.end), None)
+        if hit:
+            hit.new, hit.new_desc = r, desc
+        else:
+            rest.append((r, desc))
+    free = [p for p in plan.values() if p.new is None and p.old] + [p for p in plan.values() if p.old is None]
+    for (r, desc), p in zip(rest, free):
+        p.new, p.new_desc = r, desc
+    return [plan[s] for s in sorted(plan)]
