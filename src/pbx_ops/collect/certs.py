@@ -96,3 +96,24 @@ def summary(certs: list[CertDate], now: datetime, warn_days: int = 90) -> str:
         judge = "만료" if d < 0 else ("확인필요" if d <= warn_days else "OK")
         lines.append(f"{c.not_after:%Y-%m-%d}  {d:>8}  {judge:<8}  {c.kind:<4}  {c.path} | {c.subject}")
     return "\n".join(lines) + "\n"
+
+
+def item_summary(certs: list[CertDate], now: datetime, warn_days: int = 90):
+    """분석 결과 '항목별 요약'에 넣을 인증서 한 줄 (OK / 확인필요)."""
+    from ..cm_sat.summary import CHECK, OK, ItemSummary
+
+    dated = sorted((c for c in certs if c.not_after), key=lambda c: c.not_after)
+    failed = [c for c in certs if c.not_after is None]
+    near = [c for c in dated if c.days_left(now) <= warn_days]
+    parts = [f"인증서 {len(certs)}개"]
+    if dated:
+        first = dated[0]
+        where = "/".join(first.path.split("/")[-3:])  # 예: web443/ID/server.crt
+        parts.append(f"가장 빠른 만료 {first.not_after:%Y-%m-%d} ({first.kind} {where}, {first.days_left(now)}일)")
+    if near:
+        parts.append(f"{warn_days}일 이내 {len(near)}개")
+    if failed:
+        parts.append(f"읽기 실패 {len(failed)}개")
+    issues = len(near) + len(failed)
+    return ItemSummary(LIST_COMMAND + " + openssl", "인증서", CHECK if issues else OK, len(certs), issues,
+                       ", ".join(parts))

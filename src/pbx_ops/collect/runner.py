@@ -47,6 +47,7 @@ class CollectResult:
     out_dir: Path
     results: list[CommandResult] = field(default_factory=list)
     when: datetime | None = None
+    certs: list = field(default_factory=list)  # certs.CertDate (인증서 만료일)
 
     def sat_texts(self) -> list[Path]:
         """분석기에 넣을 SAT 결과 파일 (화면/fields 텍스트, 원문 로그 제외)."""
@@ -159,6 +160,7 @@ def _collect_cert_dates(cfg, transport, out, now, list_text, result, log) -> Non
             c = certs.CertDate(path, error=str(e))
         c.kind = kind
         found.append(c)
+    result.certs = found
     p = _unique(out, "cert_dates", ".txt")
     p.write_text(certs.summary(found, now), encoding="utf-8")
     bad = [c for c in found if c.not_after is None]

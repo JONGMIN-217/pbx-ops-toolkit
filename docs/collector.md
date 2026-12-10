@@ -36,11 +36,12 @@ pbx-ops.exe collect --config site.ini --analyze --template 양식.xlsx   REM 수
 - 명령 하나가 실패해도 나머지는 계속 실행하고, 끝에 실패 목록을 보여 줍니다(종료 코드 1).
 
 ### 수집 → 분석 → 보고서 한 번에
-- `--analyze`: 수집한 SAT 결과(화면/fields 텍스트)를 분석해 저장 폴더에 `analysis.md` 저장
+- `--analyze`: 수집한 SAT 결과(화면/fields 텍스트)를 분석해 저장 폴더에 `analysis.md`, `analysis.json` 저장.
+  맨 위 '항목별 요약'에 인증서도 한 줄 (가장 빠른 만료일, 90일 이내·읽기 실패가 있으면 확인필요)
 - `--template 양식.xlsx`: 같은 결과로 점검 보고서 양식을 채워 `저장폴더/점검보고서_YYYYMMDD.xlsx` 로 저장 (원본 양식은 그대로).
   점검 일자 칸이 비어 있으면 수집 날짜를 넣음. `--report-out` 으로 경로 지정, `--mark check` 면 Status 를 ✓ 로
 - 양식 파일이 없으면 **접속하기 전에** 멈춤
-- 셸 결과(인증서 만료일 등)는 아직 보고서 칸과 연결하지 않음 → 폴더의 `cert_dates.txt` 를 직접 확인
+- 인증서는 아직 보고서 칸과 연결하지 않음 (양식의 인증서 행 확인 후). 상세는 폴더의 `cert_dates.txt`
 
 ## 안전 장치
 | 항목 | 내용 |

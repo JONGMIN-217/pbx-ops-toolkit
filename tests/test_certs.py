@@ -107,3 +107,33 @@ def test_real_cm_openssl_output():
     c = certs.parse_openssl("/etc/aaa/CA/smgrCA.crt", out)
     assert c.not_after == datetime(2051, 11, 19, 19, 50, 8)
     assert c.subject == "CN = System Manager CA, OU = MGMT, O = AVAYA"
+
+
+def _cert_shell(dates):
+    shell = {"tlscertmanage -l": LIST_OUT}
+    shell.update({certs.ls_command(d): out for d, out in ID_LS.items()})
+    ids = ["/etc/opt/ecs/certs/cm/ID/server.crt", "/etc/opt/ecs/certs/web443/ID/web.crt",
+           "/etc/opt/ecs/certs/web443/ID/serverchain.crt"]
+    for p, d in zip(PATHS + ids, dates):
+        shell[certs.date_command(p)] = f"subject=CN = x\nnotAfter={d} GMT\n" if d else "unable to load certificate\n"
+    return shell
+
+
+def test_item_summary_ok_and_check(tmp_path):
+    now = datetime(2026, 12, 10)
+    far = ["Jan 1 00:00:00 2030"] * 7
+    t = FakeTransport(ScriptedChannel("", {}), _cert_shell(far))
+    cfg = parse_config("[site]\nname = lab\nhost = 192.0.2.10\nusername = inspector\n"
+                       "[shell]\ncommands =\n    tlscertmanage -l\n")
+    res = collect(cfg, t, tmp_path / "ok", now=now, log=lambda m: None)
+    it = certs.item_summary(res.certs, now)
+    assert it.status == "OK" and it.count == 7 and it.item == "인증서"
+    assert "가장 빠른 만료 2030-01-01" in it.detail
+
+    near = far[:4] + ["Feb 15 08:00:00 2027", "Jan 1 00:00:00 2030", None]
+    res = collect(cfg, FakeTransport(ScriptedChannel("", {}), _cert_shell(near)), tmp_path / "near",
+                  now=now, log=lambda m: None)
+    it = certs.item_summary(res.certs, now)
+    assert it.status == "확인필요" and it.issues == 2
+    assert "2027-02-15 (ID cm/ID/server.crt, 67일)" in it.detail
+    assert "90일 이내 1개" in it.detail and "읽기 실패 1개" in it.detail

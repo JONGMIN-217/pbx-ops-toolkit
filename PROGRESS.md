@@ -41,7 +41,7 @@
 0. [백로그2] 점검 보고서 채우기 v0.1 완료(PR #3). 다음: display capacity·software version·status health 항목 추가, 표지 날짜. 참고: '점검내역' 시트의 Commend 열(#display alarms 등) 텍스트로 행을 찾아 Status/Remark 칸만 채움. 양식 구조: 표지 / 점검내역(C:구분 D:Item E:Description F:Commend G:Status H:Remark) / CTI / 녹취 시트
 1. ~~[후보A] holiday-table 생성기~~ 완료 (PR #2). 사용자 확인 필요: 설명 칸 글자 수·한글 가능 여부, 12/31~01/01 1줄 입력 가능 여부
 2. ~~[후보B] install_vm.py 자동 수정~~ v0.1 머지(PR #8), v0.2 사내 매뉴얼 교체 코드 반영. 실파일(OVA 안) 받으면 함수 위치·import 확인. 사용자: 수정은 아마 get_network_ifaces 만
-3. ~~[백로그1→2] `--format json` + 점검 항목별 정상/이상 요약~~ 완료 (PR #16). 다음: collect --analyze 결과에 json 도 같이 저장, 인증서(cert_dates)도 항목별 요약에 한 줄
+3. ~~[백로그1→2] `--format json` + 점검 항목별 정상/이상 요약~~ 완료 (PR #16). ✅ collect --analyze 가 analysis.json 도 저장, 인증서도 항목별 요약에 한 줄 (PR #17)
 4. [백로그3] G450 상태 요약기 (`show system`, `show faults`, `show mgc`, `show voip-dsp`, `show utilization` 가상 샘플)
 5. [백로그4 + 후보D] virt-install 생성기 + 배포 입력값 사전 검사
 6. [후보C] IVR ivr_conf.ini 갱신 도구 (실제 ini 형식 샘플 필요)
@@ -76,6 +76,7 @@
 ## 실행 기록
 | 일시 (KST) | 백로그 | 내용 | PR |
 |---|---|---|---|
+| 2026-12-11 04:27 | G | `collect --analyze`: analysis.json 추가 저장, 인증서 만료를 항목별 요약에 한 줄(가장 빠른 만료·90일 이내·읽기 실패 → 확인필요). SAT 없이 인증서만 수집해도 분석 파일 생성 | #17 |
 | 2026-12-10 23:27 | 1→2 | 점검 항목별 요약(정상 항목도 한 줄, 상태 OK/확인필요, 알람은 MAJOR 만 확인필요)을 md·text 맨 위에, `--format json` 추가. 보고서 Remark 문구와 공통화. [G]③ 다음 단계는 양식 인증서 행 확인 대기, [F] 는 실샘플 대기라 다음 항목 진행 | #16 |
 | 2026-12-10 18:27 | G | 수집 → 분석 → 보고서 한 번에: `collect --analyze`(analysis.md) `--template`(점검보고서_날짜.xlsx, 점검 일자=수집 날짜) `--report-out` `--mark`. 양식 경로 오류는 접속 전에 중단 | #15 |
 | 2026-12-10 11:20 | G | 셸 허용 목록: 웹 점검 항목 대응 server·statapp·almdisplay(·almsummary)·tlscertmanage -l, 인증서별 openssl 만료일 자동 조회(cert_dates.txt), 예시 설정 갱신 | #14 |
