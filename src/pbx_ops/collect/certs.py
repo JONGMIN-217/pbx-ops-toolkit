@@ -56,7 +56,7 @@ def date_command(path: str) -> str:
 class CertDate:
     path: str
     subject: str = ""
-    kind: str = "CA"  # CA | ID(서버/애플리케이션)
+    kind: str = "CA"  # CA | ID(서버/애플리케이션) | 체인(ID 폴더의 *chain*.crt)
     not_after: datetime | None = None
     error: str = ""
 

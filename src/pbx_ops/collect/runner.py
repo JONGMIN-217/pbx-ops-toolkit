@@ -139,7 +139,8 @@ def _collect_cert_dates(cfg, transport, out, now, list_text, result, log) -> Non
         except (safety.NotAllowed, CollectError) as e:
             log(f"  {d} 목록 실패: {e}")
             continue
-        targets += [(p, "ID") for p in certs.ls_cert_files(d, ls_out)]
+        targets += [(p, "체인" if "chain" in p.rsplit("/", 1)[-1].lower() else "ID")
+                    for p in certs.ls_cert_files(d, ls_out)]
     if not targets:
         return
     found = []
