@@ -136,3 +136,54 @@ def test_config_key_and_terminal():
 
     with pytest.raises(ConfigError, match="terminal"):
         parse_config(CONFIG.replace("[sat]", "[sat]\nterminal = vt220"))
+
+
+# ---------- 실샘플 재생 (사내 CM, SSH 5022, sunt, 마스킹본)
+
+def _replay_segments():
+    import re
+    from pathlib import Path
+
+    raw = (Path(__file__).parent.parent / "samples" / "collect" / "real" / "list_station_sunt.log"
+           ).read_bytes().decode("latin-1")
+    i0 = raw.index("[513] ") + 6
+    p1 = re.search(r"\x1b\[24;1H\x1b\[KCommand: ", raw).end()
+    segs, pos = [raw[:i0], raw[i0:p1]], p1
+    for m in re.finditer(r"NEXT PAGE to continue.*?Prv Pg \x1b\[0m\x1b8", raw, re.S):
+        segs.append(raw[pos:m.end()])
+        pos = m.end()
+    segs.append(raw[pos:raw.index("Command: e\x08")])  # 마지막 페이지 + 프롬프트까지
+    return segs
+
+
+class _Replay(FakeSuntChannel):
+    """실제 로그를 보낸 순서대로 돌려주는 채널 (응답 1개 = 보낸 입력 1개)."""
+
+    def __init__(self):
+        from pbx_ops.collect.transport import Channel
+
+        Channel.__init__(self)
+        self.segs = _replay_segments()
+        self._pending = self.segs.pop(0)
+        self.sent = []
+
+    def _send(self, data):
+        self.sent.append(data)
+        if self.segs:
+            self._pending += self.segs.pop(0)
+
+
+def test_real_log_replay_matches_screen_capture_sample():
+    from pathlib import Path
+
+    s = SuntSession(_Replay(), timeout=2, settle=0.01)
+    s.login()
+    res = s.run("list station")
+    assert len(res.pages) == 4 and res.ok
+    assert s.ch.sent == ["sunt\r", "list station\r"] + ["\x1b[18~"] * 3
+    got = analyze_text(res.screen_text()).parsed["list station"].records
+    sample = Path(__file__).parent.parent / "samples" / "cm_sat" / "real" / "list_station.txt"
+    want = analyze_text(sample.read_text(encoding="utf-8")).parsed["list station"].records
+    assert len(got) == 25
+    assert [(r["ext"], r["port"], r["name"], r["type"]) for r in got] == \
+           [(r["ext"], r["port"], r["name"], r["type"]) for r in want]

@@ -7,7 +7,7 @@
     명령이 끝나면 24행에 "Command: " 프롬프트를 다시 그림 (23행에 결과 메시지)
   logoff → "Proceed With Logoff: [n]" → y
 
-확인 안 된 것: 다음 페이지/취소 키 값. PuTTY 기본 설정(ESC[n~)의 F7/F1 값을 기본으로 둔다.
+다음 페이지/취소 키: 사용자가 쓰는 PuTTY 기본 설정(ESC[n~)의 F7/F1 값 (2026-12-10 사용자 확인).
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ COMMAND_PROMPT = re.compile(r"\x1b\[24;1H\x1b\[KCommand: ")
 NEXT_PAGE_MSG = re.compile(r"press NEXT PAGE to continue")
 LOGOFF_CONFIRM = re.compile(r"Proceed With Logoff")
 
-# PuTTY 기본(ESC[n~) 기능키 값 (추정: 사용자 PuTTY 설정 확인 필요)
+# PuTTY 기본(ESC[n~) 기능키 값 = 사용자가 실제로 페이지를 넘길 때 쓰는 키
 DEFAULT_NEXT_PAGE = "\x1b[18~"  # F7
 DEFAULT_CANCEL = "\x1b[11~"     # F1
 
