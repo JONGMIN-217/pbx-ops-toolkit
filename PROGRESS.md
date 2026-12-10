@@ -51,18 +51,17 @@
 샘플 수집 리마인더(다른 프로젝트 예약)는 이 목록의 "지금 필요한 것" 위에서부터 3개만 요청한다. 사내 테스트 환경 출력이면 충분.
 
 ### 지금 필요한 것 (우선순위 순)
-1. ★ PuTTY 로그 ("Session → Logging → All session output"): 터미널 타입 질문 → `sunt` → `list station` → 다음 페이지(F7) → 취소(F1). 5022 직접 접속인지 22 접속 후 `sat` 인지도 — 수집기 sunt 화면 방식용 (ossi 는 사내 CM 에 없음)
-2. ★ 웹 점검 항목(status summary, process status, current alarms, trusted certificates, server/application certificates, 백업)을 셸에서 확인하는 명령 — 수집기 셸 허용 목록용 (almdisplay·tlscertmanage 는 문서 확인, statapp·server 는 추정)
-3. SAT `list registered-ip-stations` — 등록 안 된 내선 판정 실출력 확인
-4. SAT `status trunk <그룹>` (가능하면 OOS 멤버 포함) — 트렁크 판정이 아직 가상 샘플 기준
-5. SAT `list trunk-group`, `status media-gateways`
-6. install_vm.py 원본 (OVA 안의 파일, 마스킹) — 사용자가 나중에 전달 예정. vmpatch 함수 위치·import 확인용
-7. ivr_conf.ini 공휴일 부분 (마스킹) — 후보C용
-8. astramprc.sh 출력 + 정상 0 항목 목록 — 후보E용
+1. ★ 웹 점검 항목(status summary, process status, current alarms, trusted certificates, server/application certificates, 백업)을 셸에서 확인하는 명령 — 수집기 셸 허용 목록용 (almdisplay·tlscertmanage 는 문서 확인, statapp·server 는 추정)
+2. SAT `list registered-ip-stations` — 등록 안 된 내선 판정 실출력 확인
+3. SAT `status trunk <그룹>` (가능하면 OOS 멤버 포함) — 트렁크 판정이 아직 가상 샘플 기준
+4. SAT `list trunk-group`, `status media-gateways`
+5. install_vm.py 원본 (OVA 안의 파일, 마스킹) — 사용자가 나중에 전달 예정. vmpatch 함수 위치·import 확인용
+6. ivr_conf.ini 공휴일 부분 (마스킹) — 후보C용
+7. astramprc.sh 출력 + 정상 0 항목 목록 — 후보E용
 
 ### 이미 받은 것 (다시 요청하지 않음)
 - 2026-12-09: `list station`, `display alarms` (screen capture), 같은 명령 + `display holiday-table 1` 의 export fields / export data, export data 항목 목록, 점검 보고서 양식(코엑스 기준)
-- 2026-12-10: sunt 화면 스크린샷(list station 1페이지), 사내 CM deploy 매뉴얼의 install_vm.py 수정 코드
+- 2026-12-10: sunt 화면 스크린샷, sunt PuTTY 로그(SSH 5022, list station 4페이지·logoff), 사내 CM deploy 매뉴얼의 install_vm.py 수정 코드
 - 더 필요 없음: ossi 터미널 화면(사내 CM 에 없음), 현장에서 고친 install_vm.py 전/후(매뉴얼로 대체)
 
 ## 결정 사항
