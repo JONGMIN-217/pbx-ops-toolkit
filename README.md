@@ -7,16 +7,18 @@
 | [CM SAT 출력 분석기](docs/cm_sat_analyzer.md) | SAT 출력(list/status/display)을 붙여 넣으면 이상 항목을 표로 정리 | v0.1 (실샘플 보정) |
 | [정기점검 보고서 채우기](docs/report_fill.md) | SAT 출력 분석 결과로 점검 보고서 양식(xlsx)의 Status 칸 채우기 | v0.1 |
 | [CM holiday-table 생성기](docs/holiday_table.md) | 공휴일 목록 → 주말 낀 날을 묶어 holiday-table 입력값(15줄 이내) 생성, 현재 테이블과 비교 | v0.1 |
+| [SSH 자동 수집기](docs/collector.md) | 설정 파일의 조회 명령(list/display/status, 허용된 셸 명령)을 SSH 로 실행해 점검 PC 에 저장 | v0.1 (모의 장비로만 시험, 실장비 확인 전) |
 | [install_vm.py 자동 수정](docs/vm_patch.md) | OVA 배포 스크립트를 OS/제품 버전별 규칙으로 수정 (백업·diff·중복 적용 방지) | v0.1 (가상 파일로만 시험) |
 
 ## 윈도우 실행 파일 (Python 없는 점검 PC용)
-`pbx-ops.exe` 하나로 모든 도구를 실행합니다 (`pbx-ops.exe sat|holiday|report|vmpatch ...`).
+`pbx-ops.exe` 하나로 모든 도구를 실행합니다 (`pbx-ops.exe sat|holiday|report|collect|vmpatch ...`).
 받는 법·쓰는 법·반입 승인용 정보: [packaging/build_exe.md](packaging/build_exe.md)
 
 ## 설치 (Python 있는 PC)
-Python 3.9 이상, 추가 패키지 없음.
+Python 3.9 이상, 추가 패키지 없음 (자동 수집만 paramiko 필요).
 ```bash
 pip install -e .          # cm-sat-analyze, cm-holiday-table, pbx-report-fill 명령 설치
+pip install -e .[collect] # 자동 수집(pbx-collect)까지 쓸 때
 pip install pytest        # 테스트할 때만
 ```
 
@@ -53,5 +55,7 @@ python -m pytest -q
 ```
 
 ## 데이터 원칙
-- 실제 장비에는 접속하지 않습니다. 입력은 사람이 붙여 넣은 출력뿐입니다.
+- 분석·보고서 도구는 장비에 접속하지 않습니다. 입력은 사람이 붙여 넣은 출력 또는 수집기가 저장한 파일입니다.
+- 수집기는 사용자가 점검 PC 에서 직접 실행할 때만 장비에 접속하며, 조회 명령만 보냅니다. 개발·테스트는 모의 장비로만 합니다.
+- 접속 정보(IP·계정·비밀번호)는 레포·결과 파일에 남기지 않습니다.
 - 레포에는 가상 샘플 또는 마스킹(IP·고객사명·번호·계정 제거)된 샘플만 둡니다.

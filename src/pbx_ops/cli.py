@@ -3,6 +3,7 @@
   pbx-ops sat      출력.txt ...            # CM SAT 출력 분석 (cm-sat-analyze)
   pbx-ops holiday  공휴일.txt [--current 현재테이블.txt]   # holiday-table 입력값 (cm-holiday-table)
   pbx-ops report   --template 양식.xlsx 출력.txt ...       # 점검 보고서 채우기 (pbx-report-fill)
+  pbx-ops collect  --config site.ini [--dry-run]         # SSH 조회 명령 자동 수집
   pbx-ops vmpatch  install_vm.py --os rocky --product smgr --version 10.3   # OVA 배포 스크립트 자동 수정
 """
 
@@ -15,12 +16,14 @@ from . import __version__
 from .cm_sat import cli as sat_cli
 from .holiday import cli as holiday_cli
 from .report_fill import cli as report_cli
+from .collect import cli as collect_cli
 from .vmpatch import cli as vmpatch_cli
 
 COMMANDS = {
     "sat": ("CM SAT 출력 분석 (이상 항목 표)", sat_cli),
     "holiday": ("CM holiday-table 입력값 생성·현재 테이블 비교", holiday_cli),
     "report": ("정기점검 보고서 양식(xlsx) 채우기", report_cli),
+    "collect": ("SSH 로 조회 명령 자동 수집 (조회 명령만 허용)", collect_cli),
     "vmpatch": ("install_vm.py 를 OS/제품 버전별 규칙으로 수정", vmpatch_cli),
 }
 

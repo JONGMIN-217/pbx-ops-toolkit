@@ -1,0 +1,91 @@
+"""pbx-ops collect: 설정 파일의 조회 명령을 SSH 로 실행해 결과를 점검 PC 에 저장.
+
+  pbx-ops collect --config site.ini --dry-run     # 접속 없이 실행할 명령만 확인
+  pbx-ops collect --config site.ini               # 비밀번호는 실행 시 입력
+  pbx-ops collect --config site.ini --password-env PBX_PW
+"""
+
+from __future__ import annotations
+
+import argparse
+import getpass
+import os
+import sys
+from pathlib import Path
+
+from .config import ConfigError, load_config
+from .runner import collect, plan
+from .transport import CollectError, ParamikoTransport
+
+
+def _confirm(msg: str) -> bool:
+    print(msg)
+    return input("이 장비가 맞으면 yes 입력: ").strip().lower() == "yes"
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="pbx-ops collect", description="CM 조회 명령 자동 수집 (조회 명령만 허용)")
+    p.add_argument("--check-ssh", action="store_true", help="SSH 모듈(paramiko) 포함 여부만 확인")
+    p.add_argument("--config", help="사이트 설정 파일(.ini). 점검 PC 에만 보관")
+    p.add_argument("--out", default="out", help="저장 폴더 (기본 out → out/<사이트>/<날짜_시각>/)")
+    p.add_argument("--dry-run", action="store_true", help="접속하지 않고 실행할 명령만 출력")
+    p.add_argument("--password-env", metavar="VAR", help="비밀번호를 읽을 환경변수 이름 (없으면 입력 받음)")
+    p.add_argument("--known-hosts", help="호스트 키 저장 파일 (기본: 설정 파일 옆 known_hosts)")
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.check_ssh:
+        try:
+            import paramiko
+        except ImportError:
+            print("paramiko 없음 (pip install paramiko)", file=sys.stderr)
+            return 1
+        print(f"paramiko {paramiko.__version__}")
+        return 0
+    if not args.config:
+        parser.error("--config 가 필요합니다")
+    try:
+        cfg = load_config(args.config)
+    except (ConfigError, OSError) as e:
+        print(f"설정 오류: {e}", file=sys.stderr)
+        return 2
+
+    steps = plan(cfg)
+    print(f"사이트: {cfg.name}  (SAT 포트 {cfg.port}, 셸 포트 {cfg.shell_port})")
+    for kind, cmd in steps:
+        print(f"  [{kind}] {cmd}")
+    if args.dry_run:
+        print("--dry-run: 접속하지 않았습니다.")
+        return 0
+
+    if args.password_env:
+        password = os.environ.get(args.password_env, "")
+        if not password:
+            print(f"환경변수 {args.password_env} 가 비어 있습니다", file=sys.stderr)
+            return 2
+    else:
+        password = getpass.getpass(f"{cfg.username} 비밀번호: ")
+
+    known = args.known_hosts or str(Path(args.config).resolve().parent / "known_hosts")
+    try:
+        transport = ParamikoTransport(cfg.host, cfg.username, password, cfg.port, cfg.shell_port,
+                                      cfg.host_key, known, cfg.timeout, _confirm)
+    except CollectError as e:
+        print(e, file=sys.stderr)
+        return 2
+    finally:
+        password = ""
+
+    res = collect(cfg, transport, args.out)
+    ok = len(res.results) - len(res.failed)
+    print(f"\n저장: {res.out_dir}  (성공 {ok} / 실패 {len(res.failed)})")
+    for r in res.failed:
+        print(f"  실패 [{r.kind}] {r.command}: {r.error}")
+    return 1 if res.failed else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
