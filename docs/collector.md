@@ -27,12 +27,20 @@ out/<사이트>/<YYYYMMDD_HHMM>/
 pbx-ops.exe collect --config site.ini --dry-run     REM 접속 없이 실행할 명령만 확인
 pbx-ops.exe collect --config site.ini               REM 비밀번호 입력 후 수집
 pbx-ops.exe collect --check-ssh                     REM exe 에 SSH 모듈이 들어 있는지 확인
+pbx-ops.exe collect --config site.ini --analyze --template 양식.xlsx   REM 수집 → 분석 → 보고서 한 번에
 ```
 - 설정 예시: [samples/collect/site.example.ini](../samples/collect/site.example.ini)
 - 비밀번호는 설정 파일에 쓸 수 없습니다(쓰면 오류). 실행 시 입력하거나 `--password-env 변수명`.
 - 처음 접속하는 장비는 호스트 키 지문을 보여 주고 `yes` 입력 시 설정 파일 옆 `known_hosts` 에 저장합니다.
   `host_key = strict` 면 저장된 키가 없을 때 접속하지 않습니다.
 - 명령 하나가 실패해도 나머지는 계속 실행하고, 끝에 실패 목록을 보여 줍니다(종료 코드 1).
+
+### 수집 → 분석 → 보고서 한 번에
+- `--analyze`: 수집한 SAT 결과(화면/fields 텍스트)를 분석해 저장 폴더에 `analysis.md` 저장
+- `--template 양식.xlsx`: 같은 결과로 점검 보고서 양식을 채워 `저장폴더/점검보고서_YYYYMMDD.xlsx` 로 저장 (원본 양식은 그대로).
+  점검 일자 칸이 비어 있으면 수집 날짜를 넣음. `--report-out` 으로 경로 지정, `--mark check` 면 Status 를 ✓ 로
+- 양식 파일이 없으면 **접속하기 전에** 멈춤
+- 셸 결과(인증서 만료일 등)는 아직 보고서 칸과 연결하지 않음 → 폴더의 `cert_dates.txt` 를 직접 확인
 
 ## 안전 장치
 | 항목 | 내용 |
