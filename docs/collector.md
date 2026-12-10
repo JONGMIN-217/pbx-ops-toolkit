@@ -4,8 +4,8 @@
 사람이 ASA 에서 하나씩 export 하던 일을 줄이는 것이 목적이고, 저장된 파일은 이후 분석(`sat`)·보고서 채우기(`report`)에 씁니다.
 
 > 상태: v0.2. SAT 는 **sunt 화면 방식**이 기본입니다 (사내 CM 에 ossi 터미널 타입이 없음, 2026-12-10 확인).
-> 화면 구조는 사내 CM(SSH 5022, sunt) PuTTY 로그로 맞췄고, 그 로그를 재생한 결과가 ASA "export screen capture" 분석 결과와 같았습니다.
-> 실장비 자동 실행은 아직 안 해 봤습니다. 다음 페이지 키(F7) 값은 PuTTY 기본 설정 기준 추정입니다.
+> 화면 구조는 사내 CM(SSH 5022, sunt) PuTTY 로그([samples/collect/real/list_station_sunt.log](../samples/collect/real/list_station_sunt.log), 마스킹)로 맞췄고, 그 로그를 재생한 결과가 ASA "export screen capture" 분석 결과와 같습니다(테스트로 확인).
+> 실장비 자동 실행은 아직 안 해 봤습니다. 다음 페이지 키(F7)는 사용자 PuTTY 설정(기본값 ESC[n~)과 같은 값입니다.
 
 ## 흐름
 ```
@@ -54,10 +54,10 @@ pbx-ops.exe collect --check-ssh                     REM exe 에 SSH 모듈이 �
 - 설정: `[sat] terminal = sunt`(기본), `next_page_key = esc[18~`(PuTTY 기본 F7), `cancel_key = esc[11~`(F1). ossi 를 지원하는 장비는 `terminal = ossi`
 
 ## 확인 필요
-1. 다음 페이지·취소 키 값: PuTTY 기본(ESC[n~) 기준. 실장비에서 페이지가 안 넘어가면 `next_page_key` 를 바꿔야 함
+1. 다음 페이지·취소 키 값: 사용자가 PuTTY 기본(ESC[n~)으로 페이지를 넘기므로 같은 값 사용. 실장비 자동 실행에서 안 넘어가면 `next_page_key` 조정
 2. 셸 쪽 명령: 웹 점검 항목(status summary, process status, current alarms, 인증서, 백업) 대응 명령 확인 중
 
 ## 테스트
-- `tests/test_sunt.py`: 화면 해석기, sunt 세션(여러 페이지·한 페이지·오류·페이지 상한·logoff), 분석기 연결 (가상 sunt 스트림 `tests/sunt_fake.py`)
+- `tests/test_sunt.py`: 화면 해석기, sunt 세션(여러 페이지·한 페이지·오류·페이지 상한·logoff), 분석기 연결 (가상 sunt 스트림 `tests/sunt_fake.py`), 실샘플 로그 재생 → ASA 화면 캡처 샘플과 레코드 일치
 - `tests/test_collect.py`: 명령 제한, 설정, OSSI 파싱, 모의 채널로 수집 전체 흐름 (paramiko 없이 실행)
 - `tests/test_collect_ssh.py`: 로컬에 띄운 가짜 CM SSH 서버에 paramiko 로 실제 접속, ossi·sunt 둘 다 (paramiko 있을 때만)
