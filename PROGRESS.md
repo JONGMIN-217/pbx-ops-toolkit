@@ -73,7 +73,7 @@
 ## 실행 기록
 | 일시 (KST) | 백로그 | 내용 | PR |
 |---|---|---|---|
-| 2026-12-10 10:50 | B | vmpatch v0.2: get_network_ifaces 교체 코드를 사내 CM deploy 매뉴얼 코드로, 조건 없이 기본 적용(id network-ifaces), import os 없으면 추가 | (이번 PR) |
+| 2026-12-10 10:50 | B | vmpatch v0.2: get_network_ifaces 교체 코드를 사내 CM deploy 매뉴얼 코드로, 조건 없이 기본 적용(id network-ifaces), import os 없으면 추가 | #9 |
 | 2026-12-10 04:27 | B | install_vm.py 자동 수정 v0.1: 규칙 엔진(함수 교체·호출 주석), 내장 규칙 2종(Rocky get_network_ifaces, SMGR 10.3 setSessionsTimeout), 백업·diff·멱등성·CRLF 유지·문법 검사, JSON 규칙 파일, 가상 install_vm.py, pytest 12건. #6·#7 머지 대기라 [G] 연결 단계 대신 진행 | #8 |
 | 2026-12-09 23:27 | G | SSH 수집기 v0.1: 설정(ini, 비밀번호 금지)·조회 명령 제한(SAT list/display/status, 셸 허용 목록)·SAT OSSI 세션(추정)·셸 실행·사이트/날짜 폴더 저장·manifest. exe 에 collect 추가(paramiko 포함). 모의 채널 + 로컬 가짜 SSH 서버 테스트 49건 | #7 |
 | 2026-12-09 18:40 | F | 다중 형식: screen/fields/export data 자동 판별, fields(station·alarms·holiday)·export data(station) 파서, 파일별 판별 후 합쳐서 판정, CP949 읽기, 세 형식 결과 동일 확인. pytest 90건 | #6 |
