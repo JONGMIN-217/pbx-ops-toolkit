@@ -23,7 +23,7 @@
 ### 입력 형식·자동 수집 (사용자 요청 2026-12-09)
 - F. **입력 형식 자동 판별 + 다중 형식 파서**: 지금은 ASA(Avaya Site Administration) Report의 "export screen capture to file"(화면 그대로, 80열, CRLF, "Voice System name:" 머리) 기준.
   "export fields to file", "export data" 형식도 같은 분석기로 처리. 파일 내용으로 형식을 판별해 공통 레코드(dict)로 변환 → 판정·보고서 코드는 그대로 재사용
-  - 필요 샘플: 같은 명령(list station, display alarms, display holiday-table 1)을 두 형식으로 각각 export
+  - ✅ 샘플 받음(2026-12-09): 같은 명령을 fields / export data 형식으로 → PR #6 에서 반영 완료
 - G. **자동 수집 도구 (사용자 PC/사내망에서 실행)**: 사람이 뽑지 않아도 정해진 명령 출력을 모아 분석기·보고서 채우기까지 연결
   - 사용자 환경(2026-12-09 확인): 평소 CM 은 ASA(SAT)와 웹으로 작업, SSH 는 ASA 에서 못 보는 정보가 필요할 때만.
     자동화 경로는 Claude 가 선택 → **SSH 로 통일** (SAT 명령은 SSH 의 SAT 세션, 그 외 정보는 리눅스 셸 명령)
@@ -48,18 +48,22 @@
 7. [백로그3] AES / SM 상태 요약기
 
 ## 필요한 실샘플 (마스킹 후 붙여 넣기)
-- ★ 사내 테스트 CM 에 SSH 5022 접속 → 터미널 타입 `ossi` 입력 → `list station` 실행 화면 (수집기 OSSI 형식 확인용). 안 되면 터미널 타입 질문 화면만이라도
-- ★ CM 셸(SSH 22)에서 점검 때 실제로 쓰는 명령 목록 (수집기 허용 목록용)
-우선순위 순. 사내 테스트 환경 출력이면 충분.
-1. `list station` (2페이지 이상, IP·SIP·아날로그 단말 섞인 것)
-2. `list registered-ip-stations`
-3. `display alarms` (알람이 몇 건 있는 상태)
-4. `status trunk <그룹>` (가능하면 OOS 멤버 포함)
-5. `list trunk-group`, `status media-gateways`
-6. 점검 보고서 엑셀 양식 (빈 양식) — 백로그2용
-7. ★ install_vm.py (OVA 동봉본, 마스킹) + 현장에서 손으로 고친 전/후 — 후보B(vmpatch) 규칙 보정용
-8. ivr_conf.ini 공휴일 부분 (마스킹) — 후보C용
-9. astramprc.sh 출력 + 정상 0 항목 목록 — 후보E용
+샘플 수집 리마인더(다른 프로젝트 예약)는 이 목록의 "지금 필요한 것" 위에서부터 3개만 요청한다. 사내 테스트 환경 출력이면 충분.
+
+### 지금 필요한 것 (우선순위 순)
+1. ★ PuTTY 로그 ("Session → Logging → All session output"): 터미널 타입 질문 → `sunt` → `list station` → 다음 페이지(F7) → 취소(F1). 5022 직접 접속인지 22 접속 후 `sat` 인지도 — 수집기 sunt 화면 방식용 (ossi 는 사내 CM 에 없음)
+2. ★ 웹 점검 항목(status summary, process status, current alarms, trusted certificates, server/application certificates, 백업)을 셸에서 확인하는 명령 — 수집기 셸 허용 목록용 (almdisplay·tlscertmanage 는 문서 확인, statapp·server 는 추정)
+3. SAT `list registered-ip-stations` — 등록 안 된 내선 판정 실출력 확인
+4. SAT `status trunk <그룹>` (가능하면 OOS 멤버 포함) — 트렁크 판정이 아직 가상 샘플 기준
+5. SAT `list trunk-group`, `status media-gateways`
+6. install_vm.py 원본 (OVA 안의 파일, 마스킹) — 사용자가 나중에 전달 예정. vmpatch 함수 위치·import 확인용
+7. ivr_conf.ini 공휴일 부분 (마스킹) — 후보C용
+8. astramprc.sh 출력 + 정상 0 항목 목록 — 후보E용
+
+### 이미 받은 것 (다시 요청하지 않음)
+- 2026-12-09: `list station`, `display alarms` (screen capture), 같은 명령 + `display holiday-table 1` 의 export fields / export data, export data 항목 목록, 점검 보고서 양식(코엑스 기준)
+- 2026-12-10: sunt 화면 스크린샷(list station 1페이지), 사내 CM deploy 매뉴얼의 install_vm.py 수정 코드
+- 더 필요 없음: ossi 터미널 화면(사내 CM 에 없음), 현장에서 고친 install_vm.py 전/후(매뉴얼로 대체)
 
 ## 결정 사항
 - 사용자 기준(2026-12-09): MAJOR 아닌 알람은 보고 안 함. MAJOR 도 현장에서 해결하고 보고서에는 기재 안 함. 보고서 Status 는 '정상' 대신 'OK' 또는 체크 표시만
@@ -73,6 +77,7 @@
 ## 실행 기록
 | 일시 (KST) | 백로그 | 내용 | PR |
 |---|---|---|---|
+| 2026-12-10 10:55 | - | 필요한 실샘플 목록 정리: 받은 것/필요한 것 분리 (리마인더가 받은 샘플을 다시 요청한 문제) | (이번 PR) |
 | 2026-12-10 04:27 | B | install_vm.py 자동 수정 v0.1: 규칙 엔진(함수 교체·호출 주석), 내장 규칙 2종(Rocky get_network_ifaces, SMGR 10.3 setSessionsTimeout), 백업·diff·멱등성·CRLF 유지·문법 검사, JSON 규칙 파일, 가상 install_vm.py, pytest 12건. #6·#7 머지 대기라 [G] 연결 단계 대신 진행 | #8 |
 | 2026-12-09 23:27 | G | SSH 수집기 v0.1: 설정(ini, 비밀번호 금지)·조회 명령 제한(SAT list/display/status, 셸 허용 목록)·SAT OSSI 세션(추정)·셸 실행·사이트/날짜 폴더 저장·manifest. exe 에 collect 추가(paramiko 포함). 모의 채널 + 로컬 가짜 SSH 서버 테스트 49건 | #7 |
 | 2026-12-09 18:40 | F | 다중 형식: screen/fields/export data 자동 판별, fields(station·alarms·holiday)·export data(station) 파서, 파일별 판별 후 합쳐서 판정, CP949 읽기, 세 형식 결과 동일 확인. pytest 90건 | #6 |
