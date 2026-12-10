@@ -13,3 +13,14 @@
 |---|---|---|
 | list_station.txt | `list station` | 첫 페이지 제목 없음, 머리글과 값 위치 어긋남, 빈 포트(virtual/XMOBILE), 2줄째 Hunt-to |
 | display_alarms.txt | `display alarms` | 조회 옵션 화면 포함, Svc State 에 FEB, 포트 없는 알람, 중복 알람 |
+
+## 형식별 폴더 (같은 사내 테스트 CM, 2026-12-09)
+| 폴더 | ASA 내보내기 형식 | 특징 |
+|---|---|---|
+| (이 폴더) | Report → export screen capture to file | 화면 배치 그대로, 80열 |
+| fields/ | Report → export fields to file | 첫 줄 "날짜 - Report for Voice System name:", 이후 "값","값",... (열 이름 없음) |
+| export_data/ | Export data (station) | 첫 줄 열 이름(184개) CSV, UTF-8 BOM |
+
+- fields/display_holiday_table_1.txt 는 테이블 1개가 한 줄 (번호, 이름, 항목×9칸 반복)
+- export data 마스킹 추가: 한글 실명 → 사용자NN(영문 User NN 과 같은 번호), 휴대폰·외부 착신번호 → 숫자 0, 처음 나온 내선 6252 → 5026
+- list station 의 4자리 값은 Coverage Path 1 (export data 열 이름으로 확인)

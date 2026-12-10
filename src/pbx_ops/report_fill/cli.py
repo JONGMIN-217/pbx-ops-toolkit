@@ -12,7 +12,8 @@ import sys
 import zipfile
 from pathlib import Path
 
-from ..cm_sat.analyzer import analyze_text
+from ..cm_sat.analyzer import analyze_texts
+from ..textio import read_text_any
 from .fill import MARKS, Layout, header_value_cells, plan_updates
 from .xlsx import read_cells, sheet_paths, write_copy
 
@@ -35,11 +36,11 @@ def main(argv: list[str] | None = None) -> int:
     texts = []
     for f in args.files:
         try:
-            texts.append(Path(f).read_text(encoding="utf-8", errors="replace"))
+            texts.append((Path(f).name, read_text_any(f)))
         except OSError as e:
             print(f"파일을 읽을 수 없습니다: {f} ({e})", file=sys.stderr)
             return 1
-    result = analyze_text("\n".join(texts))
+    result = analyze_texts(texts)
     if not result.parsed:
         print("인식한 SAT 출력이 없습니다.", file=sys.stderr)
         return 1

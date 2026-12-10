@@ -1,9 +1,13 @@
-"""분석 진입점: 텍스트 -> 구간 분리 -> 파싱 -> 판정."""
+"""분석 진입점: 텍스트 -> 형식 판별 -> 파싱 -> 판정.
+
+형식(screen / fields / export data)은 파일마다 따로 판별하므로 여러 파일은 analyze_texts 로 넘긴다.
+"""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from .formats import detect_format, parse_export_data, parse_fields
 from .models import Finding, ParseResult
 from .parsers import PARSERS
 from .preprocess import split_sections
@@ -18,33 +22,73 @@ from .rules import (
 )
 
 
+ANALYZED_COMMANDS = ("list station", "status trunk", "display alarms", "list registered-ip-stations")
+
+
 @dataclass
 class AnalysisResult:
     findings: list[Finding] = field(default_factory=list)
     parsed: dict[str, ParseResult] = field(default_factory=dict)  # 명령 키 -> 결과 (같은 명령은 합침)
     notes: list[str] = field(default_factory=list)  # 사용자에게 알릴 참고 사항
+    formats: list[tuple[str, str, str]] = field(default_factory=list)  # (파일 이름, 형식, 명령)
 
     def summary(self) -> dict[str, int]:
         """명령별 파싱한 레코드 수."""
         return {cmd: len(p.records) for cmd, p in self.parsed.items()}
 
 
-def analyze_text(text: str, forced_command: str | None = None, opts: RuleOptions | None = None) -> AnalysisResult:
-    opts = opts or RuleOptions()
-    result = AnalysisResult()
+def _merge(result: "AnalysisResult", pr: ParseResult) -> None:
+    merged = result.parsed.setdefault(pr.command, ParseResult(command=pr.command))
+    merged.records.extend(pr.records)
+    merged.unparsed.extend(pr.unparsed)
 
+
+def parse_into(result: "AnalysisResult", text: str, name: str = "", forced_command: str | None = None) -> None:
+    """텍스트 1개(파일 1개)를 형식에 맞게 파싱해 result.parsed 에 합친다."""
+    fmt = detect_format(text)
+    label = f"{name}: " if name else ""
+    if fmt == "fields":
+        pr = parse_fields(text, name, forced_command)
+        if pr is None:
+            result.notes.append(f"{label}export fields 형식인데 어떤 명령인지 알 수 없습니다 (--type 지정)")
+            return
+        result.formats.append((name, fmt, pr.command))
+        _merge(result, pr)
+        return
+    if fmt == "export_data":
+        pr = parse_export_data(text)
+        if pr is None:
+            result.notes.append(f"{label}export data 형식인데 지원하지 않는 항목입니다 (현재 station 만)")
+            return
+        result.formats.append((name, fmt, pr.command))
+        _merge(result, pr)
+        return
     for sec in split_sections(text, forced_command):
         parser = PARSERS.get(sec.command)
         if parser is None:
             result.notes.append(f"지원하지 않는 명령: {sec.command}")
             continue
-        pr = parser(sec.lines)
-        merged = result.parsed.setdefault(sec.command, ParseResult(command=sec.command))
-        merged.records.extend(pr.records)
-        merged.unparsed.extend(pr.unparsed)
+        result.formats.append((name, fmt, sec.command))
+        _merge(result, parser(sec.lines))
 
-    if not result.parsed:
-        result.notes.append("인식한 명령 출력이 없습니다. 명령 줄 또는 화면 제목까지 함께 붙여 넣거나 --type 을 지정하세요.")
+
+def analyze_texts(items: list[tuple[str, str]], forced_command: str | None = None,
+                  opts: RuleOptions | None = None) -> AnalysisResult:
+    """(이름, 텍스트) 여러 개를 각각 형식 판별·파싱한 뒤 한꺼번에 판정한다."""
+    result = AnalysisResult()
+    for name, text in items:
+        parse_into(result, text, name, forced_command)
+    return judge(result, opts or RuleOptions())
+
+
+def analyze_text(text: str, forced_command: str | None = None, opts: RuleOptions | None = None) -> AnalysisResult:
+    return analyze_texts([("", text)], forced_command, opts)
+
+
+def judge(result: AnalysisResult, opts: RuleOptions) -> AnalysisResult:
+    if not any(c in result.parsed for c in ANALYZED_COMMANDS):
+        if not result.parsed:
+            result.notes.append("인식한 명령 출력이 없습니다. 명령 줄 또는 화면 제목까지 함께 붙여 넣거나 --type 을 지정하세요.")
         return result
 
     p = result.parsed
