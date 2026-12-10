@@ -29,6 +29,7 @@ class Rule:
     product: list[str] = field(default_factory=list)
     version: list[str] = field(default_factory=list)  # 접두어 ("10.3" → 10.3, 10.3.1 ...)
     required: bool = False     # 대상 코드를 못 찾으면 오류로 볼지
+    needs_imports: list[str] = field(default_factory=list)  # 교체 코드가 쓰는 모듈 (없으면 맨 위 import 에 추가)
 
     def applies(self, os_name: str | None, product: str | None, version: str | None) -> bool:
         def match(allowed, value, prefix=False):
@@ -134,6 +135,23 @@ def apply_replace_function(lines: list[str], rule: Rule, eol: str) -> Change:
     return Change(rule, "applied", [start + 1], f"{end - start}줄 → {len(out)}줄")
 
 
+def ensure_imports(lines: list[str], modules: list[str], eol: str) -> list[str]:
+    """모듈 수준 import 가 없으면 첫 import 줄 앞(없으면 shebang·docstring 뒤)에 추가. 추가한 모듈 목록 반환."""
+    added = []
+    for mod in modules:
+        rx = re.compile(rf"^(import\s+([\w.]+\s*,\s*)*{re.escape(mod)}\b|from\s+{re.escape(mod)}\s+import\b)")
+        if any(rx.match(ln) for ln in lines):
+            continue
+        idx = next((i for i, ln in enumerate(lines) if ln.startswith(("import ", "from "))), None)
+        if idx is None:
+            idx = 0
+            while idx < len(lines) and (lines[idx].startswith("#") or not lines[idx].strip()):
+                idx += 1
+        lines.insert(idx, f"import {mod}  # pbx-ops: 교체 코드에 필요{eol}")
+        added.append(mod)
+    return added
+
+
 def detect_eol(text: str) -> str:
     return "\r\n" if "\r\n" in text else "\n"
 
@@ -146,7 +164,12 @@ def apply_rules(text: str, rules: list[Rule]) -> tuple[str, list[Change]]:
         if r.kind == "comment_call":
             changes.append(apply_comment_call(lines, r))
         elif r.kind == "replace_function":
-            changes.append(apply_replace_function(lines, r, eol))
+            ch = apply_replace_function(lines, r, eol)
+            if ch.status == "applied" and r.needs_imports:
+                added = ensure_imports(lines, r.needs_imports, eol)
+                if added:
+                    ch.detail = (ch.detail + f", import {', '.join(added)} 추가").lstrip(", ")
+            changes.append(ch)
         else:
             raise ValueError(f"알 수 없는 규칙 종류: {r.kind}")
     return "".join(lines), changes

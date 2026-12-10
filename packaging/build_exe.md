@@ -13,7 +13,7 @@ pbx-ops.exe holiday kr_2027.txt --current 현재테이블.txt
 pbx-ops.exe report --template 양식.xlsx -o 점검결과.xlsx --date 2026-12-09 list_station.txt display_alarms.txt
 pbx-ops.exe collect --config site.ini --dry-run
 pbx-ops.exe collect --config site.ini
-pbx-ops.exe vmpatch install_vm.py --os rocky --product smgr --version 10.3 --dry-run
+pbx-ops.exe vmpatch install_vm.py --dry-run
 ```
 - 결과는 점검 PC 안에서 끝남(보고서 xlsx 생성). 반출 불필요.
 - 네트워크 접속은 `collect` 명령을 실행할 때만, 설정 파일에 적은 장비로만 (SSH, 조회 명령만). 자세한 내용: [docs/collector.md](../docs/collector.md)

@@ -1,7 +1,7 @@
 """내장 규칙 + 사용자 규칙 파일(JSON) 읽기.
 
-내장 규칙의 교체 코드는 실제 install_vm.py 를 보기 전의 추정이다.
-실파일을 받으면 패턴·교체 코드를 보정하거나, 현장에서 쓰던 교체 코드를 규칙 파일로 넘기면 된다.
+network-ifaces 교체 코드는 사내 CM deploy 매뉴얼 기준. 실제 install_vm.py 로 함수 위치·import 는 아직 확인 전.
+smgr103-session-timeout 은 사용자 실무 목록 기준(호출 형태 미확인).
 """
 
 from __future__ import annotations
@@ -11,23 +11,25 @@ from pathlib import Path
 
 from .engine import Rule
 
-# Rocky Linux 에는 ifconfig(net-tools) 가 기본 설치되지 않아 인터페이스 목록 함수가 실패하는 문제 대응 (추정)
-ROCKY_IFACES = '''
+# 사내 CM deploy 매뉴얼(KVM)의 교체 코드 그대로 (2026-12-10 사용자 제공).
+# 원래 함수는 KVM 호스트(Rocky 등)에서 인터페이스 목록을 못 가져와 배포가 멈춤 → /sys/class/net 에서 읽도록 교체
+NETWORK_IFACES = '''
 def get_network_ifaces():
-    """Return network interface names (lo excluded), read from /sys/class/net."""
-    import os
-    base = "/sys/class/net"
-    return sorted(n for n in os.listdir(base) if n != "lo")
+    """
+    Get a list of active network interfaces (excluding loopback)
+    """
+    ifaces = [iface for iface in os.listdir('/sys/class/net') if iface != 'lo']
+    return ifaces
 '''
 
 BUILTIN_RULES = [
     Rule(
-        id="rocky-ifaces",
+        id="network-ifaces",
         kind="replace_function",
-        description="Rocky Linux: get_network_ifaces() 를 /sys/class/net 기반으로 교체",
+        description="KVM 배포: get_network_ifaces() 를 /sys/class/net 기반으로 교체 (사내 매뉴얼 코드)",
         function="get_network_ifaces",
-        replacement=ROCKY_IFACES,
-        os=["rocky"],
+        replacement=NETWORK_IFACES,
+        needs_imports=["os"],
         required=True,
     ),
     Rule(

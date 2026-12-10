@@ -4,7 +4,7 @@
   pbx-ops holiday  공휴일.txt [--current 현재테이블.txt]   # holiday-table 입력값 (cm-holiday-table)
   pbx-ops report   --template 양식.xlsx 출력.txt ...       # 점검 보고서 채우기 (pbx-report-fill)
   pbx-ops collect  --config site.ini [--dry-run]         # SSH 조회 명령 자동 수집
-  pbx-ops vmpatch  install_vm.py --os rocky --product smgr --version 10.3   # OVA 배포 스크립트 자동 수정
+  pbx-ops vmpatch  install_vm.py [--product smgr --version 10.3]   # OVA 배포 스크립트 자동 수정
 """
 
 from __future__ import annotations
