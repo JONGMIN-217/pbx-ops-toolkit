@@ -36,7 +36,7 @@
 - (제외) 업무 캘린더 동기화: 다른 예약 작업으로 이미 운영 중 / 경비 엑셀 입력: 개인 업무라 이 레포 범위 밖
 
 ## 다음 할 일
-- ★ [G] SSH 수집기 v0.1 머지 완료(PR #7). 다음: ① 수집 → 분석(sat) → 보고서(report) 한 번에 (`collect --analyze --template`, PR #6 머지됨 → 바로 착수 가능) ② OSSI 실샘플 받으면 형식 보정·명령별 필드 매핑 ③ 셸 허용 명령 목록 사용자 확인
+- ★ [G] SSH 수집기 v0.1 머지 완료(PR #7). **사용자 확인(12-10): 사내 CM 에 ossi 터미널 타입 없음, 주로 sunt** → SAT 세션을 sunt 화면 방식(제어문자 해석·페이지 넘김·취소 키)으로 교체. PuTTY 'All session output' 로그 요청함. 셸은 웹 점검 항목 대응 명령(almdisplay, tlscertmanage 조회, statapp·server 추정, 백업 이력 미정)으로 허용 목록 갱신. 그다음 수집 → 분석 → 보고서 연결
 - ✅ [F] 다중 형식 파서 머지 완료 (PR #6). 남은 것: export data 다른 항목(trunk-group, route-pattern 등 사용자가 보여 준 목록) 파서, export data extra 열 활용 점검 항목
 0. [백로그2] 점검 보고서 채우기 v0.1 완료(PR #3). 다음: display capacity·software version·status health 항목 추가, 표지 날짜. 참고: '점검내역' 시트의 Commend 열(#display alarms 등) 텍스트로 행을 찾아 Status/Remark 칸만 채움. 양식 구조: 표지 / 점검내역(C:구분 D:Item E:Description F:Commend G:Status H:Remark) / CTI / 녹취 시트
 1. ~~[후보A] holiday-table 생성기~~ 완료 (PR #2). 사용자 확인 필요: 설명 칸 글자 수·한글 가능 여부, 12/31~01/01 1줄 입력 가능 여부
@@ -48,8 +48,8 @@
 7. [백로그3] AES / SM 상태 요약기
 
 ## 필요한 실샘플 (마스킹 후 붙여 넣기)
-- ★ 사내 테스트 CM 에 SSH 5022 접속 → 터미널 타입 `ossi` 입력 → `list station` 실행 화면 (수집기 OSSI 형식 확인용). 안 되면 터미널 타입 질문 화면만이라도
-- ★ CM 셸(SSH 22)에서 점검 때 실제로 쓰는 명령 목록 (수집기 허용 목록용)
+- ★ PuTTY 'All session output' 로그: 터미널 타입 질문 → sunt → list station → F7 → F1 (5022 직접인지 22+sat 인지도)
+- ★ 웹 점검 항목(status summary, process status, current alarms, 인증서, 백업)에 대응하는 셸 명령 확인
 우선순위 순. 사내 테스트 환경 출력이면 충분.
 1. `list station` (2페이지 이상, IP·SIP·아날로그 단말 섞인 것)
 2. `list registered-ip-stations`
