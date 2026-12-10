@@ -1,0 +1,187 @@
+=~= [실샘플·마스킹] 사내 테스트 CM, SSH 5022, 터미널 타입 sunt. 계정·IP·내선·이름·번호는 가상 값으로 치환 =~=
+=~=~=~=~=~=~=~=~=~=~=~= PuTTY log 2026.12.10 10:50:54 =~=~=~=~=~=~=~=~=~=~=~=
+login as: inspector
+Pre-authentication banner message from server:
+| 
+| This system is restricted solely to authorized users for legitimate business 
+| purposes only. The actual or attempted unauthorized access, use or modificati
+> ons
+| of this system is strictly prohibited. Unauthorized users are subject to 
+| company disciplinary procedures and or criminal and civil penalties under sta
+> te,
+| federal or other applicable domestic and foreign laws.
+| 
+| The use of this system may be monitored and recorded for administrative and 
+| security reasons. Anyone accessing this system expressly consents to such 
+| monitoring and recording, and is advised that if it reveals possible evidence
+>  
+| of criminal activity, the evidence of such activity may be provided to law 
+| enforcement officials.
+| 
+| All users must comply with all corporate instructions regarding the protectio
+> n 
+| of information assets.
+End of banner message from server
+Keyboard-interactive authentication prompts from server:
+| Password: 
+End of keyboard-interactive prompts from server
+Last login: Wed Dec  9 18:20:33 MST 2026 from 192.0.2.100 on web
+c[1;24r[1;1H[0J
+
+Pin:         
+
+System: Large                        Software Version: R020x.192.0.2.100
+
+Customer Root Account is active
+
+
+Terminal Type (513, 715, 4410, 4425, VT220, NTT, W2KTT, SUNT): [513] sunt[2;1H[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[2J[2;22r<[21;3|SB[10;1|[8;0|[13;0|[19;1|[?99h[1;1H[0;7m                                                                                [0m[23;1H[0;7m                                                                                [0m7[25;1H[0;7mF1=Cancel F2=Refresh F3=Submit F4=Clr Fld F5=Help F6=Update F7=Nxt Pg F8=Prv Pg [0m8[1;0H
+This system is restricted to authorized users for legitimate business purposes.
+[2;0H
+          Unauthorized access is a criminal violation of the law.
+[3;0H
+           Copyright 1992 - 2023 Avaya LLC. All Rights Reserved.
+[4;0H
+Except where expressly stated otherwise, this Product is protected by copyright
+[5;0H
+and other laws respecting proprietary rights. Certain software programs or
+[6;0H
+portions thereof included in this Product may contain software distributed
+[7;0H
+under third party agreements, which may contain terms that expand or limit
+[8;0H
+rights to use certain portions of the Product. Information identifying third
+[9;0H
+party components and terms that apply to them are available on Avaya's web
+[10;0H
+           site at: http://support.avaya.com/Copyright.
+[12;0H
+WARNING: G650/IPSI registration is disabled in CM 10.2 and later
+[24;1H[KCommand: list station[1;1H[24;0H[K7[1;1H[0;7mlist station [0m8[23;0H[0;7m                                                                                [0m[23;0H[2;1H[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B7[1;65H[0;7m       Page   1[0m8[3;1H[3;35HSTATIONS
+
+[5;1HExt/          Port/   Name/                          Room/      Cv1/  COR/
+[6;1H Hunt-to       Type      Surv GK NN      Move  Cable   Jack   Cv2  COS  TN
+
+[8;1H5001            [8;18H001V406[8;26H                           [8;54H          [8;66H    [8;71H1   
+[9;1H                [9;18HCallrID  [9;28H               [9;44Hno    [9;51H     [9;58H     [9;65H    [9;70H1 [9;73H1  
+[10;1H5002            [10;18H       [10;26Htest                       [10;54H          [10;66H    [10;71H1   
+[11;1H                [11;18Hvirtual  [11;28H               [11;44Hno    [11;51H     [11;58H     [11;65H    [11;70H1 [11;73H1  
+[12;1H5003            [12;18HX      [12;26Htest                       [12;54H          [12;66H    [12;71H1   
+[13;1H                [13;18HCallrID  [13;28H               [13;44Hno    [13;51H     [13;58H     [13;65H    [13;70H1 [13;73H1  
+[14;1H5004            [14;18H       [14;26H                           [14;54H          [14;66H    [14;71H99  
+[15;1H                [15;18HXMOBILE  [15;28H               [15;44Hno    [15;51H     [15;58H     [15;65H    [15;70H1 [15;73H1  
+[16;1H5005            [16;18HS000007[16;26HUser 01                    [16;54H          [16;66H9001[16;71H1   
+[17;1H                [17;18H9611     [17;28H               [17;44Hno    [17;51H     [17;58H     [17;65H    [17;70H1 [17;73H1  
+[18;1H5006            [18;18HS000008[18;26HUser 02                    [18;54H          [18;66H9002[18;71H1   
+[19;1H                [19;18H9641     [19;28H               [19;44Hno    [19;51H     [19;58H     [19;65H    [19;70H1 [19;73H1  
+[20;1H5007            [20;18HS000045[20;26HUser 03                    [20;54H          [20;66H9003[20;71H1   
+[21;1H                [21;18H9641     [21;28H               [21;44Hno    [21;51H     [21;58H     [21;65H    [21;70H1 [21;73H1  
+7[23;0H[0;7m                                                                                [0m[23;0H[23;0H[0;7m[0;7m		press CANCEL to quit --  press NEXT PAGE to continue[0m87[25;1H[0;7mF1=Cancel F2=Refresh F3=Submit F4=Clr Fld F5=Help F6=Update F7=Nxt Pg F8=Prv Pg [0m8[23;0H[0;7m                                                                                [0m[23;0H[2;1H[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B7[1;65H[0;7m       Page   2[0m8[3;1H[3;35HSTATIONS
+
+[5;1HExt/          Port/   Name/                          Room/      Cv1/  COR/
+[6;1H Hunt-to       Type      Surv GK NN      Move  Cable   Jack   Cv2  COS  TN
+
+[8;1H5008            [8;18H001V405[8;26HUser 04                    [8;54H          [8;66H    [8;71H1   
+[9;1H                [9;18H2500     [9;28H               [9;44Hno    [9;51H     [9;58H     [9;65H    [9;70H1 [9;73H1  
+[10;1H5009            [10;18HS000009[10;26HUser 05                    [10;54H          [10;66H9004[10;71H1   
+[11;1H                [11;18H9641     [11;28H               [11;44Hno    [11;51H     [11;58H     [11;65H    [11;70H1 [11;73H1  
+[12;1H5010            [12;18HS000010[12;26HUser 06                    [12;54H          [12;66H9005[12;71H1   
+[13;1H                [13;18H9640     [13;28H               [13;44Hno    [13;51H     [13;58H     [13;65H    [13;70H1 [13;73H1  
+[14;1H5011            [14;18HS000011[14;26HUser 07                    [14;54H          [14;66H9005[14;71H1   
+[15;1H                [15;18H9640     [15;28H               [15;44Hno    [15;51H     [15;58H     [15;65H    [15;70H1 [15;73H1  
+[16;1H5012            [16;18HS000013[16;26HSE team                    [16;54H          [16;66H9006[16;71H1   
+[17;1H                [17;18H9640     [17;28H               [17;44Hno    [17;51H     [17;58H     [17;65H    [17;70H1 [17;73H1  
+[18;1H5013            [18;18HS000014[18;26HUser 08                    [18;54H          [18;66H    [18;71H1   
+[19;1H                [19;18H9608     [19;28H               [19;44Hno    [19;51H     [19;58H     [19;65H    [19;70H1 [19;73H1  
+[20;1H5014            [20;18HS000035[20;26HUser 09                    [20;54H          [20;66H    [20;71H1   
+[21;1H                [21;18H9640     [21;28H               [21;44Hno    [21;51H     [21;58H     [21;65H    [21;70H1 [21;73H1  
+7[23;0H[0;7m                                                                                [0m[23;0H[23;0H[0;7m[0;7m		press CANCEL to quit --  press NEXT PAGE to continue[0m87[25;1H[0;7mF1=Cancel F2=Refresh F3=Submit F4=Clr Fld F5=Help F6=Update F7=Nxt Pg F8=Prv Pg [0m8[23;0H[0;7m                                                                                [0m[23;0H[2;1H[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B7[1;65H[0;7m       Page   3[0m8[3;1H[3;35HSTATIONS
+
+[5;1HExt/          Port/   Name/                          Room/      Cv1/  COR/
+[6;1H Hunt-to       Type      Surv GK NN      Move  Cable   Jack   Cv2  COS  TN
+
+[8;1H5015            [8;18HS000048[8;26HUser 10                    [8;54H          [8;66H    [8;71H1   
+[9;1H                [9;18H9611     [9;28H               [9;44Hno    [9;51H     [9;58H     [9;65H    [9;70H1 [9;73H1  
+[10;1H5016            [10;18HS000051[10;26HUser 11                    [10;54H          [10;66H    [10;71H1   
+[11;1H                [11;18H9608     [11;28H               [11;44Hno    [11;51H     [11;58H     [11;65H    [11;70H1 [11;73H1  
+[12;1H5017            [12;18H       [12;26Hblock test                 [12;54H          [12;66H    [12;71H99  
+[13;1H                [13;18HXMOBILE  [13;28H               [13;44Hno    [13;51H     [13;58H     [13;65H    [13;70H1 [13;73H1  
+[14;1H5018            [14;18HS000023[14;26HHelpdesk-ALL               [14;54H          [14;66H    [14;71H1   
+[15;1H5009            [15;18H9611     [15;28H               [15;44Hno    [15;51H     [15;58H     [15;65H    [15;70H1 [15;73H1  
+[16;1H5019            [16;18HS000053[16;26HConference RM01            [16;54H          [16;66H    [16;71H1   
+[17;1H                [17;18H9620     [17;28H               [17;44Hno    [17;51H     [17;58H     [17;65H    [17;70H1 [17;73H1  
+[18;1H5020            [18;18HS000054[18;26HConference RM02            [18;54H          [18;66H    [18;71H1   
+[19;1H                [19;18H9620     [19;28H               [19;44Hno    [19;51H     [19;58H     [19;65H    [19;70H1 [19;73H1  
+[20;1H5021            [20;18H001V408[20;26H(Fax) 0X-XXXX-XXXX         [20;54H          [20;66H    [20;71H1   
+[21;1H                [21;18HCallrID  [21;28H               [21;44Hno    [21;51H     [21;58H     [21;65H    [21;70H1 [21;73H1  
+7[23;0H[0;7m                                                                                [0m[23;0H[23;0H[0;7m[0;7m		press CANCEL to quit --  press NEXT PAGE to continue[0m87[25;1H[0;7mF1=Cancel F2=Refresh F3=Submit F4=Clr Fld F5=Help F6=Update F7=Nxt Pg F8=Prv Pg [0m8[23;0H[0;7m                                                                                [0m[23;0H[2;1H[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B7[1;65H[0;7m       Page   4[0m8[3;1H[3;35HSTATIONS
+
+[5;1HExt/          Port/   Name/                          Room/      Cv1/  COR/
+[6;1H Hunt-to       Type      Surv GK NN      Move  Cable   Jack   Cv2  COS  TN
+
+[8;1H5022            [8;18HS000001[8;26H5022                       [8;54H          [8;66H    [8;71H1   
+[9;1H                [9;18H1608     [9;28H               [9;44Hno    [9;51H     [9;58H     [9;65H    [9;70H1 [9;73H1  
+[10;1H5023            [10;18HS000000[10;26H1608                       [10;54H          [10;66H    [10;71H1   
+[11;1H                [11;18H1608     [11;28H               [11;44Hno    [11;51H     [11;58H     [11;65H    [11;70H1 [11;73H1  
+[12;1H5024            [12;18HS000005[12;26H                           [12;54H          [12;66H    [12;71H1   
+[13;1H                [13;18H9608     [13;28H               [13;44Hno    [13;51H     [13;58H     [13;65H    [13;70H2 [13;73H1  
+[14;1H5025            [14;18HS000002[14;26H                           [14;54H          [14;66H    [14;71H1   
+[15;1H                [15;18H9608     [15;28H               [15;44Hno    [15;51H     [15;58H     [15;65H    [15;70H1 [15;73H1  
+7[23;0H[0;7m                                                                                [0m[23;0H[23;0H[0;7m[0;7mCommand successfully completed[0m87[25;1H[0;7mF1=Cancel F2=Refresh F3=Submit F4=Clr Fld F5=Help F6=Update F7=Nxt Pg F8=Prv Pg [0m87[1;65H[0;7m                [0m8[24;1H[KCommand: [2;1H[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[23;0H[0;7m                                                                                [0m[23;0H7[1;0H[0;7m                                                                                [0m8[24;1H[KCommand: e loggoff7[23;0H[0;7m                                                                                [0m[23;0H[23;0H[0;7m[0;7m"loggoff" is an invalid entry; please press HELP[0m8[24;1H[KCommand: exit[23;0H[0;7m                                                                                [0m[23;0H7[23;0H[0;7m                                                                                [0m[23;0H[23;0H[0;7m[0;7m"exit" is an invalid entry; please press HELP[0m8[24;1H[KCommand: [23;0H[0;7m                                                                                [0m[23;0H[2;1H
+Please enter one of the following action command words:
+
+add                      export                   refresh                  
+busyout                  get                      release                  
+campon-busyout           go                       remove                   
+cancel                   import                   reset                    
+change                   list                     resume                   
+clear                    mark                     save                     
+disable                  monitor                  set                      
+display                  netstat                  status                   
+duplicate                notify                   test                     
+enable                   ping                     trace-route              
+erase                    recycle                  upload                   
+
+Enter capital 'R' to repeat the last command
+
+Or enter  'logoff' to logoff the system
+[24;1H[KCommand: [2;1H[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[2;1H
+Please enter one of the following action command words:
+
+add                      export                   refresh                  
+busyout                  get                      release                  
+campon-busyout           go                       remove                   
+cancel                   import                   reset                    
+change                   list                     resume                   
+clear                    mark                     save                     
+disable                  monitor                  set                      
+display                  netstat                  status                   
+duplicate                notify                   test                     
+enable                   ping                     trace-route              
+erase                    recycle                  upload                   
+
+Enter capital 'R' to repeat the last command
+
+Or enter  'logoff' to logoff the system
+[24;1H[KCommand: [2;1H[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[2;1H
+Please enter one of the following action command words:
+
+add                      export                   refresh                  
+busyout                  get                      release                  
+campon-busyout           go                       remove                   
+cancel                   import                   reset                    
+change                   list                     resume                   
+clear                    mark                     save                     
+disable                  monitor                  set                      
+display                  netstat                  status                   
+duplicate                notify                   test                     
+enable                   ping                     trace-route              
+erase                    recycle                  upload                   
+
+Enter capital 'R' to repeat the last command
+
+Or enter  'logoff' to logoff the system
+[24;1H[KCommand: logoff[2;1H[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[K[B[10;40H
+	Active major or minor alarm detected; be sure to resolve it.
+[12;40H
+	Proceed With Logoff: [n] y[1;24r[1;1H[0J
