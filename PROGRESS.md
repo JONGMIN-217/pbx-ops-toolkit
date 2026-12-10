@@ -4,7 +4,7 @@
 
 ## 현재 상태
 - PR은 작업별로 나눈다 (사용자 지시 2026-12-09). 브랜치: `claude/<작업명>`
-  - PR #1~#3, #5~#7 머지 완료 (SAT 분석기, holiday-table, 점검 보고서 채우기, 윈도우 exe, 다중 형식, SSH 수집기)
+  - PR #1~#3, #5~#8 머지 완료 (SAT 분석기, holiday-table, 점검 보고서 채우기, 윈도우 exe, 다중 형식, SSH 수집기, install_vm.py 수정)
 - 공통 파일(PROGRESS.md, README.md, pyproject.toml)은 PR끼리 충돌할 수 있음 → 먼저 머지된 쪽 기준으로 나머지 PR에 main 을 merge 해서 해결
 - 다음 실행이 할 일: 아래 "다음 할 일" 맨 위부터 1건
 
@@ -36,11 +36,11 @@
 - (제외) 업무 캘린더 동기화: 다른 예약 작업으로 이미 운영 중 / 경비 엑셀 입력: 개인 업무라 이 레포 범위 밖
 
 ## 다음 할 일
-- ★ [G] SSH 수집기 v0.1 머지 완료(PR #7). 다음: ① 수집 → 분석(sat) → 보고서(report) 한 번에 (`collect --analyze --template`, PR #6 머지됨 → 바로 착수 가능) ② OSSI 실샘플 받으면 형식 보정·명령별 필드 매핑 ③ 셸 허용 명령 목록 사용자 확인
+- ★ [G] SSH 수집기 v0.1 머지 완료(PR #7). **사용자 확인(12-10): 사내 CM 에 ossi 터미널 타입 없음, 주로 sunt** → SAT 세션을 sunt 화면 방식(제어문자 해석·페이지 넘김·취소 키)으로 교체. PuTTY 'All session output' 로그 요청함. 셸은 웹 점검 항목 대응 명령(almdisplay, tlscertmanage 조회, statapp·server 추정, 백업 이력 미정)으로 허용 목록 갱신. 그다음 수집 → 분석 → 보고서 연결
 - ✅ [F] 다중 형식 파서 머지 완료 (PR #6). 남은 것: export data 다른 항목(trunk-group, route-pattern 등 사용자가 보여 준 목록) 파서, export data extra 열 활용 점검 항목
 0. [백로그2] 점검 보고서 채우기 v0.1 완료(PR #3). 다음: display capacity·software version·status health 항목 추가, 표지 날짜. 참고: '점검내역' 시트의 Commend 열(#display alarms 등) 텍스트로 행을 찾아 Status/Remark 칸만 채움. 양식 구조: 표지 / 점검내역(C:구분 D:Item E:Description F:Commend G:Status H:Remark) / CTI / 녹취 시트
 1. ~~[후보A] holiday-table 생성기~~ 완료 (PR #2). 사용자 확인 필요: 설명 칸 글자 수·한글 가능 여부, 12/31~01/01 1줄 입력 가능 여부
-2. ~~[후보B] install_vm.py 자동 수정~~ v0.1 PR 올림(claude/vm-patch, `pbx-ops vmpatch`). 실파일 받으면 함수명·호출 형태·Rocky 교체 코드 보정
+2. ~~[후보B] install_vm.py 자동 수정~~ v0.1 머지(PR #8), v0.2 사내 매뉴얼 교체 코드 반영. 실파일(OVA 안) 받으면 함수 위치·import 확인. 사용자: 수정은 아마 get_network_ifaces 만
 3. [백로그1→2] `--format json` + "점검 항목별 정상/이상 요약" 출력 (정기점검은 이상이 드물어 정상 요약이 핵심)
 4. [백로그3] G450 상태 요약기 (`show system`, `show faults`, `show mgc`, `show voip-dsp`, `show utilization` 가상 샘플)
 5. [백로그4 + 후보D] virt-install 생성기 + 배포 입력값 사전 검사
@@ -77,7 +77,8 @@
 ## 실행 기록
 | 일시 (KST) | 백로그 | 내용 | PR |
 |---|---|---|---|
-| 2026-12-10 10:55 | - | 필요한 실샘플 목록 정리: 받은 것/필요한 것 분리 (리마인더가 받은 샘플을 다시 요청한 문제) | (이번 PR) |
+| 2026-12-10 10:55 | - | 필요한 실샘플 목록 정리: 받은 것/필요한 것 분리 (리마인더가 받은 샘플을 다시 요청한 문제) | #11 |
+| 2026-12-10 10:50 | B | vmpatch v0.2: get_network_ifaces 교체 코드를 사내 CM deploy 매뉴얼 코드로, 조건 없이 기본 적용(id network-ifaces), import os 없으면 추가 | #9 |
 | 2026-12-10 04:27 | B | install_vm.py 자동 수정 v0.1: 규칙 엔진(함수 교체·호출 주석), 내장 규칙 2종(Rocky get_network_ifaces, SMGR 10.3 setSessionsTimeout), 백업·diff·멱등성·CRLF 유지·문법 검사, JSON 규칙 파일, 가상 install_vm.py, pytest 12건. #6·#7 머지 대기라 [G] 연결 단계 대신 진행 | #8 |
 | 2026-12-09 23:27 | G | SSH 수집기 v0.1: 설정(ini, 비밀번호 금지)·조회 명령 제한(SAT list/display/status, 셸 허용 목록)·SAT OSSI 세션(추정)·셸 실행·사이트/날짜 폴더 저장·manifest. exe 에 collect 추가(paramiko 포함). 모의 채널 + 로컬 가짜 SSH 서버 테스트 49건 | #7 |
 | 2026-12-09 18:40 | F | 다중 형식: screen/fields/export data 자동 판별, fields(station·alarms·holiday)·export data(station) 파서, 파일별 판별 후 합쳐서 판정, CP949 읽기, 세 형식 결과 동일 확인. pytest 90건 | #6 |

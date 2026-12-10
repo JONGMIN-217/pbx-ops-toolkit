@@ -1,7 +1,8 @@
 """pbx-ops vmpatch: install_vm.py 를 OS/제품 버전별 규칙으로 수정.
 
-  pbx-ops vmpatch install_vm.py --os rocky --product smgr --version 10.3 --dry-run   # 변경 내용만 확인
-  pbx-ops vmpatch install_vm.py --os rocky --product smgr --version 10.3             # 백업 후 수정
+  pbx-ops vmpatch install_vm.py --dry-run                          # CM: 변경 내용만 확인
+  pbx-ops vmpatch install_vm.py                                    # CM: 백업 후 수정
+  pbx-ops vmpatch install_vm.py --product smgr --version 10.3      # SMGR 10.3 규칙까지
   pbx-ops vmpatch --list-rules
 """
 
