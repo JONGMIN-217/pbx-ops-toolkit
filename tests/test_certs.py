@@ -77,3 +77,11 @@ def test_collect_runs_openssl_per_cert(tmp_path):
     text = (res.out_dir / "cert_dates.txt").read_text(encoding="utf-8")
     assert text.count("/etc/") == 4 and "2027-01-01" in text
     assert t.executed[1:] == [certs.date_command(p) for p in PATHS]
+
+
+def test_real_cm_openssl_output():
+    # 사내 CM dadmin 계정 실출력 (2026-12-10)
+    out = "subject=CN = System Manager CA, OU = MGMT, O = AVAYA\nnotAfter=Nov 19 19:50:08 2051 GMT\n"
+    c = certs.parse_openssl("/etc/aaa/CA/smgrCA.crt", out)
+    assert c.not_after == datetime(2051, 11, 19, 19, 50, 8)
+    assert c.subject == "CN = System Manager CA, OU = MGMT, O = AVAYA"
