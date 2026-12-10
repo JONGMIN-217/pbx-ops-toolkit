@@ -16,6 +16,7 @@ from .. import __version__
 from . import ossi
 from .config import SiteConfig
 from .sat import SatSession
+from .sunt import SuntSession
 from .transport import CollectError, Transport
 
 
@@ -91,6 +92,8 @@ def collect(cfg: SiteConfig, transport: Transport, out_root: str | Path = "out",
 
 
 def _collect_sat(cfg, transport, out, now, result, log) -> None:
+    if cfg.terminal == "sunt":
+        return _collect_sunt(cfg, transport, out, result, log)
     try:
         sess = SatSession(transport.open_channel(), cfg.terminal, cfg.timeout)
         sess.login()
@@ -122,6 +125,42 @@ def _collect_sat(cfg, transport, out, now, result, log) -> None:
                                                 "; ".join(res.errors)))
     finally:
         sess.logout()
+
+
+def _collect_sunt(cfg, transport, out, result, log) -> None:
+    """sunt 화면 방식: 페이지를 넘기며 화면을 텍스트로 모아 ASA screen capture 모양으로 저장."""
+    try:
+        sess = SuntSession(transport.open_channel(), cfg.timeout,
+                           next_page_key=cfg.next_page_key, cancel_key=cfg.cancel_key)
+        sess.login()
+    except CollectError as e:
+        for cmd in cfg.sat_commands:
+            result.results.append(CommandResult("sat", cmd, False, error=f"SAT 접속 실패: {e}"))
+        log(f"[sat] 접속 실패: {e}")
+        return
+    try:
+        for cmd in cfg.sat_commands:
+            log(f"[sat] {cmd}")
+            try:
+                res = sess.run(cmd)
+            except CollectError as e:
+                result.results.append(CommandResult("sat", cmd, False, error=str(e)))
+                log(f"  실패: {e}")
+                continue
+            stem = file_stem(cmd)
+            raw_p = _unique(out, stem, ".sunt.log")
+            raw_p.write_bytes(res.raw.encode("latin-1", "replace"))
+            files = [raw_p.name]
+            if res.pages:
+                txt = _unique(out, stem, ".txt")
+                txt.write_text(res.screen_text(), encoding="utf-8")
+                files.append(txt.name)
+            if not res.ok:
+                log(f"  결과 메시지: {res.message}")
+            result.results.append(CommandResult("sat", cmd, res.ok, files, len(res.pages),
+                                                "" if res.ok else res.message))
+    finally:
+        sess.logoff()
 
 
 def _write_manifest(cfg: SiteConfig, out: Path, now: datetime, result: CollectResult) -> None:
