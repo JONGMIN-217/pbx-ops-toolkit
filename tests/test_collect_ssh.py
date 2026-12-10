@@ -1,0 +1,161 @@
+"""paramiko 실제 경로 테스트: 로컬 가상 SSH 서버(가짜 CM)에 접속. paramiko 없으면 건너뜀."""
+
+import socket
+import threading
+from datetime import datetime
+
+import pytest
+
+paramiko = pytest.importorskip("paramiko")
+
+from pbx_ops.collect.config import parse_config  # noqa: E402
+from pbx_ops.collect.runner import collect  # noqa: E402
+from pbx_ops.collect.transport import CollectError, ParamikoTransport  # noqa: E402
+
+USER, PW = "inspector", "test-only"
+OSSI = {
+    "clist station": "clist station\nf8005ff00\t8004ff00\nd5001\tS00001\nn\nd5002\tS00002\nt\n",
+}
+
+
+class FakeCM(paramiko.ServerInterface):
+    def __init__(self):
+        self.ready = {}  # chanid -> (Event, exec 명령 또는 None)
+
+    def check_auth_password(self, username, password):
+        return paramiko.AUTH_SUCCESSFUL if (username, password) == (USER, PW) else paramiko.AUTH_FAILED
+
+    def get_allowed_auths(self, username):
+        return "password"
+
+    def check_channel_request(self, kind, chanid):
+        return paramiko.OPEN_SUCCEEDED
+
+    def check_channel_pty_request(self, *a):
+        return True
+
+    def _slot(self, channel):
+        return self.ready.setdefault(channel.get_id(), [threading.Event(), None])
+
+    def check_channel_shell_request(self, channel):
+        self._slot(channel)[0].set()
+        return True
+
+    def check_channel_exec_request(self, channel, command):
+        slot = self._slot(channel)
+        slot[1] = command.decode()
+        slot[0].set()
+        return True
+
+
+def _sat_loop(chan):
+    chan.sendall(b"Terminal Type (513, 715, 4410, 4425, VT220, NTT, W2KTT, SUNT): [513] ")
+    buf = b""
+    while True:
+        data = chan.recv(1024)
+        if not data:
+            return
+        buf += data
+        if b"\r" in buf and buf.strip() == b"ossi":
+            chan.sendall(b"\r\nt\n")
+            buf = b""
+        while b"\nt\n" in buf:
+            req, buf = buf.split(b"\nt\n", 1)
+            first = req.decode().split("\n")[0]
+            if first == "clogoff":
+                chan.close()
+                return
+            chan.sendall(OSSI.get(first, f"{first}\ne\tunknown\nt\n").encode())
+
+
+def _serve(sock, key):
+    while True:
+        try:
+            conn, _ = sock.accept()
+        except OSError:
+            return
+        t = paramiko.Transport(conn)
+        t.add_server_key(key)
+        server = FakeCM()
+        try:
+            t.start_server(server=server)
+        except Exception:
+            continue
+
+        def handle(chan, server):
+            ev, _ = server._slot(chan)
+            ev.wait(5)
+            cmd = server._slot(chan)[1]
+            if cmd:
+                chan.sendall(f"output of {cmd}\n".encode())
+                chan.send_exit_status(0)
+                chan.close()
+            else:
+                _sat_loop(chan)
+
+        def accept_loop(t=t, server=server):
+            while t.is_active():
+                chan = t.accept(1)
+                if chan is not None:
+                    threading.Thread(target=handle, args=(chan, server), daemon=True).start()
+
+        threading.Thread(target=accept_loop, daemon=True).start()
+
+
+@pytest.fixture
+def fake_cm():
+    key = paramiko.RSAKey.generate(2048)
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    sock.listen(5)
+    threading.Thread(target=_serve, args=(sock, key), daemon=True).start()
+    yield sock.getsockname()[1]
+    sock.close()
+
+
+CONFIG = """
+[site]
+name = lab
+host = 127.0.0.1
+username = inspector
+port = {port}
+shell_port = {port}
+host_key = accept-new
+timeout = 5
+[sat]
+commands =
+    list station
+[shell]
+commands =
+    df -h
+"""
+
+
+def test_collect_over_real_ssh(fake_cm, tmp_path):
+    cfg = parse_config(CONFIG.format(port=fake_cm))
+    kh = tmp_path / "known_hosts"
+    t = ParamikoTransport(cfg.host, cfg.username, PW, cfg.port, cfg.shell_port, cfg.host_key, str(kh), 5)
+    res = collect(cfg, t, tmp_path / "out", now=datetime(2026, 12, 9, 23, 30), log=lambda m: None)
+    assert not res.failed, res.failed
+    text = (res.out_dir / "list_station.txt").read_text(encoding="utf-8")
+    assert '"5001","S00001"' in text
+    assert "output of df -h" in (res.out_dir / "shell_df_h.txt").read_text(encoding="utf-8")
+    assert kh.exists()  # 처음 본 호스트 키 저장
+
+
+def test_wrong_password(fake_cm, tmp_path):
+    t = ParamikoTransport("127.0.0.1", USER, "wrong", fake_cm, fake_cm, "accept-new", None, 5)
+    with pytest.raises(CollectError, match="로그인 실패"):
+        t.exec("df -h", 5)
+
+
+def test_strict_unknown_host(fake_cm, tmp_path):
+    t = ParamikoTransport("127.0.0.1", USER, PW, fake_cm, fake_cm, "strict", str(tmp_path / "kh"), 5)
+    with pytest.raises(CollectError, match="접속 실패"):
+        t.exec("df -h", 5)
+
+
+def test_ask_declined(fake_cm, tmp_path):
+    t = ParamikoTransport("127.0.0.1", USER, PW, fake_cm, fake_cm, "ask", None, 5, confirm=lambda m: False)
+    with pytest.raises(CollectError):
+        t.exec("df -h", 5)
