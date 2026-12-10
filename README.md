@@ -8,9 +8,10 @@
 | [정기점검 보고서 채우기](docs/report_fill.md) | SAT 출력 분석 결과로 점검 보고서 양식(xlsx)의 Status 칸 채우기 | v0.1 |
 | [CM holiday-table 생성기](docs/holiday_table.md) | 공휴일 목록 → 주말 낀 날을 묶어 holiday-table 입력값(15줄 이내) 생성, 현재 테이블과 비교 | v0.1 |
 | [SSH 자동 수집기](docs/collector.md) | 설정 파일의 조회 명령(list/display/status, 허용된 셸 명령)을 SSH 로 실행해 점검 PC 에 저장 | v0.1 (모의 장비로만 시험, 실장비 확인 전) |
+| [install_vm.py 자동 수정](docs/vm_patch.md) | OVA 배포 스크립트를 OS/제품 버전별 규칙으로 수정 (백업·diff·중복 적용 방지) | v0.1 (가상 파일로만 시험) |
 
 ## 윈도우 실행 파일 (Python 없는 점검 PC용)
-`pbx-ops.exe` 하나로 모든 도구를 실행합니다 (`pbx-ops.exe sat|holiday|report|collect ...`).
+`pbx-ops.exe` 하나로 모든 도구를 실행합니다 (`pbx-ops.exe sat|holiday|report|collect|vmpatch ...`).
 받는 법·쓰는 법·반입 승인용 정보: [packaging/build_exe.md](packaging/build_exe.md)
 
 ## 설치 (Python 있는 PC)
