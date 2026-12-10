@@ -1,0 +1,79 @@
+from datetime import datetime
+
+import pytest
+
+from pbx_ops.collect import certs, safety
+from pbx_ops.collect.config import parse_config
+from pbx_ops.collect.runner import collect
+from pbx_ops.collect.transport import FakeTransport, ScriptedChannel
+
+# 사내 CM 의 tlscertmanage -l 출력 형식 (2026-12-10, 경로·issuer 만 있음)
+LIST_OUT = """
+The following CA certificates are installed in /etc/aaa/CA:
+1. /etc/aaa/CA/smgrCA.crt
+issuer=CN = System Manager CA, OU = MGMT, O = AVAYA
+
+The following CA certificates are installed in /etc/opt/ecs/certs/cm/CA:
+1. /etc/opt/ecs/certs/cm/CA/apr-ca.crt
+issuer=C = US, O = Avaya Inc., OU = Avaya Product PKI, CN = Avaya Product Root CA
+2. /etc/opt/ecs/certs/cm/CA/sip_product_root.crt
+issuer=C = US, O = Avaya Inc., OU = SIP Product Certificate Authority, CN = SIP Product Certificate Authority
+no CA certificates installed in repository /etc/opt/ecs/certs/messaging/CA
+
+The following CA certificates are installed in /etc/opt/ecs/certs/web443/CA:
+1. /etc/opt/ecs/certs/web443/CA/smgrCA.crt
+issuer=CN = System Manager CA, OU = MGMT, O = AVAYA
+"""
+
+PATHS = ["/etc/aaa/CA/smgrCA.crt", "/etc/opt/ecs/certs/cm/CA/apr-ca.crt",
+         "/etc/opt/ecs/certs/cm/CA/sip_product_root.crt", "/etc/opt/ecs/certs/web443/CA/smgrCA.crt"]
+
+
+def test_cert_paths():
+    assert certs.cert_paths(LIST_OUT) == PATHS
+
+
+def test_parse_openssl_and_summary():
+    now = datetime(2026, 12, 10)
+    a = certs.parse_openssl("/a.crt", "subject=CN = System Manager CA\nnotAfter=Jan 15 03:04:05 2027 GMT\n")
+    b = certs.parse_openssl("/b.crt", "subject=CN = Root\nnotAfter=Aug 14 00:00:00 2033 GMT\n")
+    c = certs.parse_openssl("/c.crt", "Could not open file or uri for loading certificate\n")
+    assert a.days_left(now) == 36 and b.not_after.year == 2033 and c.not_after is None
+    text = certs.summary([b, c, a], now)
+    lines = text.splitlines()
+    assert "2027-01-15" in lines[2] and "확인필요" in lines[2]  # 가장 빠른 만료가 맨 위
+    assert "OK" in lines[3] and "읽기실패" in lines[4]
+
+
+@pytest.mark.parametrize("cmd", [certs.date_command(p) for p in PATHS] + [
+    "tlscertmanage -l", "openssl x509 -noout -dates -in /etc/opt/ecs/certs/web443/server.pem"])
+def test_cert_commands_allowed(cmd):
+    assert safety.check_shell(cmd) == cmd
+
+
+@pytest.mark.parametrize("cmd", [
+    "tlscertmanage -r /etc/aaa/CA/smgrCA.crt",                     # 삭제
+    "tlscertmanage -i /tmp/x.crt /tmp/y.crt",                       # 설치
+    "openssl x509 -in /etc/aaa/CA/smgrCA.crt -out /tmp/x.crt",      # 파일 쓰기
+    "openssl x509 -noout -enddate -in /etc/shadow",                 # 인증서 디렉터리 밖
+    "openssl x509 -noout -enddate -in /etc/opt/ecs/certs/../../shadow.crt",
+    "openssl x509 -noout -text -in /etc/aaa/CA/smgrCA.crt",          # 허용 안 한 옵션
+    "openssl genrsa 2048",
+])
+def test_cert_commands_blocked(cmd):
+    with pytest.raises(safety.NotAllowed):
+        safety.check_shell(cmd)
+
+
+def test_collect_runs_openssl_per_cert(tmp_path):
+    cfg = parse_config("[site]\nname = lab\nhost = 192.0.2.10\nusername = inspector\n"
+                       "[shell]\ncommands =\n    tlscertmanage -l\n")
+    shell = {"tlscertmanage -l": LIST_OUT}
+    for i, p in enumerate(PATHS):
+        shell[certs.date_command(p)] = f"subject=CN = c{i}\nnotAfter=Jan {i + 1} 00:00:00 {2027 + i} GMT\n"
+    t = FakeTransport(ScriptedChannel("", {}), shell)
+    res = collect(cfg, t, tmp_path, now=datetime(2026, 12, 10), log=lambda m: None)
+    assert not res.failed
+    text = (res.out_dir / "cert_dates.txt").read_text(encoding="utf-8")
+    assert text.count("/etc/") == 4 and "2027-01-01" in text
+    assert t.executed[1:] == [certs.date_command(p) for p in PATHS]

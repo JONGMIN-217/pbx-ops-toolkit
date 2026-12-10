@@ -17,6 +17,7 @@ from . import ossi
 from .config import SiteConfig
 from .sat import SatSession
 from .sunt import SuntSession
+from . import certs, safety
 from .transport import CollectError, Transport
 
 
@@ -85,6 +86,8 @@ def collect(cfg: SiteConfig, transport: Transport, out_root: str | Path = "out",
             p = _unique(out, "shell_" + file_stem(cmd), ".txt")
             p.write_text(text, encoding="utf-8")
             result.results.append(CommandResult("shell", cmd, True, files=[p.name]))
+            if cmd == certs.LIST_COMMAND:
+                _collect_cert_dates(cfg, transport, out, now, text, result, log)
     finally:
         transport.close()
         _write_manifest(cfg, out, now, result)
@@ -125,6 +128,27 @@ def _collect_sat(cfg, transport, out, now, result, log) -> None:
                                                 "; ".join(res.errors)))
     finally:
         sess.logout()
+
+
+def _collect_cert_dates(cfg, transport, out, now, list_text, result, log) -> None:
+    """tlscertmanage -l 에 나온 인증서마다 openssl 로 만료일을 읽어 요약 파일 하나로 저장."""
+    paths = certs.cert_paths(list_text)
+    if not paths:
+        return
+    found = []
+    for path in paths:
+        cmd = certs.date_command(path)
+        try:
+            safety.check_shell(cmd)
+            found.append(certs.parse_openssl(path, transport.exec(cmd, cfg.timeout)))
+        except (safety.NotAllowed, CollectError) as e:
+            found.append(certs.CertDate(path, error=str(e)))
+    p = _unique(out, "cert_dates", ".txt")
+    p.write_text(certs.summary(found, now), encoding="utf-8")
+    bad = [c for c in found if c.not_after is None]
+    log(f"[shell] 인증서 만료일 {len(found) - len(bad)}/{len(found)}건 → {p.name}")
+    result.results.append(CommandResult("shell", "인증서 만료일 (openssl x509)", not bad, files=[p.name],
+                                        records=len(found), error=f"{len(bad)}건 읽기 실패" if bad else ""))
 
 
 def _collect_sunt(cfg, transport, out, result, log) -> None:
