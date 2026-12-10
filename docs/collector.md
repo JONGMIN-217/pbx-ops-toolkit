@@ -3,19 +3,21 @@
 정해진 조회 명령을 CM 에 SSH 로 실행해서 결과를 점검 PC 폴더에 저장합니다.
 사람이 ASA 에서 하나씩 export 하던 일을 줄이는 것이 목적이고, 저장된 파일은 이후 분석(`sat`)·보고서 채우기(`report`)에 씁니다.
 
-> 상태: v0.1. **모의 장비로만 시험했고 실장비 확인 전입니다.** 특히 SAT 세션의 OSSI 응답 형식은 공개 자료 기반 추정입니다.
+> 상태: v0.2. SAT 는 **sunt 화면 방식**이 기본입니다 (사내 CM 에 ossi 터미널 타입이 없음, 2026-12-10 확인).
+> 화면 구조는 사내 CM(SSH 5022, sunt) PuTTY 로그로 맞췄고, 그 로그를 재생한 결과가 ASA "export screen capture" 분석 결과와 같았습니다.
+> 실장비 자동 실행은 아직 안 해 봤습니다. 다음 페이지 키(F7) 값은 PuTTY 기본 설정 기준 추정입니다.
 
 ## 흐름
 ```
 site.ini (점검 PC 에만 보관)
    │  명령 검사: SAT 는 list/display/status 만, 셸은 허용 목록만 (위반 시 접속 전에 중단)
    ▼
-SSH 접속 ── SAT 포트(기본 5022): 터미널 타입 ossi → 명령마다 OSSI 요청/응답
+SSH 접속 ── SAT 포트(기본 5022): 터미널 타입 sunt → 명령 입력 → 화면 읽기 → 다음 페이지(F7) 반복 → Command: 프롬프트로 끝 판단
         └─ 셸 포트(기본 22): 허용된 조회 명령 실행
    ▼
 out/<사이트>/<YYYYMMDD_HHMM>/
-   list_station.txt         ASA "export fields to file" 모양(머리 1줄 + 따옴표 CSV)
-   list_station.ossi.txt    OSSI 응답 원문 (형식 확인·문제 분석용)
+   list_station.txt         화면 텍스트 (ASA "export screen capture" 와 같은 모양 → sat·report 에 그대로 사용)
+   list_station.sunt.log    받은 원문 (제어 문자 포함, 문제 분석용)
    shell_df_h.txt           셸 명령 출력
    manifest.json            명령별 성공/실패, 레코드 수 (IP·계정 미기록)
 ```
@@ -43,14 +45,19 @@ pbx-ops.exe collect --check-ssh                     REM exe 에 SSH 모듈이 �
 
 허용 셸 명령은 `src/pbx_ops/collect/safety.py` 한 곳에서 관리합니다.
 
-## 확인 필요 (추정 사항)
-1. SSH 5022 접속 후 터미널 타입 질문 문구와 `ossi` 응답 가능 여부 (버전별 차이 가능)
-2. OSSI 응답의 필드 순서가 ASA "export fields to file" 과 같은지 → 다르면 명령별 필드 ID 매핑 추가
-3. 로그오프 시 확인 질문 여부
-4. 셸 쪽 실제 사용 명령 목록 (현재는 예시)
+## sunt 화면 방식
+- 로그인 후 "Terminal Type (...): [513]" 에 `sunt` 응답 → 24행 `Command: ` 프롬프트
+- 명령마다 23행 안내가 "press NEXT PAGE to continue" 면 그 화면(1~22행)을 저장하고 다음 페이지 키 전송
+- 24행에 `Command: ` 가 다시 그려지면 명령 끝. 23행 메시지("Command successfully completed", "... is an invalid entry" 등)로 성공/실패 판단
+- 페이지 상한(기본 200)을 넘으면 취소 키(F1)로 중단
+- 끝나면 `logoff` → "Proceed With Logoff" 에 `y`
+- 설정: `[sat] terminal = sunt`(기본), `next_page_key = esc[18~`(PuTTY 기본 F7), `cancel_key = esc[11~`(F1). ossi 를 지원하는 장비는 `terminal = ossi`
 
-필요한 샘플: 사내 테스트 CM 에서 SSH 5022 로 접속해 터미널 타입 `ossi` 로 `list station` 을 실행한 화면(마스킹).
+## 확인 필요
+1. 다음 페이지·취소 키 값: PuTTY 기본(ESC[n~) 기준. 실장비에서 페이지가 안 넘어가면 `next_page_key` 를 바꿔야 함
+2. 셸 쪽 명령: 웹 점검 항목(status summary, process status, current alarms, 인증서, 백업) 대응 명령 확인 중
 
 ## 테스트
+- `tests/test_sunt.py`: 화면 해석기, sunt 세션(여러 페이지·한 페이지·오류·페이지 상한·logoff), 분석기 연결 (가상 sunt 스트림 `tests/sunt_fake.py`)
 - `tests/test_collect.py`: 명령 제한, 설정, OSSI 파싱, 모의 채널로 수집 전체 흐름 (paramiko 없이 실행)
-- `tests/test_collect_ssh.py`: 로컬에 띄운 가짜 CM SSH 서버에 paramiko 로 실제 접속 (paramiko 있을 때만)
+- `tests/test_collect_ssh.py`: 로컬에 띄운 가짜 CM SSH 서버에 paramiko 로 실제 접속, ossi·sunt 둘 다 (paramiko 있을 때만)

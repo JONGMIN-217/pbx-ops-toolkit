@@ -36,7 +36,7 @@
 - (제외) 업무 캘린더 동기화: 다른 예약 작업으로 이미 운영 중 / 경비 엑셀 입력: 개인 업무라 이 레포 범위 밖
 
 ## 다음 할 일
-- ★ [G] SSH 수집기 v0.1 머지 완료(PR #7). **사용자 확인(12-10): 사내 CM 에 ossi 터미널 타입 없음, 주로 sunt** → SAT 세션을 sunt 화면 방식(제어문자 해석·페이지 넘김·취소 키)으로 교체. PuTTY 'All session output' 로그 요청함. 셸은 웹 점검 항목 대응 명령(almdisplay, tlscertmanage 조회, statapp·server 추정, 백업 이력 미정)으로 허용 목록 갱신. 그다음 수집 → 분석 → 보고서 연결
+- ★ [G] SSH 수집기: v0.2 sunt 화면 방식 PR 올림(claude/sunt-collector). 다음: ① 사용자 실장비에서 1회 실행 확인(F7 키 값) ② 셸 허용 목록을 웹 점검 항목 대응 명령으로 갱신(사용자 확인 대기) ③ 수집 → 분석 → 보고서 한 번에 (`collect --analyze --template`)
 - ✅ [F] 다중 형식 파서 머지 완료 (PR #6). 남은 것: export data 다른 항목(trunk-group, route-pattern 등 사용자가 보여 준 목록) 파서, export data extra 열 활용 점검 항목
 0. [백로그2] 점검 보고서 채우기 v0.1 완료(PR #3). 다음: display capacity·software version·status health 항목 추가, 표지 날짜. 참고: '점검내역' 시트의 Commend 열(#display alarms 등) 텍스트로 행을 찾아 Status/Remark 칸만 채움. 양식 구조: 표지 / 점검내역(C:구분 D:Item E:Description F:Commend G:Status H:Remark) / CTI / 녹취 시트
 1. ~~[후보A] holiday-table 생성기~~ 완료 (PR #2). 사용자 확인 필요: 설명 칸 글자 수·한글 가능 여부, 12/31~01/01 1줄 입력 가능 여부
@@ -73,6 +73,7 @@
 ## 실행 기록
 | 일시 (KST) | 백로그 | 내용 | PR |
 |---|---|---|---|
+| 2026-12-10 11:30 | G | 수집기 v0.2: sunt 화면 방식(화면 해석기·페이지 넘김·프롬프트로 끝 판단·logoff 확인), 기본 터미널 sunt, 키 설정. 사내 CM 로그 재생 결과 = ASA 화면 캡처 분석과 동일 | #12 |
 | 2026-12-10 10:50 | B | vmpatch v0.2: get_network_ifaces 교체 코드를 사내 CM deploy 매뉴얼 코드로, 조건 없이 기본 적용(id network-ifaces), import os 없으면 추가 | #9 |
 | 2026-12-10 04:27 | B | install_vm.py 자동 수정 v0.1: 규칙 엔진(함수 교체·호출 주석), 내장 규칙 2종(Rocky get_network_ifaces, SMGR 10.3 setSessionsTimeout), 백업·diff·멱등성·CRLF 유지·문법 검사, JSON 규칙 파일, 가상 install_vm.py, pytest 12건. #6·#7 머지 대기라 [G] 연결 단계 대신 진행 | #8 |
 | 2026-12-09 23:27 | G | SSH 수집기 v0.1: 설정(ini, 비밀번호 금지)·조회 명령 제한(SAT list/display/status, 셸 허용 목록)·SAT OSSI 세션(추정)·셸 실행·사이트/날짜 폴더 저장·manifest. exe 에 collect 추가(paramiko 포함). 모의 채널 + 로컬 가짜 SSH 서버 테스트 49건 | #7 |

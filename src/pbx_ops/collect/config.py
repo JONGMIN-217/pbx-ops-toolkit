@@ -9,7 +9,8 @@ username = inspector
 host_key = ask       ; ask | accept-new | strict
 
 [sat]
-terminal = ossi      ; SAT 터미널 타입 응답
+terminal = sunt      ; SAT 터미널 타입 (sunt: 화면 방식, 사내 CM 확인 / ossi: 지원 장비만)
+next_page_key = esc[18~   ; 다음 페이지 키 (PuTTY 기본 F7). esc 는 ESC 문자
 commands =
     list station
     display alarms
@@ -30,6 +31,13 @@ from pathlib import Path
 from . import safety
 
 HOST_KEY_MODES = ("ask", "accept-new", "strict")
+TERMINALS = ("sunt", "ossi")
+
+
+def _key(value: str) -> str:
+    """설정의 키 표기(esc[18~)를 실제 문자열로."""
+    v = value.strip()
+    return "\x1b" + v[3:] if v.lower().startswith("esc") else v
 
 
 @dataclass
@@ -40,7 +48,9 @@ class SiteConfig:
     port: int = 5022
     shell_port: int = 22
     host_key: str = "ask"
-    terminal: str = "ossi"
+    terminal: str = "sunt"
+    next_page_key: str = "\x1b[18~"
+    cancel_key: str = "\x1b[11~"
     timeout: float = 30.0
     sat_commands: list[str] = field(default_factory=list)
     shell_commands: list[str] = field(default_factory=list)
@@ -86,6 +96,9 @@ def parse_config(text: str) -> SiteConfig:
             shell_cmds.append(safety.check_shell(c))
         except safety.NotAllowed as e:
             errors.append(f"[shell] {e}")
+    terminal = (sat.get("terminal", "sunt") or "sunt").strip().lower()
+    if terminal not in TERMINALS:
+        errors.append(f"[sat] terminal 은 {', '.join(TERMINALS)} 중 하나")
     if errors:
         raise ConfigError("\n".join(errors))
     if not sat_cmds and not shell_cmds:
@@ -98,7 +111,9 @@ def parse_config(text: str) -> SiteConfig:
             port=int(s.get("port", "5022")),
             shell_port=int(s.get("shell_port", "22")),
             host_key=host_key,
-            terminal=(sat.get("terminal", "ossi") or "ossi").strip(),
+            terminal=terminal,
+            next_page_key=_key(sat.get("next_page_key", "esc[18~")),
+            cancel_key=_key(sat.get("cancel_key", "esc[11~")),
             timeout=float(s.get("timeout", "30")),
             sat_commands=sat_cmds,
             shell_commands=shell_cmds,

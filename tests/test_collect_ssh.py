@@ -68,6 +68,35 @@ def _sat_loop(chan):
             chan.sendall(OSSI.get(first, f"{first}\ne\tunknown\nt\n").encode())
 
 
+MODE = {"sat": "ossi"}
+
+
+def _sunt_loop(chan):
+    import re
+
+    from sunt_fake import FakeSunt
+
+    fake = FakeSunt()
+    chan.sendall(fake.greeting().encode("latin-1"))
+    buf = ""
+    while not fake.closed:
+        data = chan.recv(1024)
+        if not data:
+            return
+        buf += data.decode("latin-1")
+        while True:
+            m = re.match(r"\x1b\[\d+~", buf)
+            if m:
+                tok, buf = m.group(0), buf[m.end():]
+            elif "\r" in buf:
+                i = buf.index("\r") + 1
+                tok, buf = buf[:i], buf[i:]
+            else:
+                break
+            chan.sendall(fake.feed(tok).encode("latin-1"))
+    chan.close()
+
+
 def _serve(sock, key):
     while True:
         try:
@@ -90,6 +119,8 @@ def _serve(sock, key):
                 chan.sendall(f"output of {cmd}\n".encode())
                 chan.send_exit_status(0)
                 chan.close()
+            elif MODE["sat"] == "sunt":
+                _sunt_loop(chan)
             else:
                 _sat_loop(chan)
 
@@ -123,6 +154,7 @@ shell_port = {port}
 host_key = accept-new
 timeout = 5
 [sat]
+terminal = ossi
 commands =
     list station
 [shell]
@@ -159,3 +191,14 @@ def test_ask_declined(fake_cm, tmp_path):
     t = ParamikoTransport("127.0.0.1", USER, PW, fake_cm, fake_cm, "ask", None, 5, confirm=lambda m: False)
     with pytest.raises(CollectError):
         t.exec("df -h", 5)
+
+
+def test_collect_sunt_over_real_ssh(fake_cm, tmp_path, monkeypatch):
+    monkeypatch.setitem(MODE, "sat", "sunt")
+    cfg = parse_config(CONFIG.format(port=fake_cm).replace("terminal = ossi", "terminal = sunt"))
+    t = ParamikoTransport(cfg.host, cfg.username, PW, cfg.port, cfg.shell_port, cfg.host_key,
+                          str(tmp_path / "kh"), 5)
+    res = collect(cfg, t, tmp_path / "out", now=datetime(2026, 12, 10, 11, 0), log=lambda m: None)
+    assert not res.failed, res.failed
+    text = (res.out_dir / "list_station.txt").read_text(encoding="utf-8")
+    assert "STATIONS" in text and "User 06" in text and text.count("Ext/") == 2
