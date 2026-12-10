@@ -4,7 +4,7 @@
 
 ## 현재 상태
 - PR은 작업별로 나눈다 (사용자 지시 2026-12-09). 브랜치: `claude/<작업명>`
-  - PR #1~#3, #5~#8 머지 완료 (SAT 분석기, holiday-table, 점검 보고서 채우기, 윈도우 exe, 다중 형식, SSH 수집기, install_vm.py 수정)
+  - PR #1~#3, #5~#9, #12 머지 완료 (SAT 분석기, holiday-table, 점검 보고서 채우기, 윈도우 exe, 다중 형식, SSH 수집기 v0.1·v0.2(sunt), install_vm.py 수정 v0.1·v0.2)
 - 공통 파일(PROGRESS.md, README.md, pyproject.toml)은 PR끼리 충돌할 수 있음 → 먼저 머지된 쪽 기준으로 나머지 PR에 main 을 merge 해서 해결
 - 다음 실행이 할 일: 아래 "다음 할 일" 맨 위부터 1건
 
@@ -36,7 +36,7 @@
 - (제외) 업무 캘린더 동기화: 다른 예약 작업으로 이미 운영 중 / 경비 엑셀 입력: 개인 업무라 이 레포 범위 밖
 
 ## 다음 할 일
-- ★ [G] SSH 수집기: v0.2 sunt 화면 방식 PR 올림(claude/sunt-collector). 다음: ① 사용자 실장비에서 1회 실행 확인(F7 키 값) ② 셸 허용 목록을 웹 점검 항목 대응 명령으로 갱신(사용자 확인 대기) ③ 수집 → 분석 → 보고서 한 번에 (`collect --analyze --template`)
+- ★ [G] SSH 수집기: v0.2 sunt 화면 방식 머지(PR #12), 실샘플 재생 테스트 PR #13. 다음: ① 사용자 실장비에서 1회 실행 확인 ② 셸 허용 목록을 웹 점검 항목 대응 명령으로 갱신(사용자 확인 대기) ③ 수집 → 분석 → 보고서 한 번에 (`collect --analyze --template`)
 - ✅ [F] 다중 형식 파서 머지 완료 (PR #6). 남은 것: export data 다른 항목(trunk-group, route-pattern 등 사용자가 보여 준 목록) 파서, export data extra 열 활용 점검 항목
 0. [백로그2] 점검 보고서 채우기 v0.1 완료(PR #3). 다음: display capacity·software version·status health 항목 추가, 표지 날짜. 참고: '점검내역' 시트의 Commend 열(#display alarms 등) 텍스트로 행을 찾아 Status/Remark 칸만 채움. 양식 구조: 표지 / 점검내역(C:구분 D:Item E:Description F:Commend G:Status H:Remark) / CTI / 녹취 시트
 1. ~~[후보A] holiday-table 생성기~~ 완료 (PR #2). 사용자 확인 필요: 설명 칸 글자 수·한글 가능 여부, 12/31~01/01 1줄 입력 가능 여부
