@@ -38,7 +38,7 @@ pbx-ops.exe collect --check-ssh                     REM exe 에 SSH 모듈이 �
 | 항목 | 내용 |
 |---|---|
 | SAT 명령 | 첫 단어 `list` / `display` / `status` 만. change·add·remove·busyout·reset·save 등은 설정 단계에서 거부 |
-| 셸 명령 | 허용 목록(`df -h`, `uptime`, `chronyc sources -v` 등)과 일부 접두어(`tail -n <숫자> <경로>`, `cat /etc/...`)만. `; | & > < $ \` ..` 포함 시 거부 |
+| 셸 명령 | 허용 목록(`server`, `statapp`, `almdisplay`, `df -h` 등)과 일부 접두어(`tail -n <숫자> <경로>`, `cat /etc/...`)만. `; | & > < $ \` ..` 포함 시 거부 |
 | 이중 검사 | 설정 검사와 별도로 SAT 세션이 명령 보내기 직전에 한 번 더 검사 |
 | 접속 정보 | 레포·결과 파일·manifest 에 남기지 않음. 비밀번호는 메모리에만 |
 | 데이터 이동 | 결과는 점검 PC 안에만 저장. 외부 전송 기능 없음 |
@@ -55,7 +55,7 @@ pbx-ops.exe collect --check-ssh                     REM exe 에 SSH 모듈이 �
 
 ## 확인 필요
 1. 다음 페이지·취소 키 값: 사용자가 PuTTY 기본(ESC[n~)으로 페이지를 넘기므로 같은 값 사용. 실장비 자동 실행에서 안 넘어가면 `next_page_key` 조정
-2. 셸 쪽 명령: 웹 점검 항목(status summary, process status, current alarms, 인증서, 백업) 대응 명령 확인 중
+2. 셸 쪽 명령: status summary=`server`, process status=`statapp`, current alarms=`almdisplay` 확인(허용 목록 반영). 인증서(`tlscertmanage` 는 옵션 없이 출력 없음)·백업 이력 명령은 확인 중
 
 ## 테스트
 - `tests/test_sunt.py`: 화면 해석기, sunt 세션(여러 페이지·한 페이지·오류·페이지 상한·logoff), 분석기 연결 (가상 sunt 스트림 `tests/sunt_fake.py`), 실샘플 로그 재생 → ASA 화면 캡처 샘플과 레코드 일치

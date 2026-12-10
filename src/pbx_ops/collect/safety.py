@@ -12,6 +12,12 @@ SAT_ALLOWED_VERBS = ("list", "display", "status")
 
 # 리눅스 셸에서 허용하는 조회 명령 (명령 + 인자 전체 일치 또는 접두어 + 안전한 인자)
 SHELL_ALLOWED_EXACT = {
+    # 웹 점검 항목에 대응하는 CM 셸 명령 (2026-12-10 사용자 확인)
+    "server",       # status summary
+    "statapp",      # process status
+    "almdisplay",   # current alarms
+    "almsummary",   # 알람 요약
+    # 일반 조회
     "df -h",
     "uptime",
     "free -m",
@@ -20,9 +26,7 @@ SHELL_ALLOWED_EXACT = {
     "chronyc sources -v",
     "chronyc tracking",
     "swversion",
-    "statapp",
     "serverctl status",
-    "server",
     "ip addr",
     "ip route",
 }
