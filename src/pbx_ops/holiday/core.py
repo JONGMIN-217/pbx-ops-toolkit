@@ -173,7 +173,17 @@ class TableEntry:
 
 
 def parse_table(text: str) -> tuple[str, str, list[TableEntry]]:
-    """`display holiday-table N` 출력 → (번호, 이름, 항목 목록). 빈 줄(빈 칸 항목)은 무시."""
+    """`display holiday-table N` 출력 → (번호, 이름, 항목 목록). 빈 줄(빈 칸 항목)은 무시.
+
+    화면 캡처(export screen capture)와 export fields 형식 모두 받는다.
+    """
+    from ..cm_sat.formats import detect_format, parse_fields
+
+    if detect_format(text) == "fields":
+        pr = parse_fields(text, forced_command="display holiday-table")
+        if pr and pr.records:
+            t = pr.records[0]
+            return t["number"], t["name"], [TableEntry(e["start"], e["end"], e["description"]) for e in t["entries"]]
     number, name, entries = "", "", []
     for line in text.replace("\r\n", "\n").split("\n"):
         if line.lstrip().startswith("#"):

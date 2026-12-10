@@ -4,7 +4,7 @@
 
 ## 현재 상태
 - PR은 작업별로 나눈다 (사용자 지시 2026-12-09). 브랜치: `claude/<작업명>`
-  - PR #1~#3, #5 머지 완료 (SAT 분석기, holiday-table, 점검 보고서 채우기, 윈도우 exe)
+  - PR #1~#3, #5, #7 머지 완료 (SAT 분석기, holiday-table, 점검 보고서 채우기, 윈도우 exe, SSH 수집기)
 - 공통 파일(PROGRESS.md, README.md, pyproject.toml)은 PR끼리 충돌할 수 있음 → 먼저 머지된 쪽 기준으로 나머지 PR에 main 을 merge 해서 해결
 - 다음 실행이 할 일: 아래 "다음 할 일" 맨 위부터 1건
 
@@ -36,8 +36,8 @@
 - (제외) 업무 캘린더 동기화: 다른 예약 작업으로 이미 운영 중 / 경비 엑셀 입력: 개인 업무라 이 레포 범위 밖
 
 ## 다음 할 일
-- ★ [G] SSH 수집기 v0.1 PR 올림(claude/ssh-collector, `pbx-ops collect`). 다음: ① OSSI 실샘플 받으면 형식 보정·명령별 필드 매핑 ② 수집 → 분석(sat) → 보고서(report) 한 번에 (`collect --analyze --template`), 형식 다중화 PR(claude/multi-format) 머지 후 ③ 셸 허용 명령 목록 사용자 확인
-- ★ [F] export fields / export data 샘플 받으면 형식 판별·파서 추가
+- ★ [G] SSH 수집기 v0.1 머지 완료(PR #7). 다음: ① 수집 → 분석(sat) → 보고서(report) 한 번에 (`collect --analyze --template`, 이 PR 머지 후) ② OSSI 실샘플 받으면 형식 보정·명령별 필드 매핑 ③ 셸 허용 명령 목록 사용자 확인
+- ✅ [F] 다중 형식 파서 완료 (PR #6, 리뷰 대기). 남은 것: export data 다른 항목(trunk-group, route-pattern 등 사용자가 보여 준 목록) 파서, export data extra 열 활용 점검 항목
 0. [백로그2] 점검 보고서 채우기 v0.1 완료(PR #3). 다음: display capacity·software version·status health 항목 추가, 표지 날짜. 참고: '점검내역' 시트의 Commend 열(#display alarms 등) 텍스트로 행을 찾아 Status/Remark 칸만 채움. 양식 구조: 표지 / 점검내역(C:구분 D:Item E:Description F:Commend G:Status H:Remark) / CTI / 녹취 시트
 1. ~~[후보A] holiday-table 생성기~~ 완료 (PR #2). 사용자 확인 필요: 설명 칸 글자 수·한글 가능 여부, 12/31~01/01 1줄 입력 가능 여부
 2. [후보B] install_vm.py 자동 수정 — 실파일 없이 규칙 엔진 + 가상 스크립트로 테스트. 규칙은 설정으로 분리해 실파일 받으면 패턴만 보정
@@ -74,6 +74,7 @@
 | 일시 (KST) | 백로그 | 내용 | PR |
 |---|---|---|---|
 | 2026-12-09 23:27 | G | SSH 수집기 v0.1: 설정(ini, 비밀번호 금지)·조회 명령 제한(SAT list/display/status, 셸 허용 목록)·SAT OSSI 세션(추정)·셸 실행·사이트/날짜 폴더 저장·manifest. exe 에 collect 추가(paramiko 포함). 모의 채널 + 로컬 가짜 SSH 서버 테스트 49건 | #7 |
+| 2026-12-09 18:40 | F | 다중 형식: screen/fields/export data 자동 판별, fields(station·alarms·holiday)·export data(station) 파서, 파일별 판별 후 합쳐서 판정, CP949 읽기, 세 형식 결과 동일 확인. pytest 90건 | #6 |
 | 2026-12-09 11:35 | G | 통합 명령 pbx-ops(sat/holiday/report) + PyInstaller 윈도우 exe + GitHub Actions 빌드·해시 | #5 |
 | 2026-12-09 11:20 | F·G | 입력 형식 다중화·자동 수집 백로그 추가 | #4 |
 | 2026-12-09 11:10 | 2 | 보고서 기준 반영: Status 는 OK/✓ 만, 알람 칸 항상 OK(MAJOR 는 화면 경고), 이상 항목은 칸 비우고 화면에 사유, Remark 는 --remark 일 때만 | #3 |
