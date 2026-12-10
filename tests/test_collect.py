@@ -28,6 +28,7 @@ host = 192.0.2.10
 username = inspector
 
 [sat]
+terminal = ossi
 commands =
     list station
     display alarms
