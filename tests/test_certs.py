@@ -41,8 +41,9 @@ def test_parse_openssl_and_summary():
     assert a.days_left(now) == 36 and b.not_after.year == 2033 and c.not_after is None
     text = certs.summary([b, c, a], now)
     lines = text.splitlines()
-    assert "2027-01-15" in lines[2] and "확인필요" in lines[2]  # 가장 빠른 만료가 맨 위
-    assert "OK" in lines[3] and "읽기실패" in lines[4]
+    assert "default.crt" in lines[1]
+    assert "2027-01-15" in lines[3] and "확인필요" in lines[3]  # 가장 빠른 만료가 맨 위
+    assert "OK" in lines[4] and "읽기실패" in lines[5]
 
 
 @pytest.mark.parametrize("cmd", [certs.date_command(p) for p in PATHS] + [
@@ -70,6 +71,7 @@ ID_LS = {  # 사내 CM: cm·web443 ID 폴더만 내용 있음 (파일 이름은 
     "/etc/opt/ecs/certs/messaging/ID/": "total 0\n",
     "/etc/opt/ecs/certs/web443/ID/": ("total 12\n-rw-r--r-- 1 root root 1176 Nov 16 17:45 web.crt\n"
                                       "-rw-r--r-- 1 root root 1245 Nov 18 20:39 serverchain.crt\n"
+                                      "-rw-r--r-- 1 root root 1176 Nov 16 17:45 default.crt\n"
                                       "-rw-r--r--. 1 root root 900 Nov 18 20:39 notes.txt\n"),
 }
 

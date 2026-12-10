@@ -14,6 +14,9 @@ from dataclasses import dataclass
 from datetime import datetime
 
 LIST_COMMAND = "tlscertmanage -l"
+# ID 폴더에서 점검하지 않는 파일: default.crt 는 설치 기본 인증서로 사용 안 함.
+# 모든 사이트가 SMGR 발급 인증서를 server.crt 로 올려 사용 (2026-12-10 사용자 확인)
+SKIP_ID_FILES = {"default.crt"}
 _PATH = re.compile(r"^\s*\d+\.\s+(/\S+\.(?:crt|pem))\s*$", re.M)
 _REPO = re.compile(r"(/etc/opt/ecs/certs/[A-Za-z0-9_\-]+)/CA\b")
 _LS_FILE = re.compile(r"^-\S+\s+.*\s(\S+\.(?:crt|pem))\s*$", re.M)
@@ -45,7 +48,7 @@ def ls_command(directory: str) -> str:
 
 
 def ls_cert_files(directory: str, ls_output: str) -> list[str]:
-    return [directory + name for name in _LS_FILE.findall(ls_output)]
+    return [directory + name for name in _LS_FILE.findall(ls_output) if name not in SKIP_ID_FILES]
 
 
 def date_command(path: str) -> str:
@@ -83,6 +86,7 @@ def parse_openssl(path: str, text: str) -> CertDate:
 
 def summary(certs: list[CertDate], now: datetime, warn_days: int = 90) -> str:
     lines = [f"# 인증서 만료일 ({now:%Y-%m-%d} 기준, {warn_days}일 이내는 '확인 필요')",
+             f"# 제외: ID 폴더의 {', '.join(sorted(SKIP_ID_FILES))} (사용 안 함, 웹은 SMGR 발급 server.crt 사용)",
              "만료일      남은일수  판정      구분  경로 | subject"]
     for c in sorted(certs, key=lambda x: (x.not_after is None, x.not_after or now)):
         if c.not_after is None:
