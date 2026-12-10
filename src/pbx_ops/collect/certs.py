@@ -2,6 +2,8 @@
 
 tlscertmanage -l 은 CA 인증서 경로와 issuer 만 보여 주고 만료일이 없다 (2026-12-10 사내 CM 확인).
 → 목록에서 경로를 뽑아 파일마다 `openssl x509 -noout -subject -enddate -in <경로>` 로 만료일을 읽는다.
+서버/애플리케이션(ID) 인증서: 저장소마다 /etc/opt/ecs/certs/<저장소>/ID/ 에 있음 (CA·ID·private 구조, private 은 권한 없음).
+→ tlscertmanage -l 에 나온 저장소마다 `ls -l <저장소>/ID/` 로 파일 이름을 찾아 같은 방식으로 읽는다.
 openssl 명령도 safety 허용 목록(인증서 디렉터리의 .crt/.pem 만, 조회 옵션만)을 거친다.
 """
 
@@ -13,6 +15,8 @@ from datetime import datetime
 
 LIST_COMMAND = "tlscertmanage -l"
 _PATH = re.compile(r"^\s*\d+\.\s+(/\S+\.(?:crt|pem))\s*$", re.M)
+_REPO = re.compile(r"(/etc/opt/ecs/certs/[A-Za-z0-9_\-]+)/CA\b")
+_LS_FILE = re.compile(r"^-\S+\s+.*\s(\S+\.(?:crt|pem))\s*$", re.M)
 _ENDDATE = re.compile(r"notAfter=(.+)")
 _SUBJECT = re.compile(r"subject=\s*(.+)")
 
@@ -26,6 +30,24 @@ def cert_paths(list_output: str) -> list[str]:
     return out
 
 
+def id_dirs(list_output: str) -> list[str]:
+    """tlscertmanage -l 에 나온 저장소(CA 가 없다고 나온 저장소 포함)의 ID 폴더."""
+    seen, out = set(), []
+    for repo in _REPO.findall(list_output):
+        if repo not in seen:
+            seen.add(repo)
+            out.append(repo + "/ID/")
+    return out
+
+
+def ls_command(directory: str) -> str:
+    return f"ls -l {directory}"
+
+
+def ls_cert_files(directory: str, ls_output: str) -> list[str]:
+    return [directory + name for name in _LS_FILE.findall(ls_output)]
+
+
 def date_command(path: str) -> str:
     return f"openssl x509 -noout -subject -enddate -in {path}"
 
@@ -34,6 +56,7 @@ def date_command(path: str) -> str:
 class CertDate:
     path: str
     subject: str = ""
+    kind: str = "CA"  # CA | ID(서버/애플리케이션)
     not_after: datetime | None = None
     error: str = ""
 
@@ -60,12 +83,12 @@ def parse_openssl(path: str, text: str) -> CertDate:
 
 def summary(certs: list[CertDate], now: datetime, warn_days: int = 90) -> str:
     lines = [f"# 인증서 만료일 ({now:%Y-%m-%d} 기준, {warn_days}일 이내는 '확인 필요')",
-             "만료일      남은일수  판정      경로 | subject"]
+             "만료일      남은일수  판정      구분  경로 | subject"]
     for c in sorted(certs, key=lambda x: (x.not_after is None, x.not_after or now)):
         if c.not_after is None:
-            lines.append(f"{'-':<11} {'-':>8}  읽기실패  {c.path} | {c.error}")
+            lines.append(f"{'-':<11} {'-':>8}  읽기실패  {c.kind:<4}  {c.path} | {c.error}")
             continue
         d = c.days_left(now)
         judge = "만료" if d < 0 else ("확인필요" if d <= warn_days else "OK")
-        lines.append(f"{c.not_after:%Y-%m-%d}  {d:>8}  {judge:<8}  {c.path} | {c.subject}")
+        lines.append(f"{c.not_after:%Y-%m-%d}  {d:>8}  {judge:<8}  {c.kind:<4}  {c.path} | {c.subject}")
     return "\n".join(lines) + "\n"

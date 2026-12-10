@@ -65,18 +65,36 @@ def test_cert_commands_blocked(cmd):
         safety.check_shell(cmd)
 
 
+ID_LS = {  # 사내 CM: cm·web443 ID 폴더만 내용 있음 (파일 이름은 가상)
+    "/etc/opt/ecs/certs/cm/ID/": "total 4\n-rw-r--r--. 1 root root 1500 Nov 18 20:39 server.crt\n",
+    "/etc/opt/ecs/certs/messaging/ID/": "total 0\n",
+    "/etc/opt/ecs/certs/web443/ID/": ("total 8\n-rw-r--r--. 1 root root 1600 Nov 18 20:39 web.crt\n"
+                                      "-rw-r--r--. 1 root root 900 Nov 18 20:39 notes.txt\n"),
+}
+
+
+def test_id_dirs_and_ls_parse():
+    assert certs.id_dirs(LIST_OUT) == list(ID_LS)
+    assert certs.ls_cert_files("/etc/opt/ecs/certs/web443/ID/", ID_LS["/etc/opt/ecs/certs/web443/ID/"]) == \
+        ["/etc/opt/ecs/certs/web443/ID/web.crt"]
+    assert certs.ls_cert_files("/x/", "ls: cannot open directory '/x/': Permission denied\n") == []
+
+
 def test_collect_runs_openssl_per_cert(tmp_path):
     cfg = parse_config("[site]\nname = lab\nhost = 192.0.2.10\nusername = inspector\n"
                        "[shell]\ncommands =\n    tlscertmanage -l\n")
     shell = {"tlscertmanage -l": LIST_OUT}
-    for i, p in enumerate(PATHS):
+    shell.update({certs.ls_command(d): out for d, out in ID_LS.items()})
+    ids = ["/etc/opt/ecs/certs/cm/ID/server.crt", "/etc/opt/ecs/certs/web443/ID/web.crt"]
+    for i, p in enumerate(PATHS + ids):
         shell[certs.date_command(p)] = f"subject=CN = c{i}\nnotAfter=Jan {i + 1} 00:00:00 {2027 + i} GMT\n"
     t = FakeTransport(ScriptedChannel("", {}), shell)
     res = collect(cfg, t, tmp_path, now=datetime(2026, 12, 10), log=lambda m: None)
     assert not res.failed
     text = (res.out_dir / "cert_dates.txt").read_text(encoding="utf-8")
-    assert text.count("/etc/") == 4 and "2027-01-01" in text
-    assert t.executed[1:] == [certs.date_command(p) for p in PATHS]
+    assert text.count("/etc/") == 6 and "2027-01-01" in text
+    assert text.count(" ID   ") == 2 and text.count(" CA   ") == 4
+    assert [c for c in t.executed if c.startswith("openssl")] == [certs.date_command(p) for p in PATHS + ids]
 
 
 def test_real_cm_openssl_output():

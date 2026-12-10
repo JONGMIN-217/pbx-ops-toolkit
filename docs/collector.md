@@ -55,7 +55,7 @@ pbx-ops.exe collect --check-ssh                     REM exe 에 SSH 모듈이 �
 
 ## 확인 필요
 1. 다음 페이지·취소 키 값: 사용자가 PuTTY 기본(ESC[n~)으로 페이지를 넘기므로 같은 값 사용. 실장비 자동 실행에서 안 넘어가면 `next_page_key` 조정
-2. 셸 쪽 명령: status summary=`server`, process status=`statapp`, current alarms=`almdisplay` 확인(허용 목록 반영). 인증서: `tlscertmanage -l` 은 CA 경로·issuer 만 나오므로, 목록의 파일마다 `openssl x509 -noout -subject -enddate -in <경로>` 로 만료일을 읽어 `cert_dates.txt` 로 저장(만료일 빠른 순, 90일 이내 '확인필요'). openssl 실행 권한·서버/애플리케이션 인증서 경로·백업 이력 명령은 확인 중
+2. 셸 쪽 명령: status summary=`server`, process status=`statapp`, current alarms=`almdisplay` 확인(허용 목록 반영). 인증서: `tlscertmanage -l` 은 CA 경로·issuer 만 나오므로, 목록의 파일마다 `openssl x509 -noout -subject -enddate -in <경로>` 로 만료일을 읽어 `cert_dates.txt` 로 저장(만료일 빠른 순, 90일 이내 '확인필요'). 서버/애플리케이션 인증서는 같은 저장소의 `ID/` 폴더(`ls -l` 로 .crt/.pem 찾기)에서 읽고 '구분'에 ID 로 표시. dadmin 으로 openssl 조회 가능 확인(사내 CM). 백업 이력 명령은 확인 중
 
 ## 테스트
 - `tests/test_sunt.py`: 화면 해석기, sunt 세션(여러 페이지·한 페이지·오류·페이지 상한·logoff), 분석기 연결 (가상 sunt 스트림 `tests/sunt_fake.py`), 실샘플 로그 재생 → ASA 화면 캡처 샘플과 레코드 일치
