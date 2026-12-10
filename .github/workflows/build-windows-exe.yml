@@ -26,17 +26,19 @@ jobs:
       - name: Install
         run: |
           python -m pip install --upgrade pip
-          pip install -e . pytest openpyxl pyinstaller
+          pip install -e . pytest openpyxl pyinstaller paramiko
       - name: Test
         run: python -m pytest -q
       - name: Build exe
-        run: pyinstaller --onefile --name pbx-ops --paths src packaging/pbx_ops_entry.py
+        run: pyinstaller --onefile --name pbx-ops --paths src --hidden-import paramiko packaging/pbx_ops_entry.py
       - name: Smoke test
         shell: pwsh
         run: |
           ./dist/pbx-ops.exe --version
           ./dist/pbx-ops.exe sat samples/cm_sat/real/list_station.txt samples/cm_sat/real/display_alarms.txt
           ./dist/pbx-ops.exe holiday samples/holiday/kr_2027.txt
+          ./dist/pbx-ops.exe collect --config samples/collect/site.example.ini --dry-run
+          ./dist/pbx-ops.exe collect --check-ssh
           (Get-FileHash dist/pbx-ops.exe -Algorithm SHA256).Hash | Out-File -Encoding ascii dist/pbx-ops.exe.sha256
       - uses: actions/upload-artifact@v4
         with:

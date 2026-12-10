@@ -11,12 +11,14 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=7"]
+collect = ["paramiko>=3"]
 
 [project.scripts]
 pbx-ops = "pbx_ops.cli:main"
 cm-sat-analyze = "pbx_ops.cm_sat.cli:main"
 pbx-report-fill = "pbx_ops.report_fill.cli:main"
 cm-holiday-table = "pbx_ops.holiday.cli:main"
+pbx-collect = "pbx_ops.collect.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -1,0 +1,135 @@
+"""수집 실행: 명령 실행 → out/<사이트>/<YYYYMMDD_HHMM>/ 저장 + manifest.json.
+
+결과 파일은 점검 PC 안에만 남는다 (외부 전송 없음).
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+from typing import Callable
+
+from .. import __version__
+from . import ossi
+from .config import SiteConfig
+from .sat import SatSession
+from .transport import CollectError, Transport
+
+
+def file_stem(command: str) -> str:
+    """'display holiday-table 1' → 'display_holiday_table_1'."""
+    return re.sub(r"[^A-Za-z0-9]+", "_", command.strip()).strip("_").lower() or "output"
+
+
+def fields_header(when: datetime) -> str:
+    # ASA export fields 첫 줄과 같은 모양 (시스템 이름은 남기지 않음)
+    h = when.strftime("%I:%M %p").lstrip("0")
+    return f"{when.month}-{when.day}-{when.year}  {h}  -  Report for Voice System name:"
+
+
+@dataclass
+class CommandResult:
+    kind: str  # sat | shell
+    command: str
+    ok: bool
+    files: list[str] = field(default_factory=list)
+    records: int = 0
+    error: str = ""
+
+
+@dataclass
+class CollectResult:
+    out_dir: Path
+    results: list[CommandResult] = field(default_factory=list)
+
+    @property
+    def failed(self) -> list[CommandResult]:
+        return [r for r in self.results if not r.ok]
+
+
+def plan(cfg: SiteConfig) -> list[tuple[str, str]]:
+    return [("sat", c) for c in cfg.sat_commands] + [("shell", c) for c in cfg.shell_commands]
+
+
+def _unique(out: Path, stem: str, suffix: str) -> Path:
+    p = out / f"{stem}{suffix}"
+    n = 2
+    while p.exists():
+        p = out / f"{stem}_{n}{suffix}"
+        n += 1
+    return p
+
+
+def collect(cfg: SiteConfig, transport: Transport, out_root: str | Path = "out",
+            now: datetime | None = None, log: Callable[[str], None] = print) -> CollectResult:
+    now = now or datetime.now()
+    out = Path(out_root) / cfg.name / now.strftime("%Y%m%d_%H%M")
+    out.mkdir(parents=True, exist_ok=True)
+    result = CollectResult(out_dir=out)
+
+    try:
+        if cfg.sat_commands:
+            _collect_sat(cfg, transport, out, now, result, log)
+        for cmd in cfg.shell_commands:
+            log(f"[shell] {cmd}")
+            try:
+                text = transport.exec(cmd, cfg.timeout)
+            except CollectError as e:
+                result.results.append(CommandResult("shell", cmd, False, error=str(e)))
+                log(f"  실패: {e}")
+                continue
+            p = _unique(out, "shell_" + file_stem(cmd), ".txt")
+            p.write_text(text, encoding="utf-8")
+            result.results.append(CommandResult("shell", cmd, True, files=[p.name]))
+    finally:
+        transport.close()
+        _write_manifest(cfg, out, now, result)
+    return result
+
+
+def _collect_sat(cfg, transport, out, now, result, log) -> None:
+    try:
+        sess = SatSession(transport.open_channel(), cfg.terminal, cfg.timeout)
+        sess.login()
+    except CollectError as e:
+        for cmd in cfg.sat_commands:
+            result.results.append(CommandResult("sat", cmd, False, error=f"SAT 접속 실패: {e}"))
+        log(f"[sat] 접속 실패: {e}")
+        return
+    try:
+        for cmd in cfg.sat_commands:
+            log(f"[sat] {cmd}")
+            try:
+                raw, res = sess.run(cmd)
+            except CollectError as e:
+                result.results.append(CommandResult("sat", cmd, False, error=str(e)))
+                log(f"  실패: {e}")
+                continue
+            stem = file_stem(cmd)
+            raw_p = _unique(out, stem, ".ossi.txt")
+            raw_p.write_text(raw, encoding="utf-8")
+            files = [raw_p.name]
+            if res.ok:
+                f_p = _unique(out, stem, ".txt")
+                f_p.write_text(ossi.to_fields_text(res, fields_header(now)), encoding="utf-8")
+                files.append(f_p.name)
+            else:
+                log(f"  오류 응답: {'; '.join(res.errors)}")
+            result.results.append(CommandResult("sat", cmd, res.ok, files, len(res.records),
+                                                "; ".join(res.errors)))
+    finally:
+        sess.logout()
+
+
+def _write_manifest(cfg: SiteConfig, out: Path, now: datetime, result: CollectResult) -> None:
+    data = {
+        "tool": f"pbx-ops {__version__}",
+        "site": cfg.name,
+        "collected_at": now.isoformat(timespec="seconds"),
+        # 접속 IP·계정·비밀번호는 기록하지 않음
+        "commands": [r.__dict__ for r in result.results],
+    }
+    (out / "manifest.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
