@@ -139,7 +139,7 @@ def test_unified_cli(script):
     assert top(["vmpatch", str(script), "--dry-run"] + ARGS) == 0
 
 
-def test_manual_code_and_import_added(script):
+def test_manual_code_and_import_added(script, monkeypatch):
     assert main([str(script)]) == 0  # CM: 옵션 없이 network-ifaces 만
     text = script.read_text(encoding="utf-8")
     assert "    ifaces = [iface for iface in os.listdir('/sys/class/net') if iface != 'lo']\n" in text
@@ -149,7 +149,9 @@ def test_manual_code_and_import_added(script):
     assert "setSessionsTimeout(30)\n" in text  # SMGR 규칙은 적용 안 됨
     ns = {"__name__": "x"}
     exec(compile(text, "install_vm.py", "exec"), ns)
-    assert isinstance(ns["get_network_ifaces"](), list)
+    # /sys/class/net 은 리눅스에만 있음 → 윈도우 CI 에서도 돌도록 listdir 대체
+    monkeypatch.setattr(ns["os"], "listdir", lambda path: ["eth0", "lo", "eth1"])
+    assert ns["get_network_ifaces"]() == ["eth0", "eth1"]
 
 
 def test_import_not_duplicated(tmp_path):
