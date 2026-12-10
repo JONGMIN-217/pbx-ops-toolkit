@@ -39,7 +39,17 @@ cm-sat-analyze regip.txt --min-release 6.8
 
 # 정기점검 스크립트 연동: 심각 항목이 있으면 종료코드 2
 cm-sat-analyze daily.txt --fail-on 심각
+
+# 다른 도구 연동용 JSON (항목별 요약 + 이상 항목)
+cm-sat-analyze station.txt alarms.txt --format json -o 결과.json
 ```
+
+결과 맨 위에는 **항목별 요약**이 나옵니다. 이상이 없던 항목도 무엇을 봤는지 한 줄씩 남겨 보고서에 옮기기 쉽게 했습니다 (상태는 OK / 확인필요). 아래는 사내 테스트 CM 마스킹 샘플 결과입니다.
+
+| 항목 | 명령 | 상태 | 확인 내용 |
+|---|---|---|---|
+| 내선 | list station | OK | 내선 25개 (IP 18, 포트 미할당 1) |
+| 알람 | display alarms | 확인필요 | MAJOR 1건 (현장 조치: PLAT-ALM), MAJOR 외 22건 (보고 대상 아님) |
 
 출력 예 (가상 샘플):
 

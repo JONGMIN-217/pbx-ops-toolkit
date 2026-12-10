@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from ..cm_sat.analyzer import AnalysisResult
 from ..cm_sat.models import Severity
 from ..cm_sat.rules import alarm_summary
+from ..cm_sat.summary import detail
 
 
 @dataclass
@@ -78,16 +79,7 @@ def evaluate(result: AnalysisResult, rule: ItemRule, mark: str = "OK") -> ItemRe
         issues += [f for f in result.findings if f.command == "교차 점검"]
     warns = [f"{f.target} {f.item}={f.value}: {f.reason}" for f in issues]
 
-    recs = parsed.records
-    if rule.key == "station":
-        ip = sum(1 for r in recs if r["port"].startswith("S"))
-        no_port = sum(1 for r in recs if r["port"] == "X")
-        remark = f"내선 {len(recs)}개 (IP {ip}" + (f", 포트 미할당 {no_port}" if no_port else "") + ")"
-    elif rule.key == "trunk":
-        bad = sum(1 for r in recs if not r["state"].lower().startswith("in-service"))
-        remark = f"멤버 {len(recs)}개 중 비정상 {bad}" if bad else f"멤버 {len(recs)}개 모두 in-service"
-    else:
-        remark = ""
+    remark = detail(rule.source, parsed.records) if rule.key in ("station", "trunk") else ""
     return ItemResult(rule.key, None if issues else mark, remark, warns)
 
 
