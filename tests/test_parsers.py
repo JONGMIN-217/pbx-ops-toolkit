@@ -72,3 +72,43 @@ def test_regip_parse(sample):
     assert r["ext"] == "21001" and r["set_type"] == "9611" and r["tcp_skt"] == "y"
     assert r["station_ip"] == "192.0.2.11" and r["release"] == "6.8502"
     assert r["gatekeeper_ip"] == "198.51.100.10" and r["set_net_rgn"] == "1"
+
+
+# 사내 CM 실출력과 같은 배치 (값은 가상). TCP Skt 열 없이 2줄째 앞에 Socket(tcp)
+REGIP_REAL_LAYOUT = [
+    "Station Ext      Set Type/ Prod ID/    Station IP Address/",
+    "or Orig Port     Net Rgn   Release     Gatekeeper IP Address",
+    "  Socket",
+    "5005             9611      IP_Phone    192.0.2.52",
+    "  tcp            1         6.8541      192.0.2.201",
+    "5006             9641      IP_Phone    192.0.2.65",
+    "  tcp            2         6.8551      192.0.2.201",
+]
+
+
+def test_regip_real_layout():
+    res = regip.parse(REGIP_REAL_LAYOUT)
+    assert not res.unparsed and len(res.records) == 2
+    r = res.records[1]
+    assert (r["ext"], r["set_type"], r["station_ip"]) == ("5006", "9641", "192.0.2.65")
+    assert (r["socket"], r["set_net_rgn"], r["release"], r["gatekeeper_ip"]) == ("tcp", "2", "6.8551", "192.0.2.201")
+    assert r["tcp_skt"] == ""  # 이 형식엔 TCP Skt 열이 없음 → 소켓 판정 안 함
+
+
+TRUNK_REAL_LAYOUT = [
+    "Member    Port    Service State      Mtce Connected Ports",
+    "                                     Busy",
+    "0080/0001 T000366 in-service/idle    no",
+    "0080/0014 T000399 in-service/idle    no",
+    "                             TRUNK GROUP STATUS",
+    "Member    Port    Service State      Mtce Connected Ports",
+    "                                     Busy",
+    "0080/0015 T000400 out-of-service-NE  no",
+]
+
+
+def test_trunk_real_layout_four_digit_member_and_page_title():
+    res = trunk.parse(TRUNK_REAL_LAYOUT)
+    assert not res.unparsed
+    assert [r["member"] for r in res.records] == ["0080/0001", "0080/0014", "0080/0015"]
+    assert res.records[0]["group"] == "80" and res.records[2]["state"] == "out-of-service-NE"

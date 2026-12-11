@@ -1,0 +1,22 @@
+# [실샘플·마스킹] 사내 테스트 CM 출력 (ASA export screen capture). 내선은 list_station.txt 와 같은 규칙으로 치환, IP 는 문서용 대역(192.0.2.x)으로 치환
+             Voice System name:                                                                                 
+Station Ext      Set Type/ Prod ID/    Station IP Address/                      
+or Orig Port     Net Rgn   Release     Gatekeeper IP Address                    
+  Socket                                                                        
+5005             9611      IP_Phone    192.0.2.52                               
+  tcp            1         6.8541      192.0.2.201                              
+5006             9641      IP_Phone    192.0.2.65                               
+  tcp            1         6.8551      192.0.2.201                              
+5007             9641      IP_Phone    192.0.2.40                               
+  tcp            1         6.8551      192.0.2.201                              
+5013             9608      IP_Phone    192.0.2.190                              
+  tcp            1         6.8541      192.0.2.201                              
+5014             9640      IP_Phone    192.0.2.42                               
+  tcp            1         6.8551      192.0.2.201                              
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                

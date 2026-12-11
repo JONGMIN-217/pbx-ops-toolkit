@@ -1,0 +1,44 @@
+# [실샘플·마스킹] 사내 테스트 CM 출력 (ASA export screen capture). 트렁크 그룹 80, 바꾼 값 없음
+              Voice System name:                                                                                 
+Member    Port    Service State      Mtce Connected Ports                       
+                                     Busy                                       
+                                                                                
+0080/0001 T000366 in-service/idle    no                                         
+0080/0002 T000367 in-service/idle    no                                         
+0080/0003 T000368 in-service/idle    no                                         
+0080/0004 T000369 in-service/idle    no                                         
+0080/0005 T000370 in-service/idle    no                                         
+0080/0006 T000371 in-service/idle    no                                         
+0080/0007 T000372 in-service/idle    no                                         
+0080/0008 T000373 in-service/idle    no                                         
+0080/0009 T000374 in-service/idle    no                                         
+0080/0010 T000375 in-service/idle    no                                         
+0080/0011 T000396 in-service/idle    no                                         
+0080/0012 T000397 in-service/idle    no                                         
+0080/0013 T000398 in-service/idle    no                                         
+0080/0014 T000399 in-service/idle    no                                         
+                                                                                
+                                                                                
+                                                                                
+                             TRUNK GROUP STATUS                                 
+                                                                                
+Member    Port    Service State      Mtce Connected Ports                       
+                                     Busy                                       
+                                                                                
+0080/0015 T000400 in-service/idle    no                                         
+0080/0016 T000401 in-service/idle    no                                         
+0080/0017 T000402 in-service/idle    no                                         
+0080/0018 T000403 in-service/idle    no                                         
+0080/0019 T000404 in-service/idle    no                                         
+0080/0020 T000405 in-service/idle    no                                         
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                

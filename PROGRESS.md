@@ -52,8 +52,8 @@
 
 ### 지금 필요한 것 (우선순위 순)
 1. ★ 백업 이력을 셸에서 보는 방법 (웹 Backup History 외), 점검 보고서 양식에서 인증서·백업 행의 Commend 칸 글자
-2. SAT `list registered-ip-stations` — 등록 안 된 내선 판정 실출력 확인
-3. SAT `status trunk <그룹>` (가능하면 OOS 멤버 포함) — 트렁크 판정이 아직 가상 샘플 기준
+2. SAT `status trunk <그룹>` 중 OOS 멤버가 있는 출력 (있을 때만) — 비정상 상태 글자 확인
+3. CM Full Backup 이 만드는 파일 이름 (xln_ 외 다른 파일이 생기는지)
 4. SAT `list trunk-group`, `status media-gateways`
 5. install_vm.py 원본 (OVA 안의 파일, 마스킹) — 사용자가 나중에 전달 예정. vmpatch 함수 위치·import 확인용
 6. ivr_conf.ini 공휴일 부분 (마스킹) — 후보C용
@@ -61,6 +61,7 @@
 
 ### 이미 받은 것 (다시 요청하지 않음)
 - 2026-12-09: `list station`, `display alarms` (screen capture), 같은 명령 + `display holiday-table 1` 의 export fields / export data, export data 항목 목록, 점검 보고서 양식(코엑스 기준)
+- 2026-12-11: `list registered-ip-stations`, `status trunk 80` (screen capture, 전부 in-service, 마스킹본 samples/cm_sat/real 에 커밋), 백업 폴더 `ls -l /var/home/ftp/pub` (웹 Backup Now 화면 경로)
 - 2026-12-10: sunt 화면 스크린샷, sunt PuTTY 로그(SSH 5022, list station 4페이지·logoff), 사내 CM deploy 매뉴얼의 install_vm.py 수정 코드, 셸 점검 명령 출력·tlscertmanage·인증서 폴더/ID 파일 목록·openssl 출력
 - 더 필요 없음: ossi 터미널 화면(사내 CM 에 없음), 현장에서 고친 install_vm.py 전/후(매뉴얼로 대체)
 
@@ -76,6 +77,7 @@
 ## 실행 기록
 | 일시 (KST) | 백로그 | 내용 | PR |
 |---|---|---|---|
+| 2026-12-11 15:00 | 1 | 실출력 반영: registered-ip-stations(TCP Skt 열 없음, 2줄째 Socket)·status trunk(멤버 4자리, 2페이지 제목) 파서 수정. 해석 0건이면 OK 대신 확인필요 | #19 |
 | 2026-12-11 04:27 | G | `collect --analyze`: analysis.json 추가 저장, 인증서 만료를 항목별 요약에 한 줄(가장 빠른 만료·90일 이내·읽기 실패 → 확인필요). SAT 없이 인증서만 수집해도 분석 파일 생성 | #17 |
 | 2026-12-10 23:27 | 1→2 | 점검 항목별 요약(정상 항목도 한 줄, 상태 OK/확인필요, 알람은 MAJOR 만 확인필요)을 md·text 맨 위에, `--format json` 추가. 보고서 Remark 문구와 공통화. [G]③ 다음 단계는 양식 인증서 행 확인 대기, [F] 는 실샘플 대기라 다음 항목 진행 | #16 |
 | 2026-12-10 18:27 | G | 수집 → 분석 → 보고서 한 번에: `collect --analyze`(analysis.md) `--template`(점검보고서_날짜.xlsx, 점검 일자=수집 날짜) `--report-out` `--mark`. 양식 경로 오류는 접속 전에 중단 | #15 |

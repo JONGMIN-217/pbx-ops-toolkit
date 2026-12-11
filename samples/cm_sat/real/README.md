@@ -13,6 +13,8 @@
 |---|---|---|
 | list_station.txt | `list station` | 첫 페이지 제목 없음, 머리글과 값 위치 어긋남, 빈 포트(virtual/XMOBILE), 2줄째 Hunt-to |
 | display_alarms.txt | `display alarms` | 조회 옵션 화면 포함, Svc State 에 FEB, 포트 없는 알람, 중복 알람 |
+| list_registered_ip_stations.txt | `list registered-ip-stations` (2026-12-11) | TCP Skt 열 없음, 2줄째 앞에 Socket(tcp). IP 는 192.0.2.x 로 치환 |
+| status_trunk_80.txt | `status trunk 80` (2026-12-11) | 멤버 4자리(0080/0001), 2페이지 제목 반복, 전부 in-service |
 
 ## 형식별 폴더 (같은 사내 테스트 CM, 2026-12-09)
 | 폴더 | ASA 내보내기 형식 | 특징 |
