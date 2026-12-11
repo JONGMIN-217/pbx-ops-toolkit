@@ -12,6 +12,7 @@ dependencies = []
 [project.optional-dependencies]
 dev = ["pytest>=7"]
 collect = ["paramiko>=3"]
+gui = ["tkinterdnd2"]  # 파일 끌어다 놓기 (없어도 화면은 동작)
 
 [project.scripts]
 pbx-ops = "pbx_ops.cli:main"
@@ -20,6 +21,9 @@ pbx-report-fill = "pbx_ops.report_fill.cli:main"
 cm-holiday-table = "pbx_ops.holiday.cli:main"
 pbx-collect = "pbx_ops.collect.cli:main"
 vm-patch = "pbx_ops.vmpatch.cli:main"
+
+[project.gui-scripts]
+pbx-ops-gui = "pbx_ops.gui.app:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
