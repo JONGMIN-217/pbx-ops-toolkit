@@ -6,11 +6,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 
 from ..cm_sat.analyzer import AnalysisResult, analyze_texts
 from ..cm_sat.models import Finding
 from ..cm_sat.summary import ItemSummary, item_summaries
+from ..collect import backup
 from ..textio import read_text_any
 
 COLUMNS = ("항목", "명령", "상태", "확인 내용")
@@ -51,19 +53,26 @@ class InspectionView:
         return f"항목 {len(self.items)}개 중 확인필요 {bad}개" if self.items else "인식한 출력이 없습니다."
 
 
-def build_view(paths: list[str]) -> InspectionView:
+def build_view(paths: list[str], now: datetime | None = None) -> InspectionView:
+    """SAT 출력은 분석기로, 셸 결과 중 백업 폴더 목록(ls -l)은 '백업' 한 줄로."""
     view = InspectionView()
-    texts = []
+    texts, extra = [], []
+    now = now or datetime.now()
     for p in paths:
         try:
-            texts.append((Path(p).name, read_text_any(p)))
+            text = read_text_any(p)
         except OSError as e:
             view.errors.append(f"{Path(p).name}: {e}")
-    if not texts:
+            continue
+        if backup.looks_like_listing(text):
+            extra.append(backup.item_summary(text, now))
+        else:
+            texts.append((Path(p).name, text))
+    if not texts and not extra:
         return view
     result = analyze_texts(texts)
     view.result = result
-    view.items = item_summaries(result)
+    view.items = item_summaries(result, extra)
     view.findings = list(result.findings)
     view.notes = list(result.notes)
     return view
