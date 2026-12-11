@@ -62,3 +62,30 @@ def test_inspect_table_rows_and_detail():
         assert "확인필요 1개" in app.status_text()
     finally:
         app.root.destroy()
+
+
+def test_collect_tab_site_list(tmp_path, monkeypatch):
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    app = _app()
+    try:
+        tab = app.collect
+        assert tab.site_box.cget("values") in ("", ()) and "등록된 사이트가 없습니다" in tab.site_note.cget("text")
+        from pbx_ops.collect import sites
+        from pbx_ops.gui.app import SiteDialog
+
+        dlg = SiteDialog(tab, sites.SiteForm(), on_save=tab._save_site)
+        dlg.vars["name"].set("lab-1")
+        dlg.vars["host"].set("192.0.2.10")
+        dlg.vars["username"].set("inspector")
+        dlg.save()
+        assert tab.site.get() == "lab-1" and tab.config.get().endswith("lab-1.ini")
+        assert "192.0.2.10" in tab.site_note.cget("text")
+        # 오류는 창에 표시하고 저장 안 함
+        dlg2 = SiteDialog(tab, sites.SiteForm(name="lab-2", host="192.0.2.11", username="x",
+                                              sat_commands=["change station 1"]), on_save=tab._save_site)
+        dlg2.save()
+        assert "change" in dlg2.error.cget("text")
+        assert list(sites.list_sites(tab.sites_dir)) == ["lab-1"]
+        dlg2.destroy()
+    finally:
+        app.root.destroy()
