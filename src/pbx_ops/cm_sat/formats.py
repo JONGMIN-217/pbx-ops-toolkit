@@ -114,11 +114,11 @@ def parse_fields_holiday(rows: list[list[str]]) -> ParseResult:
         if len(r) < 2:
             continue
         entries = []
-        for i in range(2, len(r) - 8, 9):
+        for slot, i in enumerate(range(2, len(r) - 8, 9), 1):
             g = r[i:i + 9]
             if not all(g[:8]):
                 continue
-            entries.append({"start": (int(g[0]), int(g[1])), "end": (int(g[4]), int(g[5])),
+            entries.append({"slot": slot, "start": (int(g[0]), int(g[1])), "end": (int(g[4]), int(g[5])),
                             "start_time": f"{g[2]}:{g[3]}", "end_time": f"{g[6]}:{g[7]}", "description": g[8]})
         res.records.append({"number": r[0], "name": r[1], "entries": entries})
     return res
