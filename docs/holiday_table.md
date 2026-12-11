@@ -18,6 +18,9 @@
 - 윈도우: python.org 에서 Python 설치("Add python.exe to PATH" 체크) → GitHub 에서 Code → Download ZIP, 압축 해제
   → 그 폴더 탐색기 주소창에 `powershell` 입력 → `pip install -e .`
 - 이후 맥·윈도우 모두 `cm-holiday-table` 명령으로 실행 (윈도우 경로는 `samples\holiday\kr_2027.txt` 처럼 역슬래시)
+- 윈도우에서 `'cm-holiday-table' 용어가 ... 인식되지 않습니다` 가 나오면 (Python Scripts 폴더가 PATH 에 없음) 같은 폴더에서
+  `python -m pbx_ops.holiday samples\holiday\kr_2027.txt --current 현재테이블.txt` 처럼 실행 (`python` 도 안 되면 `py`)
+- 업데이트: GitHub Desktop 으로 클론했다면 Fetch origin → Pull origin (재설치 불필요)
 - 공휴일 목록은 메모장(UTF-8) 또는 엑셀 CSV(CP949) 모두 읽음
 
 ## 사용
