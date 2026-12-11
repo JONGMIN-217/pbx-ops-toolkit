@@ -40,6 +40,7 @@ pbx-ops.exe collect --config site.ini --analyze --template 양식.xlsx   REM 수
   맨 위 '항목별 요약'에 인증서도 한 줄 (가장 빠른 만료일, 90일 이내·읽기 실패가 있으면 확인필요)
 - `--template 양식.xlsx`: 같은 결과로 점검 보고서 양식을 채워 `저장폴더/점검보고서_YYYYMMDD.xlsx` 로 저장 (원본 양식은 그대로).
   점검 일자 칸이 비어 있으면 수집 날짜를 넣음. `--report-out` 으로 경로 지정, `--mark check` 면 Status 를 ✓ 로
+- 백업: 셸 명령에 `ls -l /var/home/ftp/pub/` 를 넣으면 xln_<호스트>_<HHMMSS>_<YYYYMMDD>.tar.gz 중 가장 최근 날짜를 '백업' 한 줄로 (파일명 날짜 기준, 백업 파일이 없으면 확인필요). 화면 정기점검 탭에도 같은 줄이 나옴
 - 양식 파일이 없으면 **접속하기 전에** 멈춤
 - 인증서는 아직 보고서 칸과 연결하지 않음 (양식의 인증서 행 확인 후). 상세는 폴더의 `cert_dates.txt`
 
