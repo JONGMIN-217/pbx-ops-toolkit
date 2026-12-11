@@ -46,6 +46,12 @@ class CommandResult:
 class CollectResult:
     out_dir: Path
     results: list[CommandResult] = field(default_factory=list)
+    when: datetime | None = None
+
+    def sat_texts(self) -> list[Path]:
+        """분석기에 넣을 SAT 결과 파일 (화면/fields 텍스트, 원문 로그 제외)."""
+        return [self.out_dir / f for r in self.results if r.kind == "sat" and r.ok
+                for f in r.files if f.endswith(".txt") and not f.endswith(".ossi.txt")]
 
     @property
     def failed(self) -> list[CommandResult]:
@@ -70,7 +76,7 @@ def collect(cfg: SiteConfig, transport: Transport, out_root: str | Path = "out",
     now = now or datetime.now()
     out = Path(out_root) / cfg.name / now.strftime("%Y%m%d_%H%M")
     out.mkdir(parents=True, exist_ok=True)
-    result = CollectResult(out_dir=out)
+    result = CollectResult(out_dir=out, when=now)
 
     try:
         if cfg.sat_commands:

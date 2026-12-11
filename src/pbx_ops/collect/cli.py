@@ -3,6 +3,7 @@
   pbx-ops collect --config site.ini --dry-run     # 접속 없이 실행할 명령만 확인
   pbx-ops collect --config site.ini               # 비밀번호는 실행 시 입력
   pbx-ops collect --config site.ini --password-env PBX_PW
+  pbx-ops collect --config site.ini --analyze --template 양식.xlsx   # 수집→분석→보고서
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ import os
 import sys
 from pathlib import Path
 
+from . import pipeline
 from .config import ConfigError, load_config
 from .runner import collect, plan
 from .transport import CollectError, ParamikoTransport
@@ -31,6 +33,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--dry-run", action="store_true", help="접속하지 않고 실행할 명령만 출력")
     p.add_argument("--password-env", metavar="VAR", help="비밀번호를 읽을 환경변수 이름 (없으면 입력 받음)")
     p.add_argument("--known-hosts", help="호스트 키 저장 파일 (기본: 설정 파일 옆 known_hosts)")
+    p.add_argument("--analyze", action="store_true", help="수집 후 SAT 결과를 분석해 저장 폴더에 analysis.md 저장")
+    p.add_argument("--template", help="수집 후 이 점검 보고서 양식(xlsx)을 채워 저장 폴더에 저장 (원본 수정 안 함)")
+    p.add_argument("--report-out", help="채운 보고서 경로 (기본: 저장폴더/점검보고서_날짜.xlsx)")
+    p.add_argument("--mark", choices=["ok", "check"], default="ok", help="보고서 Status 표시: ok=OK(기본), check=✓")
     return p
 
 
@@ -51,6 +57,10 @@ def main(argv: list[str] | None = None) -> int:
         cfg = load_config(args.config)
     except (ConfigError, OSError) as e:
         print(f"설정 오류: {e}", file=sys.stderr)
+        return 2
+
+    if args.template and not Path(args.template).is_file():
+        print(f"보고서 양식 파일이 없습니다: {args.template}", file=sys.stderr)
         return 2
 
     steps = plan(cfg)
@@ -84,7 +94,13 @@ def main(argv: list[str] | None = None) -> int:
     print(f"\n저장: {res.out_dir}  (성공 {ok} / 실패 {len(res.failed)})")
     for r in res.failed:
         print(f"  실패 [{r.kind}] {r.command}: {r.error}")
-    return 1 if res.failed else 0
+    post_ok = True
+    if args.analyze or args.template:
+        post = pipeline.run(res, args.analyze, args.template, args.report_out, args.mark)
+        for m in post.messages:
+            print(m)
+        post_ok = post.ok
+    return 1 if res.failed or not post_ok else 0
 
 
 if __name__ == "__main__":
