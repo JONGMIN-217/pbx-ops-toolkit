@@ -7,6 +7,12 @@
   - PR #1~#3, #5~#9, #12 머지 완료 (SAT 분석기, holiday-table, 점검 보고서 채우기, 윈도우 exe, 다중 형식, SSH 수집기 v0.1·v0.2(sunt), install_vm.py 수정 v0.1·v0.2)
 - 공통 파일(PROGRESS.md, README.md, pyproject.toml)은 PR끼리 충돌할 수 있음 → 먼저 머지된 쪽 기준으로 나머지 PR에 main 을 merge 해서 해결
 - 다음 실행이 할 일: 아래 "다음 할 일" 맨 위부터 1건
+- ★ **방향 (사용자 지시 2026-12-11): 앞으로의 작업은 모두 윈도우 프로그램(GUI, `pbx-ops-gui`)으로 진행.**
+  - 새 기능은 엔진(src/pbx_ops/<기능>/)을 만든 뒤 반드시 GUI 탭에서 쓸 수 있게 연결. 명령줄은 유지(테스트·자동화용)
+  - 분석과 보고서 채우기는 한 화면. 점검과 holiday-table 은 99% 같이 진행하므로 같은 프로그램 안에 둠
+  - 합칠 만한 기능(예: 수집기·분석·보고서, IVR 공휴일·holiday-table)은 한 탭/흐름으로 합침
+  - GUI 뼈대 PR #21 (claude/gui-skeleton, 다른 스레드). 미머지면 그 브랜치 위에 이어서 새 브랜치/PR
+  - 화면 조율: 화면 구성·탭 배치 변경(분석+보고서 합치기 등)은 GUI 스레드 담당. 야간 작업은 엔진 기능 + 기존 탭에 결과 표시 연결만 하고, 탭 구조를 바꿀 땐 이 문서에 먼저 적고 진행
 
 ## 백로그 (우선순위 순)
 1. CM SAT 출력(list/status 명령) 분석기 — v0.1 + 실샘플(list station, display alarms) 보정 완료
@@ -36,7 +42,7 @@
 - (제외) 업무 캘린더 동기화: 다른 예약 작업으로 이미 운영 중 / 경비 엑셀 입력: 개인 업무라 이 레포 범위 밖
 
 ## 다음 할 일
-- ★ [G] SSH 수집기: v0.2 sunt 화면 방식 머지(PR #12), 실샘플 재생 테스트 PR #13. 다음: ① 사용자 실장비에서 1회 실행 확인 ② 셸 허용 목록: server·statapp·almdisplay·tlscertmanage -l + CA·ID(서버/애플리케이션) 인증서별 openssl 만료일 반영(PR #14). 백업 이력 셸 명령은 미확인 ③ ✅ 수집 → 분석 → 보고서 한 번에 `collect --analyze --template` (PR #15, #14 위에 쌓음). 다음: 인증서 만료(cert_dates.txt)를 보고서 인증서 행에 연결 — 양식의 인증서 행 Commend 글자 확인 필요
+- ★ [G] SSH 수집기: v0.2 sunt 화면 방식 머지(PR #12), 실샘플 재생 테스트 PR #13. 다음: ① 사용자 실장비에서 1회 실행 확인 ② 셸 허용 목록: server·statapp·almdisplay·tlscertmanage -l + CA·ID(서버/애플리케이션) 인증서별 openssl 만료일 반영(PR #14). 백업: 웹 Backup Now(Full Backup, sftp, /var/home/ftp/pub) → 폴더의 xln_<호스트>_<HHMMSS>_<YYYYMMDD>.tar.gz 가 백업 파일(사용자 확인 12-11). 다음: `ls -l /var/home/ftp/pub/` 로 최근 백업 날짜를 항목별 요약·GUI 결과에 한 줄 ③ ✅ 수집 → 분석 → 보고서 한 번에 `collect --analyze --template` (PR #15, #14 위에 쌓음). 인증서·백업은 양식에 행이 있어도 웹으로 점검(사용자 12-11) → 보고서 칸 연결 안 함
 - ✅ [F] 다중 형식 파서 머지 완료 (PR #6). (12-10 23:27 실행: 실샘플 없이 열 이름 추측은 위험해 건너뜀) 남은 것: export data 다른 항목(trunk-group, route-pattern 등 사용자가 보여 준 목록) 파서, export data extra 열 활용 점검 항목
 0. [백로그2] 점검 보고서 채우기 v0.1 완료(PR #3). 다음: display capacity·software version·status health 항목 추가, 표지 날짜. 참고: '점검내역' 시트의 Commend 열(#display alarms 등) 텍스트로 행을 찾아 Status/Remark 칸만 채움. 양식 구조: 표지 / 점검내역(C:구분 D:Item E:Description F:Commend G:Status H:Remark) / CTI / 녹취 시트
 1. ~~[후보A] holiday-table 생성기~~ 완료 (PR #2). 사용자 확인 필요: 설명 칸 글자 수·한글 가능 여부, 12/31~01/01 1줄 입력 가능 여부
@@ -51,17 +57,15 @@
 샘플 수집 리마인더(다른 프로젝트 예약)는 이 목록의 "지금 필요한 것" 위에서부터 3개만 요청한다. 사내 테스트 환경 출력이면 충분.
 
 ### 지금 필요한 것 (우선순위 순)
-1. ★ 백업 이력을 셸에서 보는 방법 (웹 Backup History 외), 점검 보고서 양식에서 인증서·백업 행의 Commend 칸 글자
-2. SAT `status trunk <그룹>` 중 OOS 멤버가 있는 출력 (있을 때만) — 비정상 상태 글자 확인
-3. CM Full Backup 이 만드는 파일 이름 (xln_ 외 다른 파일이 생기는지)
-4. SAT `list trunk-group`, `status media-gateways`
-5. install_vm.py 원본 (OVA 안의 파일, 마스킹) — 사용자가 나중에 전달 예정. vmpatch 함수 위치·import 확인용
-6. ivr_conf.ini 공휴일 부분 (마스킹) — 후보C용
-7. astramprc.sh 출력 + 정상 0 항목 목록 — 후보E용
+1. SAT `status trunk <그룹>` 중 OOS 멤버가 있는 출력 (있을 때만) — 비정상 상태 글자 확인
+2. SAT `list trunk-group`, `status media-gateways`
+3. install_vm.py 원본 (OVA 안의 파일, 마스킹) — 사용자가 나중에 전달 예정. vmpatch 함수 위치·import 확인용
+4. ivr_conf.ini 공휴일 부분 (마스킹) — 후보C용
+5. astramprc.sh 출력 + 정상 0 항목 목록 — 후보E용
 
 ### 이미 받은 것 (다시 요청하지 않음)
 - 2026-12-09: `list station`, `display alarms` (screen capture), 같은 명령 + `display holiday-table 1` 의 export fields / export data, export data 항목 목록, 점검 보고서 양식(코엑스 기준)
-- 2026-12-11: `list registered-ip-stations`, `status trunk 80` (screen capture, 전부 in-service, 마스킹본 samples/cm_sat/real 에 커밋), 백업 폴더 `ls -l /var/home/ftp/pub` (웹 Backup Now 화면 경로)
+- 2026-12-11: 백업 파일 형식(xln_*.tar.gz, 그대로 사용), `list registered-ip-stations`, `status trunk 80` (screen capture, 전부 in-service, 마스킹본 samples/cm_sat/real 에 커밋), 백업 폴더 `ls -l /var/home/ftp/pub` (웹 Backup Now 화면 경로)
 - 2026-12-10: sunt 화면 스크린샷, sunt PuTTY 로그(SSH 5022, list station 4페이지·logoff), 사내 CM deploy 매뉴얼의 install_vm.py 수정 코드, 셸 점검 명령 출력·tlscertmanage·인증서 폴더/ID 파일 목록·openssl 출력
 - 더 필요 없음: ossi 터미널 화면(사내 CM 에 없음), 현장에서 고친 install_vm.py 전/후(매뉴얼로 대체)
 
@@ -77,6 +81,7 @@
 ## 실행 기록
 | 일시 (KST) | 백로그 | 내용 | PR |
 |---|---|---|---|
+| 2026-12-11 15:10 | - | 방향 기록: 모든 작업은 윈도우 프로그램(GUI)으로, 분석+보고서 한 화면, 점검+holiday 같은 프로그램. 백업 파일 형식 확정 | #22 |
 | 2026-12-11 15:00 | 1 | 실출력 반영: registered-ip-stations(TCP Skt 열 없음, 2줄째 Socket)·status trunk(멤버 4자리, 2페이지 제목) 파서 수정. 해석 0건이면 OK 대신 확인필요 | #19 |
 | 2026-12-11 04:27 | G | `collect --analyze`: analysis.json 추가 저장, 인증서 만료를 항목별 요약에 한 줄(가장 빠른 만료·90일 이내·읽기 실패 → 확인필요). SAT 없이 인증서만 수집해도 분석 파일 생성 | #17 |
 | 2026-12-10 23:27 | 1→2 | 점검 항목별 요약(정상 항목도 한 줄, 상태 OK/확인필요, 알람은 MAJOR 만 확인필요)을 md·text 맨 위에, `--format json` 추가. 보고서 Remark 문구와 공통화. [G]③ 다음 단계는 양식 인증서 행 확인 대기, [F] 는 실샘플 대기라 다음 항목 진행 | #16 |
