@@ -27,13 +27,13 @@ def _severity_counts(result: AnalysisResult) -> str:
     return ", ".join(f"{s.label} {n}" for s, n in counts.items() if s != Severity.INFO or n)
 
 
-def to_markdown(result: AnalysisResult) -> str:
+def to_markdown(result: AnalysisResult, extra=()) -> str:
     lines = ["## CM SAT 점검 결과", ""]
     summary = ", ".join(f"`{c}` {n}건" for c, n in result.summary().items())
     lines.append(f"- 분석 대상: {summary or '없음'}")
     lines.append(f"- 이상 항목: 총 {len(result.findings)}건 ({_severity_counts(result)})")
     lines.append("")
-    items = item_summaries(result)
+    items = item_summaries(result, extra)
     if items:
         lines += ["### 항목별 요약", "", "| 항목 | 명령 | 상태 | 확인 내용 |", "|---|---|---|---|"]
         for it in items:
@@ -75,11 +75,11 @@ def to_text(result: AnalysisResult) -> str:
     return "\n".join(out) + "\n"
 
 
-def to_json(result: AnalysisResult) -> str:
+def to_json(result: AnalysisResult, extra=()) -> str:
     """스크립트·다른 도구 연동용. 키 이름은 영문, 값은 출력 그대로."""
     data = {
         "parsed": result.summary(),
-        "items": [it.as_dict() for it in item_summaries(result)],
+        "items": [it.as_dict() for it in item_summaries(result, extra)],
         "findings": [{"severity": f.severity.label, "level": int(f.severity), "command": f.command,
                       "target": f.target, "item": f.item, "value": f.value, "reason": f.reason}
                      for f in result.findings],

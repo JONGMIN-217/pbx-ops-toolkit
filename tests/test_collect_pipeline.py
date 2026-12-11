@@ -110,3 +110,31 @@ def test_cli_missing_template_stops_before_connect(tmp_path, monkeypatch, capsys
                              "--template", str(tmp_path / "없음.xlsx")])
     assert code == 2
     assert "양식 파일이 없습니다" in capsys.readouterr().err
+
+
+def test_analysis_json_and_cert_item(tmp_path):
+    import json
+
+    from test_certs import _cert_shell
+
+    shell = _cert_shell(["Jan 1 00:00:00 2030"] * 4 + ["Feb 15 08:00:00 2027"] + ["Jan 1 00:00:00 2030"] * 2)
+    cfg = parse_config(CONFIG.replace("    df -h", "    tlscertmanage -l").replace("    list nothing-here\n", ""))
+    res = collect(cfg, FakeTransport(FakeSuntChannel(), shell), tmp_path, now=WHEN, log=lambda m: None)
+    post = pipeline.run(res, analyze=True)
+    assert post.ok and post.analysis_json == res.out_dir / "analysis.json"
+    data = json.loads(post.analysis_json.read_text(encoding="utf-8"))
+    status = {i["item"]: i["status"] for i in data["items"]}
+    assert status == {"내선": "OK", "인증서": "확인필요"}
+    md = post.analysis.read_text(encoding="utf-8")
+    assert "| 인증서 | tlscertmanage -l + openssl | 확인필요 |" in md
+
+
+def test_analysis_with_only_certs(tmp_path):
+    from test_certs import _cert_shell
+
+    shell = _cert_shell(["Jan 1 00:00:00 2030"] * 7)
+    cfg = parse_config("[site]\nname = lab\nhost = 192.0.2.10\nusername = inspector\n"
+                       "[shell]\ncommands =\n    tlscertmanage -l\n")
+    res = collect(cfg, FakeTransport(FakeSuntChannel(), shell), tmp_path, now=WHEN, log=lambda m: None)
+    post = pipeline.run(res, analyze=True)
+    assert post.ok and "| 인증서 |" in post.analysis.read_text(encoding="utf-8")

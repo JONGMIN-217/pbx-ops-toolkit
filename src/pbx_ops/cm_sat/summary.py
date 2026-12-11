@@ -71,7 +71,8 @@ def detail(command: str, records: list[dict]) -> str:
     return f"{len(records)}건"
 
 
-def item_summaries(result: AnalysisResult) -> list[ItemSummary]:
+def item_summaries(result: AnalysisResult, extra: list[ItemSummary] | tuple = ()) -> list[ItemSummary]:
+    """extra: SAT 밖 항목(수집기의 인증서 등)을 뒤에 붙인다."""
     out = []
     for command, parsed in result.parsed.items():
         recs = parsed.records
@@ -82,4 +83,4 @@ def item_summaries(result: AnalysisResult) -> list[ItemSummary]:
             issues = _issue_count(result, command)
         out.append(ItemSummary(command, ITEM_NAMES.get(command, command), CHECK if issues else OK,
                                len(recs), issues, detail(command, recs)))
-    return out
+    return out + list(extra)
