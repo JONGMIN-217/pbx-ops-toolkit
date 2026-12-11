@@ -178,7 +178,12 @@ def parse_table(text: str) -> tuple[str, str, list[TableEntry]]:
     화면 캡처(export screen capture)와 export fields 형식 모두 받는다.
     """
     from ..cm_sat.formats import detect_format, parse_fields
+    from ..collect.screen import is_terminal_log, log_screens
 
+    if is_terminal_log(text):
+        # PuTTY 로그(sunt): 화면을 다시 그려 holiday-table 화면 중 마지막 것을 쓴다
+        tables = [s for s in log_screens(text) if "Month Day" in s and "Number:" in s]
+        text = tables[-1] if tables else ""
     if detect_format(text) == "fields":
         pr = parse_fields(text, forced_command="display holiday-table")
         if pr and pr.records:

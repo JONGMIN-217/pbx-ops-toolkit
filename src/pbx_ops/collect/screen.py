@@ -109,3 +109,37 @@ class Screen:
     def text(self, first: int = 1, last: int | None = None) -> str:
         last = last or self.rows
         return "\n".join(self.line(r) for r in range(first, last + 1))
+
+
+# ---------------------------------------------------------------- 저장된 터미널 로그(PuTTY 등) 재생
+_PROMPT = re.compile(r"\x1b\[24;1H\x1b\[KCommand: ")
+_NEXT_PAGE = re.compile(r"press NEXT PAGE to continue")
+
+
+def is_terminal_log(text: str) -> bool:
+    """제어 문자(ESC[...)가 섞인 원시 터미널 로그인지."""
+    return "\x1b[" in text
+
+
+def log_screens(text: str, rows: int = 25, cols: int = 80) -> list[str]:
+    """PuTTY "All session output" 로그를 화면에 다시 그려, 명령 결과 화면(1~22행)을 차례로 돌려준다.
+
+    sunt 세션 규칙(sunt.py 와 같음): 다음 페이지 안내가 나오면 그 페이지, 'Command:' 프롬프트를 다시 그리기
+    직전 화면이 명령 결과의 마지막 페이지.
+    """
+    scr = Screen(rows, cols)
+    out: list[str] = []
+    pos = 0
+    marks = sorted([(m.start(), "prompt") for m in _PROMPT.finditer(text)] +
+                   [(m.end(), "page") for m in _NEXT_PAGE.finditer(text)])
+    for at, _kind in marks:
+        scr.feed(text[pos:at])
+        pos = at
+        page = scr.text(1, 22)
+        if page.strip() and (not out or out[-1] != page):
+            out.append(page)
+    scr.feed(text[pos:])
+    last = scr.text(1, 22)
+    if last.strip() and (not out or out[-1] != last):
+        out.append(last)
+    return out

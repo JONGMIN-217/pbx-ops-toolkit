@@ -33,13 +33,20 @@ cm-holiday-table kr_2027.txt --desc                           # 설명 칸에 �
 출력은 `display holiday-table` 화면과 같은 배치(Number/Name, START/END 열)로 나온다.
 
 ## 현재 테이블 비교 (`--current`)
-`display holiday-table N` 출력을 그대로 저장해 넘기면, 새 공휴일 목록과 비교해
+`display holiday-table N` 출력(ASA screen capture·export fields, 또는 PuTTY 로그)을 그대로 저장해 넘기면, 새 공휴일 목록과 비교해
 - **빠짐**: 공휴일인데 테이블에 없는 날
 - **공휴일 아닌 평일 포함**: 테이블에 있는데 공휴일도 주말도 아닌 날
 을 보여준다. 연도 칸이 없으므로 새 목록의 연도로 맞춰 비교한다.
 
 실샘플(사내 테스트 CM, Name 2024)을 2024 공휴일과 비교하면 설 연휴(02/09~02/12), 어린이날 대체(05/06),
 부처님오신날(05/15), 임시공휴일(10/01)이 빠져 있다. (테스트 장비라 갱신이 안 된 것으로 추정)
+
+### PuTTY 로그 (SSH 5022, sunt)
+PuTTY Session → Logging 에서 "All session output" 으로 저장한 로그를 `--current` 에 그대로 넘겨도 된다.
+로그를 화면에 다시 그려 `display holiday-table` 화면 중 **마지막 것**을 쓴다. ("Printable output" 은 위치 정보가 없어 못 읽음)
+```
+cm-holiday-table samples\holiday\kr_2027.txt --current C:\Users\<사용자>\Desktop\putty.log
+```
 
 입력 형식: 한 줄에 `날짜 [~ 끝날짜] 이름`. 날짜는 `2027-02-06`, `2027.02.06`, `20270206` 모두 가능. `#`는 주석.
 
