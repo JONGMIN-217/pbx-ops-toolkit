@@ -36,7 +36,7 @@
 - (제외) 업무 캘린더 동기화: 다른 예약 작업으로 이미 운영 중 / 경비 엑셀 입력: 개인 업무라 이 레포 범위 밖
 
 ## 다음 할 일
-- ★ [G] SSH 수집기: v0.2 sunt 화면 방식 머지(PR #12), 실샘플 재생 테스트 PR #13. 다음: ① 사용자 실장비에서 1회 실행 확인 ② 셸 허용 목록을 웹 점검 항목 대응 명령으로 갱신(사용자 확인 대기) ③ 수집 → 분석 → 보고서 한 번에 (`collect --analyze --template`)
+- ★ [G] SSH 수집기: v0.2 sunt 화면 방식 머지(PR #12), 실샘플 재생 테스트 PR #13. 다음: ① 사용자 실장비에서 1회 실행 확인 ② 셸 허용 목록: server·statapp·almdisplay·tlscertmanage -l + CA·ID(서버/애플리케이션) 인증서별 openssl 만료일 반영(PR #14). 백업 이력 확인 중, ID 폴더 실제 파일 이름 확인 대기 ③ 수집 → 분석 → 보고서 한 번에 (`collect --analyze --template`)
 - ✅ [F] 다중 형식 파서 머지 완료 (PR #6). 남은 것: export data 다른 항목(trunk-group, route-pattern 등 사용자가 보여 준 목록) 파서, export data extra 열 활용 점검 항목
 0. [백로그2] 점검 보고서 채우기 v0.1 완료(PR #3). 다음: display capacity·software version·status health 항목 추가, 표지 날짜. 참고: '점검내역' 시트의 Commend 열(#display alarms 등) 텍스트로 행을 찾아 Status/Remark 칸만 채움. 양식 구조: 표지 / 점검내역(C:구분 D:Item E:Description F:Commend G:Status H:Remark) / CTI / 녹취 시트
 1. ~~[후보A] holiday-table 생성기~~ 완료 (PR #2). 사용자 확인 필요: 설명 칸 글자 수·한글 가능 여부, 12/31~01/01 1줄 입력 가능 여부
@@ -51,7 +51,7 @@
 샘플 수집 리마인더(다른 프로젝트 예약)는 이 목록의 "지금 필요한 것" 위에서부터 3개만 요청한다. 사내 테스트 환경 출력이면 충분.
 
 ### 지금 필요한 것 (우선순위 순)
-1. ★ 웹 점검 항목(status summary, process status, current alarms, trusted certificates, server/application certificates, 백업)을 셸에서 확인하는 명령 — 수집기 셸 허용 목록용 (almdisplay·tlscertmanage 는 문서 확인, statapp·server 는 추정)
+1. ★ `ls -l /etc/opt/ecs/certs/web443/ID/` 등 ID 폴더 파일 이름(확장자 .crt/.pem 인지), 백업 이력을 셸에서 보는 방법
 2. SAT `list registered-ip-stations` — 등록 안 된 내선 판정 실출력 확인
 3. SAT `status trunk <그룹>` (가능하면 OOS 멤버 포함) — 트렁크 판정이 아직 가상 샘플 기준
 4. SAT `list trunk-group`, `status media-gateways`
@@ -76,6 +76,7 @@
 ## 실행 기록
 | 일시 (KST) | 백로그 | 내용 | PR |
 |---|---|---|---|
+| 2026-12-10 11:20 | G | 셸 허용 목록: 웹 점검 항목 대응 server·statapp·almdisplay(·almsummary)·tlscertmanage -l, 인증서별 openssl 만료일 자동 조회(cert_dates.txt), 예시 설정 갱신 | #14 |
 | 2026-12-10 11:30 | G | 수집기 v0.2: sunt 화면 방식(화면 해석기·페이지 넘김·프롬프트로 끝 판단·logoff 확인), 기본 터미널 sunt, 키 설정. 사내 CM 로그 재생 결과 = ASA 화면 캡처 분석과 동일 | #12 |
 | 2026-12-10 10:55 | - | 필요한 실샘플 목록 정리: 받은 것/필요한 것 분리 (리마인더가 받은 샘플을 다시 요청한 문제) | #11 |
 | 2026-12-10 10:50 | B | vmpatch v0.2: get_network_ifaces 교체 코드를 사내 CM deploy 매뉴얼 코드로, 조건 없이 기본 적용(id network-ifaces), import os 없으면 추가 | #9 |

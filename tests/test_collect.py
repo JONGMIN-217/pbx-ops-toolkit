@@ -230,3 +230,14 @@ def test_unified_cli_has_collect(tmp_path):
     p = tmp_path / "site.ini"
     p.write_text(CONFIG, encoding="utf-8")
     assert main(["collect", "--config", str(p), "--dry-run"]) == 0
+
+
+@pytest.mark.parametrize("cmd", ["server", "statapp", "almdisplay", "almsummary"])
+def test_cm_inspection_shell_commands_allowed(cmd):
+    assert safety.check_shell(cmd) == cmd
+
+
+@pytest.mark.parametrize("cmd", ["server -if", "statapp -c", "almdisplay; reboot", "tlscertmanage"])
+def test_cm_shell_variants_blocked(cmd):
+    with pytest.raises(safety.NotAllowed):
+        safety.check_shell(cmd)
