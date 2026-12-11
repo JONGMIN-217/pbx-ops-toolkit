@@ -37,7 +37,16 @@ def test_tabs_and_inspect_flow():
         assert app.inspect.table.rows()[0][:3] == ("트렁크", "status trunk", "확인필요")
         app.holiday.holidays.set(str(ROOT / "samples/holiday/kr_2027.txt"))
         app.holiday.run()
-        assert "holiday-table" in app.holiday.out.get()
+        from_file = app.holiday.out.get()
+        assert "holiday-table" in from_file
+        # 파일 없이 내장 연도 + 추가 휴일
+        app.holiday.holidays.set("")
+        app.holiday.year.set("2027")
+        app.holiday.run()
+        assert app.holiday.out.get() == from_file
+        app.holiday.extra.insert("1.0", "2027-06-03 임시공휴일\n")
+        app.holiday.run()
+        assert "임시공휴일" in app.holiday.out.get()
         app.vmpatch.file.add([str(ROOT / "samples/vmpatch/virtual/install_vm.py")])
         assert app.vmpatch.out.get().strip()
     finally:

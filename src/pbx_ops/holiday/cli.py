@@ -2,6 +2,7 @@
 
   cm-holiday-table samples/holiday/kr_2027.txt
   cm-holiday-table holidays.txt --drop-weekend-only --format csv -o table.csv
+  cm-holiday-table --year 2027 --extra "2027-06-03 임시공휴일"     # 내장 목록 + 추가 휴일
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ import sys
 from pathlib import Path
 
 from ..textio import read_text_any
+from . import builtin
 from .core import InputError, build_ranges, compare, describe, parse_holidays, parse_table, plan_slots
 
 WEEKDAY_KO = "월화수목금토일"
@@ -20,7 +22,10 @@ WEEKDAY_KO = "월화수목금토일"
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="cm-holiday-table", description="공휴일 목록으로 CM holiday-table 입력값을 만듭니다.")
-    p.add_argument("file", nargs="?", help="공휴일 목록 파일 (없으면 표준입력)")
+    p.add_argument("file", nargs="?", help="공휴일 목록 파일 (없으면 --year 내장 목록, 둘 다 없으면 표준입력)")
+    p.add_argument("--year", type=int, help=f"프로그램에 넣어 둔 공휴일 목록 사용 (있는 연도: {', '.join(map(str, builtin.available_years()))})")
+    p.add_argument("--extra", action="append", default=[], metavar="'YYYY-MM-DD 이름'",
+                   help="추가 휴일 (임시공휴일·회사 휴무 등). 여러 번 쓸 수 있음")
     p.add_argument("--max-entries", type=int, default=15, help="테이블 1개 최대 줄 수 (기본 15)")
     p.add_argument("--no-bridge", action="store_true", help="주말 낀 공휴일을 묶지 않음")
     p.add_argument("--drop-weekend-only", action="store_true",
@@ -119,10 +124,20 @@ def render_md(rows) -> str:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        text = read_text_any(args.file) if args.file else sys.stdin.read()
+        if args.file:
+            text = read_text_any(args.file)
+        elif args.year:
+            text = builtin.holidays_text(args.year)
+        else:
+            text = sys.stdin.read()
     except OSError as e:
         print(f"파일을 읽을 수 없습니다: {e}", file=sys.stderr)
         return 1
+    except KeyError as e:
+        print(e.args[0], file=sys.stderr)
+        return 1
+    if args.extra:
+        text = text.rstrip("\n") + "\n# 추가 휴일\n" + "\n".join(args.extra) + "\n"
     try:
         holidays = parse_holidays(text)
     except InputError as e:
