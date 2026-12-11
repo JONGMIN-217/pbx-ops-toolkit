@@ -26,6 +26,7 @@ from ..cm_sat import cli as sat_cli
 from ..holiday import cli as holiday_cli
 from ..report_fill import cli as report_cli
 from ..vmpatch import cli as vmpatch_cli
+from .model import COLUMNS, InspectionView, build_view
 
 try:  # 선택 의존성: 파일 끌어다 놓기
     from tkinterdnd2 import DND_FILES, TkinterDnD  # type: ignore
@@ -176,6 +177,49 @@ def path_row(master, label: str, var: tk.StringVar, filetypes, save: bool = Fals
     return row
 
 
+class ResultTable(ttk.Frame):
+    """항목별 결과 표 (항목 / 명령 / 상태 / 확인 내용). 확인필요는 빨간 글씨."""
+
+    WIDTHS = (110, 190, 80, 520)
+
+    def __init__(self, master, on_select=None):
+        super().__init__(master)
+        self.on_select = on_select
+        self.tree = ttk.Treeview(self, columns=COLUMNS, show="headings", height=7, selectmode="browse")
+        for col, w in zip(COLUMNS, self.WIDTHS):
+            self.tree.heading(col, text=col)
+            self.tree.column(col, width=w, anchor="center" if col == "상태" else "w", stretch=col == "확인 내용")
+        self.tree.tag_configure("bad", foreground="#c62828")
+        self.tree.tag_configure("good", foreground="#1a7f37")
+        ys = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
+        self.tree.configure(yscrollcommand=ys.set)
+        self.tree.grid(row=0, column=0, sticky="nsew")
+        ys.grid(row=0, column=1, sticky="ns")
+        self.rowconfigure(0, weight=1)
+        self.columnconfigure(0, weight=1)
+        self.tree.bind("<<TreeviewSelect>>", self._selected)
+        self.tree.bind("<Double-1>", self._selected)
+
+    def set_rows(self, rows) -> None:
+        self.tree.delete(*self.tree.get_children())
+        for i, row in enumerate(rows):
+            self.tree.insert("", "end", iid=str(i), values=row, tags=("good" if row[2] == "OK" else "bad",))
+
+    def rows(self) -> list[tuple]:
+        return [tuple(self.tree.item(i, "values")) for i in self.tree.get_children()]
+
+    def select(self, index: int) -> None:
+        iid = str(index)
+        if self.tree.exists(iid):
+            self.tree.selection_set(iid)
+            self.tree.see(iid)
+
+    def _selected(self, _event=None) -> None:
+        sel = self.tree.selection()
+        if sel and self.on_select:
+            self.on_select(int(sel[0]))
+
+
 # ---------------------------------------------------------------- 탭 1: 정기점검
 
 class InspectTab(ttk.Frame):
@@ -185,8 +229,13 @@ class InspectTab(ttk.Frame):
         self.files = FileList(self, "ASA 에서 저장한 출력 파일을 여기에 끌어다 놓으세요 (여러 개 가능)",
                               on_change=self.analyze)
         self.files.pack(fill="x")
-        self.out = OutputBox(self)
-        self.out.pack(fill="both", expand=True, pady=8)
+        self.view = InspectionView()
+        self.table = ResultTable(self, on_select=self.show_detail)
+        self.table.pack(fill="both", expand=True, pady=(8, 4))
+        ttk.Label(self, text="항목을 고르면 아래에 상세 내역이 나옵니다 (더블클릭도 가능)",
+                  foreground="#666").pack(anchor="w")
+        self.out = OutputBox(self, height=8)
+        self.out.pack(fill="both", expand=True, pady=(2, 8))
 
         self.template = tk.StringVar()
         self.date = tk.StringVar(value=_dt.date.today().isoformat())
@@ -202,19 +251,45 @@ class InspectTab(ttk.Frame):
         btns.pack(fill="x")
         ttk.Button(btns, text="보고서 채워서 저장", command=self.fill_report).pack(side="left")
         ttk.Button(btns, text="결과 표 엑셀(csv) 저장", command=self.save_csv).pack(side="left", padx=6)
-        ttk.Button(btns, text="결과 복사", command=self.out.copy).pack(side="left")
+        ttk.Button(btns, text="결과 전체 복사", command=self.copy_all).pack(side="left")
+
+    def copy_all(self) -> None:
+        """항목별 요약 + 이상 표 전체(글자)를 클립보드로."""
+        if not self.files.files:
+            return
+        _, text = run_cli(sat_cli.main, list(self.files.files) + ["--format", "text"])
+        self.clipboard_clear()
+        self.clipboard_append(text)
+        self.app.status("결과 전체를 복사했습니다.")
 
     def add_files(self, paths: list[str]) -> None:
         self.files.add(paths)
 
     def analyze(self) -> None:
         if not self.files.files:
+            self.view = InspectionView()
+            self.table.set_rows([])
             self.out.set("")
             self.app.status("파일을 넣으면 바로 분석합니다.")
             return
-        code, text = run_cli(sat_cli.main, list(self.files.files) + ["--format", "text"])
-        self.out.set(text)
-        self.app.status(f"파일 {len(self.files.files)}개 분석 완료" + ("" if code == 0 else f" (종료코드 {code})"))
+        try:
+            self.view = build_view(list(self.files.files))
+        except Exception as e:  # 화면이 죽지 않게
+            self.view = InspectionView(errors=[f"분석 오류: {type(e).__name__}: {e}"])
+        self.table.set_rows(self.view.rows())
+        extra = self.view.errors + [f"참고: {n}" for n in self.view.notes]
+        first_bad = next((i for i, it in enumerate(self.view.items) if it.status != "OK"), 0 if self.view.items else -1)
+        if first_bad >= 0:
+            self.table.select(first_bad)
+            self.show_detail(first_bad)
+        else:
+            self.out.set("\n".join(extra) or "인식한 출력이 없습니다.")
+        if extra and first_bad >= 0:
+            self.out.set(self.out.get() + "\n\n" + "\n".join(extra))
+        self.app.status(f"파일 {len(self.files.files)}개 분석: {self.view.summary_line()}")
+
+    def show_detail(self, index: int) -> None:
+        self.out.set(self.view.detail_text(index))
 
     def save_csv(self) -> None:
         if not self.files.files:
@@ -494,6 +569,9 @@ class App:
 
     def status(self, msg: str) -> None:
         self._status.configure(text=msg)
+
+    def status_text(self) -> str:
+        return str(self._status.cget("text"))
 
     def show(self, tab: ttk.Frame) -> None:
         self.nb.select(tab)
