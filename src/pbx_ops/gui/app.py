@@ -1,0 +1,511 @@
+"""PBX 점검 도구 화면 (tkinter, 표준 라이브러리).
+
+  pbx-ops-gui.exe 더블클릭, 또는  python -m pbx_ops.gui
+
+탭: 정기점검 / holiday-table / 자동 수집 / VM 배포 스크립트.
+기능은 기존 명령(sat, holiday, report, collect, vmpatch)을 그대로 호출하고 화면만 씌운다.
+파일 끌어다 놓기는 tkinterdnd2 가 있을 때만 (exe 에는 포함). 없으면 [파일 선택] 버튼만.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import datetime as _dt
+import io
+import os
+import queue
+import sys
+import threading
+import tkinter as tk
+from pathlib import Path
+from tkinter import filedialog, messagebox, ttk
+
+from .. import __version__
+# PyInstaller 가 찾을 수 있게 정적 import
+from ..cm_sat import cli as sat_cli
+from ..holiday import cli as holiday_cli
+from ..report_fill import cli as report_cli
+from ..vmpatch import cli as vmpatch_cli
+
+try:  # 선택 의존성: 파일 끌어다 놓기
+    from tkinterdnd2 import DND_FILES, TkinterDnD  # type: ignore
+except Exception:  # pragma: no cover - 환경에 따라
+    DND_FILES = TkinterDnD = None
+
+TEXT_TYPES = [("텍스트", "*.txt *.log *.csv"), ("모든 파일", "*.*")]
+
+
+# ---------------------------------------------------------------- 공통 도우미
+
+def run_cli(main, argv: list[str]) -> tuple[int, str]:
+    """기존 명령의 main(argv) 를 호출하고 (종료코드, 화면 출력) 을 돌려준다."""
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+        try:
+            code = main(argv)
+        except SystemExit as e:  # argparse 오류
+            code = e.code if isinstance(e.code, int) else 1
+        except Exception as e:  # 화면이 죽지 않게
+            buf.write(f"\n오류: {type(e).__name__}: {e}\n")
+            code = 1
+    return int(code or 0), buf.getvalue()
+
+
+def split_drop(root: tk.Misc, data: str) -> list[str]:
+    """끌어다 놓은 파일 목록 문자열({공백 있는 경로} 포함)을 경로 목록으로."""
+    try:
+        return [p for p in root.tk.splitlist(data) if p]
+    except tk.TclError:
+        return [data]
+
+
+def enable_drop(widget: tk.Widget, on_files) -> bool:
+    if DND_FILES is None or not hasattr(widget, "drop_target_register"):
+        return False
+    widget.drop_target_register(DND_FILES)
+    widget.dnd_bind("<<Drop>>", lambda e: on_files(split_drop(widget, e.data)))
+    return True
+
+
+class OutputBox(ttk.Frame):
+    """결과 표시 칸 + [복사] [저장]."""
+
+    def __init__(self, master, height: int = 14):
+        super().__init__(master)
+        self.text = tk.Text(self, height=height, wrap="none", font=("Consolas", 10))
+        ys = ttk.Scrollbar(self, orient="vertical", command=self.text.yview)
+        xs = ttk.Scrollbar(self, orient="horizontal", command=self.text.xview)
+        self.text.configure(yscrollcommand=ys.set, xscrollcommand=xs.set)
+        self.text.grid(row=0, column=0, sticky="nsew")
+        ys.grid(row=0, column=1, sticky="ns")
+        xs.grid(row=1, column=0, sticky="ew")
+        self.rowconfigure(0, weight=1)
+        self.columnconfigure(0, weight=1)
+        self.text.tag_configure("bad", foreground="#c62828")
+        self.text.tag_configure("good", foreground="#1a7f37")
+
+    def set(self, content: str) -> None:
+        self.text.configure(state="normal")
+        self.text.delete("1.0", "end")
+        self.text.insert("1.0", content)
+        for word, tag in (("확인필요", "bad"), ("경고", "bad"), ("심각", "bad"), ("OK", "good")):
+            start = "1.0"
+            while True:
+                pos = self.text.search(word, start, "end")
+                if not pos:
+                    break
+                end = f"{pos}+{len(word)}c"
+                self.text.tag_add(tag, pos, end)
+                start = end
+
+    def get(self) -> str:
+        return self.text.get("1.0", "end-1c")
+
+    def copy(self) -> None:
+        self.clipboard_clear()
+        self.clipboard_append(self.get())
+
+    def save(self, default_name: str) -> None:
+        path = filedialog.asksaveasfilename(initialfile=default_name, defaultextension=".txt",
+                                            filetypes=[("텍스트", "*.txt"), ("모든 파일", "*.*")])
+        if path:
+            Path(path).write_text(self.get(), encoding="utf-8")
+
+
+class FileList(ttk.Frame):
+    """끌어다 놓기 칸 + 불러온 파일 목록."""
+
+    def __init__(self, master, prompt: str, multiple: bool = True, on_change=None):
+        super().__init__(master)
+        self.multiple = multiple
+        self.on_change = on_change
+        self.files: list[str] = []
+        self.drop = tk.Label(self, text=prompt, relief="groove", bd=2, bg="#f5f9ff", fg="#334",
+                             height=3, cursor="hand2")
+        self.drop.pack(fill="x")
+        self.drop.bind("<Button-1>", lambda e: self.browse())
+        if not enable_drop(self.drop, self.add):
+            self.drop.configure(text=prompt.split("(")[0].strip() + "  →  여기를 눌러 파일 선택")
+        row = ttk.Frame(self)
+        row.pack(fill="x", pady=(4, 0))
+        ttk.Label(row, text="불러온 파일:").pack(side="left")
+        self.label = ttk.Label(row, text="없음", foreground="#333")
+        self.label.pack(side="left", padx=4)
+        ttk.Button(row, text="모두 지우기", command=self.clear).pack(side="right")
+        ttk.Button(row, text="파일 선택…", command=self.browse).pack(side="right", padx=4)
+
+    def browse(self) -> None:
+        if self.multiple:
+            paths = filedialog.askopenfilenames(filetypes=TEXT_TYPES)
+        else:
+            p = filedialog.askopenfilename(filetypes=TEXT_TYPES)
+            paths = [p] if p else []
+        self.add(list(paths))
+
+    def add(self, paths: list[str]) -> None:
+        paths = [p for p in paths if p and os.path.isfile(p)]
+        if not paths:
+            return
+        if self.multiple:
+            self.files += [p for p in paths if p not in self.files]
+        else:
+            self.files = paths[:1]
+        self._refresh()
+
+    def clear(self) -> None:
+        self.files = []
+        self._refresh()
+
+    def _refresh(self) -> None:
+        self.label.configure(text=",  ".join(Path(p).name for p in self.files) or "없음")
+        if self.on_change:
+            self.on_change()
+
+
+def path_row(master, label: str, var: tk.StringVar, filetypes, save: bool = False) -> ttk.Frame:
+    row = ttk.Frame(master)
+    ttk.Label(row, text=label, width=16).pack(side="left")
+    ttk.Entry(row, textvariable=var).pack(side="left", fill="x", expand=True)
+
+    def pick():
+        p = (filedialog.asksaveasfilename if save else filedialog.askopenfilename)(filetypes=filetypes)
+        if p:
+            var.set(p)
+
+    ttk.Button(row, text="찾기…", command=pick).pack(side="left", padx=4)
+    return row
+
+
+# ---------------------------------------------------------------- 탭 1: 정기점검
+
+class InspectTab(ttk.Frame):
+    def __init__(self, master, app: "App"):
+        super().__init__(master, padding=10)
+        self.app = app
+        self.files = FileList(self, "ASA 에서 저장한 출력 파일을 여기에 끌어다 놓으세요 (여러 개 가능)",
+                              on_change=self.analyze)
+        self.files.pack(fill="x")
+        self.out = OutputBox(self)
+        self.out.pack(fill="both", expand=True, pady=8)
+
+        self.template = tk.StringVar()
+        self.date = tk.StringVar(value=_dt.date.today().isoformat())
+        self.mark = tk.StringVar(value="OK")
+        path_row(self, "점검 보고서 양식", self.template, [("엑셀", "*.xlsx")]).pack(fill="x")
+        opt = ttk.Frame(self)
+        opt.pack(fill="x", pady=4)
+        ttk.Label(opt, text="점검 일자", width=16).pack(side="left")
+        ttk.Entry(opt, textvariable=self.date, width=14).pack(side="left")
+        ttk.Label(opt, text="   이상 없음 표시").pack(side="left")
+        ttk.Combobox(opt, textvariable=self.mark, values=["OK", "✓"], width=5, state="readonly").pack(side="left")
+        btns = ttk.Frame(self)
+        btns.pack(fill="x")
+        ttk.Button(btns, text="보고서 채워서 저장", command=self.fill_report).pack(side="left")
+        ttk.Button(btns, text="결과 표 엑셀(csv) 저장", command=self.save_csv).pack(side="left", padx=6)
+        ttk.Button(btns, text="결과 복사", command=self.out.copy).pack(side="left")
+
+    def add_files(self, paths: list[str]) -> None:
+        self.files.add(paths)
+
+    def analyze(self) -> None:
+        if not self.files.files:
+            self.out.set("")
+            self.app.status("파일을 넣으면 바로 분석합니다.")
+            return
+        code, text = run_cli(sat_cli.main, list(self.files.files) + ["--format", "text"])
+        self.out.set(text)
+        self.app.status(f"파일 {len(self.files.files)}개 분석 완료" + ("" if code == 0 else f" (종료코드 {code})"))
+
+    def save_csv(self) -> None:
+        if not self.files.files:
+            return
+        path = filedialog.asksaveasfilename(initialfile="점검결과.csv", defaultextension=".csv",
+                                            filetypes=[("CSV", "*.csv")])
+        if path:
+            code, text = run_cli(sat_cli.main, list(self.files.files) + ["--format", "csv", "-o", path])
+            self.app.status(text.strip().splitlines()[-1] if text.strip() else f"종료코드 {code}")
+
+    def fill_report(self) -> None:
+        if not self.files.files:
+            messagebox.showinfo("정기점검", "먼저 출력 파일을 넣어 주세요.")
+            return
+        tpl = self.template.get().strip()
+        if not tpl or not os.path.isfile(tpl):
+            messagebox.showinfo("정기점검", "점검 보고서 양식(xlsx)을 골라 주세요.")
+            return
+        default = Path(tpl).stem + "_작성.xlsx"
+        out = filedialog.asksaveasfilename(initialdir=str(Path(tpl).parent), initialfile=default,
+                                           defaultextension=".xlsx", filetypes=[("엑셀", "*.xlsx")])
+        if not out:
+            return
+        argv = list(self.files.files) + ["--template", tpl, "-o", out,
+                                         "--mark", "check" if self.mark.get() == "✓" else "ok"]
+        if self.date.get().strip():
+            argv += ["--date", self.date.get().strip()]
+        code, text = run_cli(report_cli.main, argv)
+        self.out.set(self.out.get() + "\n\n--- 보고서 ---\n" + text)
+        if code == 0:
+            self.app.status(f"보고서 저장: {out}")
+            if messagebox.askyesno("정기점검", "보고서를 저장했습니다. 열까요?"):
+                open_path(out)
+        else:
+            messagebox.showerror("정기점검", f"보고서 작성 실패 (종료코드 {code}). 아래 결과 칸을 확인하세요.")
+
+
+# ---------------------------------------------------------------- 탭 2: holiday-table
+
+class HolidayTab(ttk.Frame):
+    def __init__(self, master, app: "App"):
+        super().__init__(master, padding=10)
+        self.app = app
+        self.holidays = tk.StringVar()
+        path_row(self, "공휴일 목록", self.holidays, TEXT_TYPES).pack(fill="x")
+        ttk.Label(self, text="예: 2027-01-01 신정  (한 줄에 하나, 대체·임시공휴일 포함)",
+                  foreground="#666").pack(anchor="w", pady=(2, 6))
+        self.current = FileList(self, "현재 테이블(display holiday-table N, ASA 저장 파일)을 끌어다 놓으면 "
+                                      "줄별 작업을 보여 줍니다", multiple=False, on_change=self.run)
+        self.current.pack(fill="x")
+        opt = ttk.Frame(self)
+        opt.pack(fill="x", pady=6)
+        self.bridge = tk.BooleanVar(value=True)
+        self.desc = tk.BooleanVar(value=False)
+        self.max_entries = tk.StringVar(value="15")
+        ttk.Checkbutton(opt, text="주말 낀 연휴 묶기", variable=self.bridge).pack(side="left")
+        ttk.Checkbutton(opt, text="설명 칸 넣기(영문)", variable=self.desc).pack(side="left", padx=10)
+        ttk.Label(opt, text="최대 줄 수").pack(side="left")
+        ttk.Spinbox(opt, from_=1, to=30, textvariable=self.max_entries, width=4).pack(side="left")
+        ttk.Button(opt, text="만들기", command=self.run).pack(side="left", padx=10)
+        self.out = OutputBox(self)
+        self.out.pack(fill="both", expand=True)
+        btns = ttk.Frame(self)
+        btns.pack(fill="x", pady=(6, 0))
+        ttk.Button(btns, text="결과 복사", command=self.out.copy).pack(side="left")
+        ttk.Button(btns, text="텍스트로 저장", command=lambda: self.out.save("holiday-table.txt")).pack(side="left",
+                                                                                                    padx=6)
+
+    def run(self) -> None:
+        src = self.holidays.get().strip()
+        if not src:
+            self.app.status("공휴일 목록 파일을 먼저 골라 주세요.")
+            return
+        argv = [src, "--max-entries", self.max_entries.get() or "15"]
+        if not self.bridge.get():
+            argv.append("--no-bridge")
+        if self.desc.get():
+            argv.append("--desc")
+        if self.current.files:
+            argv += ["--current", self.current.files[0]]
+        code, text = run_cli(holiday_cli.main, argv)
+        self.out.set(text)
+        self.app.status("holiday-table 완료" if code == 0 else f"holiday-table: 확인 필요 (종료코드 {code})")
+
+
+# ---------------------------------------------------------------- 탭 3: 자동 수집
+
+class CollectTab(ttk.Frame):
+    def __init__(self, master, app: "App"):
+        super().__init__(master, padding=10)
+        self.app = app
+        self.config = tk.StringVar()
+        self.password = tk.StringVar()
+        self.outdir = tk.StringVar(value=str(Path.home() / "Documents" / "pbx-ops"))
+        path_row(self, "사이트 설정(.ini)", self.config, [("설정", "*.ini"), ("모든 파일", "*.*")]).pack(fill="x")
+        row = ttk.Frame(self)
+        row.pack(fill="x", pady=4)
+        ttk.Label(row, text="비밀번호", width=16).pack(side="left")
+        ttk.Entry(row, textvariable=self.password, show="●", width=24).pack(side="left")
+        ttk.Label(row, text="  저장하지 않습니다", foreground="#666").pack(side="left")
+        row2 = ttk.Frame(self)
+        row2.pack(fill="x")
+        ttk.Label(row2, text="저장 폴더", width=16).pack(side="left")
+        ttk.Entry(row2, textvariable=self.outdir).pack(side="left", fill="x", expand=True)
+        ttk.Button(row2, text="찾기…", command=self._pick_dir).pack(side="left", padx=4)
+        btns = ttk.Frame(self)
+        btns.pack(fill="x", pady=6)
+        self.start_btn = ttk.Button(btns, text="점검 시작", command=self.start)
+        self.start_btn.pack(side="left")
+        ttk.Button(btns, text="실행할 명령만 보기", command=self.dry_run).pack(side="left", padx=6)
+        self.progress = ttk.Progressbar(btns, mode="indeterminate", length=200)
+        self.progress.pack(side="left", padx=10)
+        self.out = OutputBox(self)
+        self.out.pack(fill="both", expand=True)
+        self._q: queue.Queue = queue.Queue()
+
+    def _pick_dir(self) -> None:
+        d = filedialog.askdirectory()
+        if d:
+            self.outdir.set(d)
+
+    def dry_run(self) -> None:
+        from ..collect import cli as collect_cli
+
+        if not self.config.get():
+            self.app.status("사이트 설정 파일을 골라 주세요.")
+            return
+        _, text = run_cli(collect_cli.main, ["--config", self.config.get(), "--dry-run"])
+        self.out.set(text)
+
+    def _confirm_host_key(self, msg: str) -> bool:
+        """작업 스레드에서 호출됨 → 화면 스레드에 질문하고 답을 기다린다."""
+        ev, ans = threading.Event(), []
+        self._q.put(("ask", msg, ev, ans))
+        ev.wait()
+        return bool(ans and ans[0])
+
+    def start(self) -> None:
+        cfg_path = self.config.get().strip()
+        if not cfg_path:
+            messagebox.showinfo("자동 수집", "사이트 설정 파일을 골라 주세요.")
+            return
+        if not self.password.get():
+            messagebox.showinfo("자동 수집", "비밀번호를 입력해 주세요.")
+            return
+        password = self.password.get()
+        self.password.set("")
+        self.start_btn.configure(state="disabled")
+        self.progress.start(12)
+        self.out.set("접속 중…\n")
+        threading.Thread(target=self._worker, args=(cfg_path, password, self.outdir.get()), daemon=True).start()
+        self.after(100, self._poll)
+
+    def _worker(self, cfg_path: str, password: str, outdir: str) -> None:
+        log = io.StringIO()
+        files: list[str] = []
+        try:
+            from ..collect.config import load_config
+            from ..collect.runner import collect
+            from ..collect.transport import ParamikoTransport
+
+            cfg = load_config(cfg_path)
+            known = str(Path(cfg_path).resolve().parent / "known_hosts")
+            transport = ParamikoTransport(cfg.host, cfg.username, password, cfg.port, cfg.shell_port,
+                                          cfg.host_key, known, cfg.timeout, self._confirm_host_key)
+            password = ""
+            res = collect(cfg, transport, outdir)
+            ok = len(res.results) - len(res.failed)
+            log.write(f"저장: {res.out_dir}  (성공 {ok} / 실패 {len(res.failed)})\n")
+            for r in res.failed:
+                log.write(f"  실패 [{r.kind}] {r.command}: {r.error}\n")
+            files = sorted(str(p) for p in Path(res.out_dir).glob("*.txt"))
+        except Exception as e:
+            log.write(f"수집 실패: {e}\n")
+        self._q.put(("done", log.getvalue(), files))
+
+    def _poll(self) -> None:
+        try:
+            while True:
+                item = self._q.get_nowait()
+                if item[0] == "ask":
+                    _, msg, ev, ans = item
+                    ans.append(messagebox.askyesno("호스트 키 확인", msg + "\n\n이 장비가 맞습니까?"))
+                    ev.set()
+                elif item[0] == "done":
+                    _, text, files = item
+                    self.progress.stop()
+                    self.start_btn.configure(state="normal")
+                    self.out.set(text)
+                    if files:
+                        self.app.inspect.files.clear()
+                        self.app.inspect.add_files(files)
+                        self.app.show(self.app.inspect)
+                    return
+        except queue.Empty:
+            pass
+        self.after(100, self._poll)
+
+
+# ---------------------------------------------------------------- 탭 4: VM 배포 스크립트
+
+class VmPatchTab(ttk.Frame):
+    def __init__(self, master, app: "App"):
+        super().__init__(master, padding=10)
+        self.app = app
+        self.file = FileList(self, "install_vm.py 를 끌어다 놓으세요", multiple=False, on_change=self.preview)
+        self.file.pack(fill="x")
+        opt = ttk.Frame(self)
+        opt.pack(fill="x", pady=6)
+        self.os_name = tk.StringVar(value="rocky")
+        self.product = tk.StringVar(value="smgr")
+        self.version = tk.StringVar(value="10.3")
+        for label, var, values in (("호스트 OS", self.os_name, ["rocky", "rhel"]),
+                                   ("제품", self.product, ["smgr", "cm", "aes", "sm"]),
+                                   ("버전", self.version, ["10.1", "10.2", "10.3"])):
+            ttk.Label(opt, text=label).pack(side="left")
+            ttk.Combobox(opt, textvariable=var, values=values, width=8).pack(side="left", padx=(2, 12))
+        ttk.Button(opt, text="미리보기", command=self.preview).pack(side="left")
+        ttk.Button(opt, text="적용(백업 후 수정)", command=self.apply).pack(side="left", padx=6)
+        self.out = OutputBox(self)
+        self.out.pack(fill="both", expand=True)
+
+    def _argv(self) -> list[str]:
+        argv = [self.file.files[0]]
+        for flag, var in (("--os", self.os_name), ("--product", self.product), ("--version", self.version)):
+            if var.get().strip():
+                argv += [flag, var.get().strip()]
+        return argv
+
+    def preview(self) -> None:
+        if not self.file.files:
+            return
+        code, text = run_cli(vmpatch_cli.main, self._argv() + ["--dry-run"])
+        self.out.set(text or "바꿀 부분이 없습니다.")
+        self.app.status("미리보기: 파일은 바뀌지 않았습니다.")
+
+    def apply(self) -> None:
+        if not self.file.files:
+            return
+        if not messagebox.askyesno("VM 배포 스크립트", "미리보기 내용대로 파일을 수정합니다. (원본은 백업)\n진행할까요?"):
+            return
+        code, text = run_cli(vmpatch_cli.main, self._argv())
+        self.out.set(text)
+        self.app.status("수정 완료" if code == 0 else f"수정 실패 (종료코드 {code})")
+
+
+# ---------------------------------------------------------------- 창
+
+def open_path(path: str) -> None:
+    try:
+        if sys.platform == "win32":
+            os.startfile(path)  # type: ignore[attr-defined]
+    except OSError:
+        pass
+
+
+class App:
+    def __init__(self) -> None:
+        self.root = TkinterDnD.Tk() if TkinterDnD is not None else tk.Tk()
+        self.root.title(f"PBX 점검 도구 {__version__}")
+        self.root.geometry("960x720")
+        self.root.minsize(760, 560)
+        style = ttk.Style(self.root)
+        if "vista" in style.theme_names():
+            style.theme_use("vista")
+        self.nb = ttk.Notebook(self.root)
+        self.nb.pack(fill="both", expand=True, padx=6, pady=6)
+        self.inspect = InspectTab(self.nb, self)
+        self.holiday = HolidayTab(self.nb, self)
+        self.collect = CollectTab(self.nb, self)
+        self.vmpatch = VmPatchTab(self.nb, self)
+        for tab, name in ((self.inspect, "정기점검"), (self.holiday, "holiday-table"),
+                          (self.collect, "자동 수집"), (self.vmpatch, "VM 배포 스크립트")):
+            self.nb.add(tab, text=f"  {name}  ")
+        self._status = ttk.Label(self.root, text="준비", anchor="w", relief="sunken", padding=(6, 2))
+        self._status.pack(fill="x", side="bottom")
+
+    def status(self, msg: str) -> None:
+        self._status.configure(text=msg)
+
+    def show(self, tab: ttk.Frame) -> None:
+        self.nb.select(tab)
+
+    def run(self) -> None:
+        self.root.mainloop()
+
+
+def main(argv: list[str] | None = None) -> int:
+    App().run()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

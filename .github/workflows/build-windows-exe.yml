@@ -26,11 +26,13 @@ jobs:
       - name: Install
         run: |
           python -m pip install --upgrade pip
-          pip install -e . pytest openpyxl pyinstaller paramiko
+          pip install -e . pytest openpyxl pyinstaller paramiko tkinterdnd2
       - name: Test
         run: python -m pytest -q
       - name: Build exe
-        run: pyinstaller --onefile --name pbx-ops --paths src --hidden-import paramiko packaging/pbx_ops_entry.py
+        run: |
+          pyinstaller --onefile --name pbx-ops --paths src --hidden-import paramiko packaging/pbx_ops_entry.py
+          pyinstaller --onefile --windowed --name pbx-ops-gui --paths src --hidden-import paramiko --collect-all tkinterdnd2 packaging/pbx_ops_gui_entry.py
       - name: Smoke test
         shell: pwsh
         run: |
@@ -41,10 +43,18 @@ jobs:
           ./dist/pbx-ops.exe collect --check-ssh
           ./dist/pbx-ops.exe vmpatch samples/vmpatch/virtual/install_vm.py --product smgr --version 10.3 --dry-run
           (Get-FileHash dist/pbx-ops.exe -Algorithm SHA256).Hash | Out-File -Encoding ascii dist/pbx-ops.exe.sha256
+          # 화면 버전: 3초 안에 죽지 않고 창이 뜨는지만 확인
+          $p = Start-Process ./dist/pbx-ops-gui.exe -PassThru
+          Start-Sleep -Seconds 3
+          if ($p.HasExited) { throw "pbx-ops-gui.exe 가 바로 종료됨 (코드 $($p.ExitCode))" }
+          Stop-Process -Id $p.Id
+          (Get-FileHash dist/pbx-ops-gui.exe -Algorithm SHA256).Hash | Out-File -Encoding ascii dist/pbx-ops-gui.exe.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: pbx-ops-windows
           path: |
             dist/pbx-ops.exe
             dist/pbx-ops.exe.sha256
+            dist/pbx-ops-gui.exe
+            dist/pbx-ops-gui.exe.sha256
           retention-days: 30
