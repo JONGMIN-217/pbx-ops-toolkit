@@ -1,13 +1,15 @@
-"""결과를 표로 출력: markdown(기본) / csv / text."""
+"""결과를 표로 출력: markdown(기본) / csv / text / json."""
 
 from __future__ import annotations
 
 import csv
 import io
+import json
 import unicodedata
 
 from .analyzer import AnalysisResult
 from .models import ROW_HEADER, Severity
+from .summary import item_summaries
 
 
 def _width(s: str) -> int:
@@ -31,6 +33,12 @@ def to_markdown(result: AnalysisResult) -> str:
     lines.append(f"- 분석 대상: {summary or '없음'}")
     lines.append(f"- 이상 항목: 총 {len(result.findings)}건 ({_severity_counts(result)})")
     lines.append("")
+    items = item_summaries(result)
+    if items:
+        lines += ["### 항목별 요약", "", "| 항목 | 명령 | 상태 | 확인 내용 |", "|---|---|---|---|"]
+        for it in items:
+            lines.append(f"| {it.item} | {it.command} | {it.status} | {it.detail.replace('|', chr(92) + '|')} |")
+        lines += ["", "### 이상 항목", ""]
     if result.findings:
         lines.append("| " + " | ".join(ROW_HEADER) + " |")
         lines.append("|" + "|".join("---" for _ in ROW_HEADER) + "|")
@@ -56,7 +64,8 @@ def to_csv(result: AnalysisResult) -> str:
 def to_text(result: AnalysisResult) -> str:
     rows = [ROW_HEADER] + [f.as_row() for f in result.findings]
     widths = [max(_width(r[i]) for r in rows) for i in range(len(ROW_HEADER))]
-    out = [f"이상 항목 {len(result.findings)}건 ({_severity_counts(result)})", ""]
+    out = [f"[{it.status}] {it.item} ({it.command}): {it.detail}" for it in item_summaries(result)]
+    out += [f"이상 항목 {len(result.findings)}건 ({_severity_counts(result)})", ""]
     for i, r in enumerate(rows):
         out.append("  ".join(_pad(c, widths[j]) for j, c in enumerate(r)).rstrip())
         if i == 0:
@@ -66,4 +75,18 @@ def to_text(result: AnalysisResult) -> str:
     return "\n".join(out) + "\n"
 
 
-FORMATTERS = {"md": to_markdown, "csv": to_csv, "text": to_text}
+def to_json(result: AnalysisResult) -> str:
+    """스크립트·다른 도구 연동용. 키 이름은 영문, 값은 출력 그대로."""
+    data = {
+        "parsed": result.summary(),
+        "items": [it.as_dict() for it in item_summaries(result)],
+        "findings": [{"severity": f.severity.label, "level": int(f.severity), "command": f.command,
+                      "target": f.target, "item": f.item, "value": f.value, "reason": f.reason}
+                     for f in result.findings],
+        "notes": list(result.notes),
+        "inputs": [{"file": n, "format": fmt, "command": c} for n, fmt, c in result.formats],
+    }
+    return json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+
+
+FORMATTERS = {"md": to_markdown, "csv": to_csv, "text": to_text, "json": to_json}
