@@ -34,11 +34,67 @@ def test_tabs_and_inspect_flow():
     try:
         assert len(app.nb.tabs()) == 4
         app.inspect.add_files([str(ROOT / "samples/cm_sat/virtual/status_trunk.txt")])
-        assert "트렁크" in app.inspect.out.get()
+        assert app.inspect.table.rows()[0][:3] == ("트렁크", "status trunk", "확인필요")
         app.holiday.holidays.set(str(ROOT / "samples/holiday/kr_2027.txt"))
         app.holiday.run()
-        assert "holiday-table" in app.holiday.out.get()
+        from_file = app.holiday.out.get()
+        assert "holiday-table" in from_file
+        # 파일 없이 내장 연도 + 추가 휴일
+        app.holiday.holidays.set("")
+        app.holiday.year.set("2027")
+        app.holiday.run()
+        assert app.holiday.out.get() == from_file
+        app.holiday.extra.insert("1.0", "2027-06-03 임시공휴일\n")
+        app.holiday.run()
+        assert "임시공휴일" in app.holiday.out.get()
         app.vmpatch.file.add([str(ROOT / "samples/vmpatch/virtual/install_vm.py")])
         assert app.vmpatch.out.get().strip()
+    finally:
+        app.root.destroy()
+
+
+def test_inspect_table_rows_and_detail():
+    app = _app()
+    try:
+        real = ROOT / "samples/cm_sat/real"
+        app.inspect.add_files([str(real / n) for n in
+                               ("list_station.txt", "list_registered_ip_stations.txt", "status_trunk_80.txt")])
+        rows = app.inspect.table.rows()
+        status = {r[1]: r[2] for r in rows}
+        assert status == {"list station": "확인필요", "list registered-ip-stations": "OK", "status trunk": "OK"}
+        # 처음 확인필요 항목(내선)이 자동 선택되고 상세에 미등록 단말이 보임
+        assert app.inspect.table.tree.selection() == ("0",)
+        assert "미등록" in app.inspect.out.get() and "[확인필요] 내선" in app.inspect.out.get()
+        app.inspect.table.select(2)
+        app.inspect.table._selected()
+        assert "이상 내역 없음" in app.inspect.out.get()
+        assert "확인필요 1개" in app.status_text()
+    finally:
+        app.root.destroy()
+
+
+def test_collect_tab_site_list(tmp_path, monkeypatch):
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    app = _app()
+    try:
+        tab = app.collect
+        assert tab.site_box.cget("values") in ("", ()) and "등록된 사이트가 없습니다" in tab.site_note.cget("text")
+        from pbx_ops.collect import sites
+        from pbx_ops.gui.app import SiteDialog
+
+        dlg = SiteDialog(tab, sites.SiteForm(), on_save=tab._save_site)
+        dlg.vars["name"].set("lab-1")
+        dlg.vars["host"].set("192.0.2.10")
+        dlg.vars["username"].set("inspector")
+        dlg.save()
+        assert tab.site.get() == "lab-1" and tab.config.get().endswith("lab-1.ini")
+        assert "192.0.2.10" in tab.site_note.cget("text")
+        # 오류는 창에 표시하고 저장 안 함
+        dlg2 = SiteDialog(tab, sites.SiteForm(name="lab-2", host="192.0.2.11", username="x",
+                                              sat_commands=["change station 1"]), on_save=tab._save_site)
+        dlg2.save()
+        assert "change" in dlg2.error.cget("text")
+        assert list(sites.list_sites(tab.sites_dir)) == ["lab-1"]
+        dlg2.destroy()
     finally:
         app.root.destroy()
