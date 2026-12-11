@@ -65,3 +65,19 @@ def test_real_combined_analysis():
     x = [f for f in r.findings if f.command == "list station"]
     assert [(f.target, f.severity) for f in x] == [("내선 5003", Severity.INFO)]
     assert not any("해석하지 못한" in n for n in r.notes)
+
+
+def test_real_regip_and_trunk_with_station_cross_check():
+    from pbx_ops.cm_sat.analyzer import analyze_texts
+    from pbx_ops.cm_sat.summary import item_summaries
+
+    names = ["list_station.txt", "list_registered_ip_stations.txt", "status_trunk_80.txt", "display_alarms.txt"]
+    texts = [(n, (REAL / n).read_text(encoding="utf-8")) for n in names]
+    r = analyze_texts(texts)
+    assert r.summary()["list registered-ip-stations"] == 5 and r.summary()["status trunk"] == 20
+    assert not r.parsed["list registered-ip-stations"].unparsed and not r.parsed["status trunk"].unparsed
+    unreg = [f for f in r.findings if f.command == "교차 점검"]
+    dig_ip = [a for a in r.parsed["display alarms"].records if a["maint"] == "DIG-IP-S" and a["active"]]
+    assert len(unreg) == len(dig_ip) == 13  # 미등록 단말 수 = DIG-IP-S 알람 수
+    items = {i.command: i.status for i in item_summaries(r)}
+    assert items["status trunk"] == "OK" and items["list registered-ip-stations"] == "OK"
