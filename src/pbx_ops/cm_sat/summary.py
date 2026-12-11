@@ -81,6 +81,10 @@ def item_summaries(result: AnalysisResult, extra: list[ItemSummary] | tuple = ()
             issues = sum(1 for r in recs if r.get("active") and r.get("type") == "MAJOR")
         else:
             issues = _issue_count(result, command)
+        if not recs:  # 출력은 있는데 한 줄도 해석 못 함 → OK 로 보이면 안 됨
+            out.append(ItemSummary(command, ITEM_NAMES.get(command, command), CHECK, 0, 0,
+                                   f"해석한 항목 없음 (해석 못 한 줄 {len(parsed.unparsed)}개, 출력 형식 확인)"))
+            continue
         out.append(ItemSummary(command, ITEM_NAMES.get(command, command), CHECK if issues else OK,
                                len(recs), issues, detail(command, recs)))
     return out + list(extra)

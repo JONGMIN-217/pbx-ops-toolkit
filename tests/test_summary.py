@@ -69,3 +69,12 @@ def test_json_output(tmp_path):
 def test_text_output_lists_items(capsys):
     main([str(REAL / "list_station.txt"), "--format", "text"])
     assert capsys.readouterr().out.startswith("[OK] 내선 (list station): 내선 25개")
+
+
+def test_unparsed_output_is_not_ok():
+    from pbx_ops.cm_sat.analyzer import AnalysisResult
+    from pbx_ops.cm_sat.models import ParseResult
+
+    r = AnalysisResult(parsed={"status trunk": ParseResult("status trunk", [], ["odd 1", "odd 2"])})
+    it = item_summaries(r)[0]
+    assert it.status == CHECK and it.detail == "해석한 항목 없음 (해석 못 한 줄 2개, 출력 형식 확인)"
