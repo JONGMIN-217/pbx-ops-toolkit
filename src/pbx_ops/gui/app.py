@@ -2,7 +2,7 @@
 
   pbx-ops-gui.exe 더블클릭, 또는  python -m pbx_ops.gui
 
-탭: 정기점검 / holiday-table / 자동 수집 / VM 배포 스크립트.
+탭: 정기점검 / holiday-table / 자동 수집 / VM 배포(스크립트 수정 + 배포 전 검사).
 기능은 기존 명령(sat, holiday, report, collect, vmpatch)을 그대로 호출하고 화면만 씌운다.
 파일 끌어다 놓기는 tkinterdnd2 가 있을 때만 (exe 에는 포함). 없으면 [파일 선택] 버튼만.
 """
@@ -14,6 +14,7 @@ import datetime as _dt
 import io
 import os
 import queue
+import re
 import sys
 import threading
 import tkinter as tk
@@ -23,9 +24,13 @@ from tkinter import filedialog, messagebox, ttk
 from .. import __version__
 # PyInstaller 가 찾을 수 있게 정적 import
 from ..cm_sat import cli as sat_cli
+from ..holiday import builtin as holiday_builtin
 from ..holiday import cli as holiday_cli
 from ..report_fill import cli as report_cli
+from ..collect import sites
+from ..deploycheck import core as deploy
 from ..vmpatch import cli as vmpatch_cli
+from .model import COLUMNS, InspectionView, build_view
 
 try:  # 선택 의존성: 파일 끌어다 놓기
     from tkinterdnd2 import DND_FILES, TkinterDnD  # type: ignore
@@ -176,6 +181,49 @@ def path_row(master, label: str, var: tk.StringVar, filetypes, save: bool = Fals
     return row
 
 
+class ResultTable(ttk.Frame):
+    """항목별 결과 표 (항목 / 명령 / 상태 / 확인 내용). 확인필요는 빨간 글씨."""
+
+    WIDTHS = (110, 190, 80, 520)
+
+    def __init__(self, master, on_select=None):
+        super().__init__(master)
+        self.on_select = on_select
+        self.tree = ttk.Treeview(self, columns=COLUMNS, show="headings", height=7, selectmode="browse")
+        for col, w in zip(COLUMNS, self.WIDTHS):
+            self.tree.heading(col, text=col)
+            self.tree.column(col, width=w, anchor="center" if col == "상태" else "w", stretch=col == "확인 내용")
+        self.tree.tag_configure("bad", foreground="#c62828")
+        self.tree.tag_configure("good", foreground="#1a7f37")
+        ys = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
+        self.tree.configure(yscrollcommand=ys.set)
+        self.tree.grid(row=0, column=0, sticky="nsew")
+        ys.grid(row=0, column=1, sticky="ns")
+        self.rowconfigure(0, weight=1)
+        self.columnconfigure(0, weight=1)
+        self.tree.bind("<<TreeviewSelect>>", self._selected)
+        self.tree.bind("<Double-1>", self._selected)
+
+    def set_rows(self, rows) -> None:
+        self.tree.delete(*self.tree.get_children())
+        for i, row in enumerate(rows):
+            self.tree.insert("", "end", iid=str(i), values=row, tags=("good" if row[2] == "OK" else "bad",))
+
+    def rows(self) -> list[tuple]:
+        return [tuple(self.tree.item(i, "values")) for i in self.tree.get_children()]
+
+    def select(self, index: int) -> None:
+        iid = str(index)
+        if self.tree.exists(iid):
+            self.tree.selection_set(iid)
+            self.tree.see(iid)
+
+    def _selected(self, _event=None) -> None:
+        sel = self.tree.selection()
+        if sel and self.on_select:
+            self.on_select(int(sel[0]))
+
+
 # ---------------------------------------------------------------- 탭 1: 정기점검
 
 class InspectTab(ttk.Frame):
@@ -185,8 +233,13 @@ class InspectTab(ttk.Frame):
         self.files = FileList(self, "ASA 에서 저장한 출력 파일을 여기에 끌어다 놓으세요 (여러 개 가능)",
                               on_change=self.analyze)
         self.files.pack(fill="x")
-        self.out = OutputBox(self)
-        self.out.pack(fill="both", expand=True, pady=8)
+        self.view = InspectionView()
+        self.table = ResultTable(self, on_select=self.show_detail)
+        self.table.pack(fill="both", expand=True, pady=(8, 4))
+        ttk.Label(self, text="항목을 고르면 아래에 상세 내역이 나옵니다 (더블클릭도 가능)",
+                  foreground="#666").pack(anchor="w")
+        self.out = OutputBox(self, height=8)
+        self.out.pack(fill="both", expand=True, pady=(2, 8))
 
         self.template = tk.StringVar()
         self.date = tk.StringVar(value=_dt.date.today().isoformat())
@@ -202,19 +255,45 @@ class InspectTab(ttk.Frame):
         btns.pack(fill="x")
         ttk.Button(btns, text="보고서 채워서 저장", command=self.fill_report).pack(side="left")
         ttk.Button(btns, text="결과 표 엑셀(csv) 저장", command=self.save_csv).pack(side="left", padx=6)
-        ttk.Button(btns, text="결과 복사", command=self.out.copy).pack(side="left")
+        ttk.Button(btns, text="결과 전체 복사", command=self.copy_all).pack(side="left")
+
+    def copy_all(self) -> None:
+        """항목별 요약 + 이상 표 전체(글자)를 클립보드로."""
+        if not self.files.files:
+            return
+        _, text = run_cli(sat_cli.main, list(self.files.files) + ["--format", "text"])
+        self.clipboard_clear()
+        self.clipboard_append(text)
+        self.app.status("결과 전체를 복사했습니다.")
 
     def add_files(self, paths: list[str]) -> None:
         self.files.add(paths)
 
     def analyze(self) -> None:
         if not self.files.files:
+            self.view = InspectionView()
+            self.table.set_rows([])
             self.out.set("")
             self.app.status("파일을 넣으면 바로 분석합니다.")
             return
-        code, text = run_cli(sat_cli.main, list(self.files.files) + ["--format", "text"])
-        self.out.set(text)
-        self.app.status(f"파일 {len(self.files.files)}개 분석 완료" + ("" if code == 0 else f" (종료코드 {code})"))
+        try:
+            self.view = build_view(list(self.files.files))
+        except Exception as e:  # 화면이 죽지 않게
+            self.view = InspectionView(errors=[f"분석 오류: {type(e).__name__}: {e}"])
+        self.table.set_rows(self.view.rows())
+        extra = self.view.errors + [f"참고: {n}" for n in self.view.notes]
+        first_bad = next((i for i, it in enumerate(self.view.items) if it.status != "OK"), 0 if self.view.items else -1)
+        if first_bad >= 0:
+            self.table.select(first_bad)
+            self.show_detail(first_bad)
+        else:
+            self.out.set("\n".join(extra) or "인식한 출력이 없습니다.")
+        if extra and first_bad >= 0:
+            self.out.set(self.out.get() + "\n\n" + "\n".join(extra))
+        self.app.status(f"파일 {len(self.files.files)}개 분석: {self.view.summary_line()}")
+
+    def show_detail(self, index: int) -> None:
+        self.out.set(self.view.detail_text(index))
 
     def save_csv(self) -> None:
         if not self.files.files:
@@ -258,10 +337,25 @@ class HolidayTab(ttk.Frame):
     def __init__(self, master, app: "App"):
         super().__init__(master, padding=10)
         self.app = app
+        years = [str(y) for y in holiday_builtin.available_years()]
+        self.year = tk.StringVar(value=years[-1] if years else "")
+        yrow = ttk.Frame(self)
+        yrow.pack(fill="x")
+        ttk.Label(yrow, text="공휴일 연도", width=16).pack(side="left")
+        ttk.Combobox(yrow, textvariable=self.year, values=years, width=8, state="readonly").pack(side="left")
+        ttk.Label(yrow, text="  프로그램에 들어 있는 공휴일 목록 (공식 월력요항 확인본)",
+                  foreground="#666").pack(side="left")
         self.holidays = tk.StringVar()
-        path_row(self, "공휴일 목록", self.holidays, TEXT_TYPES).pack(fill="x")
-        ttk.Label(self, text="예: 2027-01-01 신정  (한 줄에 하나, 대체·임시공휴일 포함)",
-                  foreground="#666").pack(anchor="w", pady=(2, 6))
+        path_row(self, "또는 목록 파일", self.holidays, TEXT_TYPES).pack(fill="x", pady=(4, 0))
+        ttk.Label(self, text="파일을 고르면 위 연도 대신 파일을 씁니다. 형식: 2027-01-01 신정 (한 줄에 하나)",
+                  foreground="#666").pack(anchor="w")
+        erow = ttk.Frame(self)
+        erow.pack(fill="x", pady=(4, 6))
+        ttk.Label(erow, text="추가 휴일", width=16).pack(side="left", anchor="n")
+        self.extra = tk.Text(erow, height=3, width=50)
+        self.extra.pack(side="left", fill="x", expand=True)
+        ttk.Label(erow, text=" 임시공휴일·회사 휴무\n 예) 2027-06-03 임시공휴일", foreground="#666",
+                  justify="left").pack(side="left", anchor="n")
         self.current = FileList(self, "현재 테이블(display holiday-table N, ASA 저장 파일)을 끌어다 놓으면 "
                                       "줄별 작업을 보여 줍니다", multiple=False, on_change=self.run)
         self.current.pack(fill="x")
@@ -283,12 +377,22 @@ class HolidayTab(ttk.Frame):
         ttk.Button(btns, text="텍스트로 저장", command=lambda: self.out.save("holiday-table.txt")).pack(side="left",
                                                                                                     padx=6)
 
+    def extra_lines(self) -> list[str]:
+        return [ln.strip() for ln in self.extra.get("1.0", "end").splitlines()
+                if ln.strip() and not ln.strip().startswith("#")]
+
     def run(self) -> None:
         src = self.holidays.get().strip()
-        if not src:
-            self.app.status("공휴일 목록 파일을 먼저 골라 주세요.")
+        if src:
+            argv = [src]
+        elif self.year.get():
+            argv = ["--year", self.year.get()]
+        else:
+            self.app.status("공휴일 연도를 고르거나 목록 파일을 골라 주세요.")
             return
-        argv = [src, "--max-entries", self.max_entries.get() or "15"]
+        for line in self.extra_lines():
+            argv += ["--extra", line]
+        argv += ["--max-entries", self.max_entries.get() or "15"]
         if not self.bridge.get():
             argv.append("--no-bridge")
         if self.desc.get():
@@ -302,6 +406,60 @@ class HolidayTab(ttk.Frame):
 
 # ---------------------------------------------------------------- 탭 3: 자동 수집
 
+class SiteDialog(tk.Toplevel):
+    """사이트 추가·수정 창. 비밀번호 칸은 없음 (점검 시작 때만 입력)."""
+
+    FIELDS = (("name", "사이트 이름 (영문·숫자·-_)"), ("host", "CM 주소(IP)"), ("username", "계정"),
+              ("port", "SAT 포트"), ("shell_port", "셸 포트"))
+
+    def __init__(self, master, form: "sites.SiteForm", on_save):
+        super().__init__(master)
+        self.title("사이트 설정")
+        self.transient(master.winfo_toplevel())
+        self.on_save = on_save
+        self.vars: dict[str, tk.StringVar] = {}
+        box = ttk.Frame(self, padding=10)
+        box.pack(fill="both", expand=True)
+        for r, (key, label) in enumerate(self.FIELDS):
+            ttk.Label(box, text=label).grid(row=r, column=0, sticky="w", pady=2)
+            var = tk.StringVar(value=getattr(form, key))
+            ttk.Entry(box, textvariable=var, width=32).grid(row=r, column=1, sticky="we", pady=2)
+            self.vars[key] = var
+        r = len(self.FIELDS)
+        ttk.Label(box, text="SAT 명령 (한 줄에 하나)").grid(row=r, column=0, sticky="nw", pady=(8, 2))
+        self.sat = tk.Text(box, height=6, width=40)
+        self.sat.insert("1.0", "\n".join(form.sat_commands))
+        self.sat.grid(row=r, column=1, sticky="nsew", pady=(8, 2))
+        ttk.Label(box, text="셸 명령 (한 줄에 하나)").grid(row=r + 1, column=0, sticky="nw", pady=2)
+        self.shell = tk.Text(box, height=6, width=40)
+        self.shell.insert("1.0", "\n".join(form.shell_commands))
+        self.shell.grid(row=r + 1, column=1, sticky="nsew", pady=2)
+        ttk.Label(box, text="조회 명령만 저장됩니다 (list/display/status, 허용된 셸 명령). 비밀번호는 저장하지 않습니다.",
+                  foreground="#666").grid(row=r + 2, column=0, columnspan=2, sticky="w", pady=(4, 0))
+        self.error = ttk.Label(box, text="", foreground="#c62828")
+        self.error.grid(row=r + 3, column=0, columnspan=2, sticky="w")
+        btns = ttk.Frame(box)
+        btns.grid(row=r + 4, column=0, columnspan=2, sticky="e", pady=(6, 0))
+        ttk.Button(btns, text="저장", command=self.save).pack(side="left")
+        ttk.Button(btns, text="취소", command=self.destroy).pack(side="left", padx=4)
+        box.columnconfigure(1, weight=1)
+
+    def form(self) -> "sites.SiteForm":
+        def lines(t: tk.Text) -> list[str]:
+            return [ln.strip() for ln in t.get("1.0", "end").splitlines() if ln.strip()]
+
+        v = {k: var.get() for k, var in self.vars.items()}
+        return sites.SiteForm(v["name"], v["host"], v["username"], v["port"], v["shell_port"],
+                              lines(self.sat), lines(self.shell))
+
+    def save(self) -> None:
+        err = self.on_save(self.form())
+        if err:
+            self.error.configure(text=err)
+        else:
+            self.destroy()
+
+
 class CollectTab(ttk.Frame):
     def __init__(self, master, app: "App"):
         super().__init__(master, padding=10)
@@ -309,7 +467,21 @@ class CollectTab(ttk.Frame):
         self.config = tk.StringVar()
         self.password = tk.StringVar()
         self.outdir = tk.StringVar(value=str(Path.home() / "Documents" / "pbx-ops"))
-        path_row(self, "사이트 설정(.ini)", self.config, [("설정", "*.ini"), ("모든 파일", "*.*")]).pack(fill="x")
+        self.site = tk.StringVar()
+        srow = ttk.Frame(self)
+        srow.pack(fill="x")
+        ttk.Label(srow, text="사이트", width=16).pack(side="left")
+        self.site_box = ttk.Combobox(srow, textvariable=self.site, state="readonly", width=28)
+        self.site_box.pack(side="left")
+        self.site_box.bind("<<ComboboxSelected>>", lambda e: self.pick_site(self.site.get()))
+        ttk.Button(srow, text="추가", command=self.add_site).pack(side="left", padx=(6, 0))
+        ttk.Button(srow, text="수정", command=self.edit_site).pack(side="left", padx=4)
+        ttk.Button(srow, text="삭제", command=self.delete_site).pack(side="left")
+        ttk.Button(srow, text="설정 파일 직접 선택…", command=self._pick_ini).pack(side="right")
+        self.site_note = ttk.Label(self, text="", foreground="#666")
+        self.site_note.pack(anchor="w", pady=(2, 0))
+        self.sites_dir = sites.default_dir()
+        self.refresh_sites()
         row = ttk.Frame(self)
         row.pack(fill="x", pady=4)
         ttk.Label(row, text="비밀번호", width=16).pack(side="left")
@@ -331,6 +503,72 @@ class CollectTab(ttk.Frame):
         self.out.pack(fill="both", expand=True)
         self._q: queue.Queue = queue.Queue()
 
+    # ---- 사이트 목록 (점검 PC 사용자 폴더, 비밀번호 저장 안 함)
+    def refresh_sites(self, select: str | None = None) -> None:
+        names = list(sites.list_sites(self.sites_dir))
+        self.site_box.configure(values=names)
+        if select in names:
+            self.pick_site(select)
+        elif names and self.site.get() not in names:
+            self.pick_site(names[0])
+        elif not names:
+            self.site.set("")
+            self.config.set("")
+            self.site_note.configure(text="등록된 사이트가 없습니다. [추가]로 만드세요 (저장 위치: "
+                                          f"{self.sites_dir})")
+
+    def pick_site(self, name: str) -> None:
+        path = sites.list_sites(self.sites_dir).get(name)
+        if path is None:
+            return
+        self.site.set(name)
+        self.config.set(str(path))
+        try:
+            cfg = sites.load(name, self.sites_dir)
+            self.site_note.configure(text=f"{cfg.host}  ·  계정 {cfg.username}  ·  SAT 명령 {len(cfg.sat_commands)}개, "
+                                          f"셸 명령 {len(cfg.shell_commands)}개")
+        except Exception as e:
+            self.site_note.configure(text=f"설정 오류: {e}")
+
+    def _pick_ini(self) -> None:
+        p = filedialog.askopenfilename(filetypes=[("설정", "*.ini"), ("모든 파일", "*.*")])
+        if p:
+            self.site.set("")
+            self.config.set(p)
+            self.site_note.configure(text=f"직접 고른 설정 파일: {p}")
+
+    def add_site(self) -> None:
+        SiteDialog(self, sites.SiteForm(), on_save=self._save_site)
+
+    def edit_site(self) -> None:
+        name = self.site.get()
+        if not name:
+            messagebox.showinfo("자동 수집", "수정할 사이트를 고르세요.")
+            return
+        try:
+            form = sites.SiteForm.from_config(sites.load(name, self.sites_dir))
+        except Exception as e:
+            messagebox.showerror("자동 수집", f"설정을 읽을 수 없습니다: {e}")
+            return
+        SiteDialog(self, form, on_save=lambda f: self._save_site(f, old_name=name))
+
+    def _save_site(self, form: "sites.SiteForm", old_name: str | None = None) -> str | None:
+        """저장 성공이면 None, 실패면 화면에 보여 줄 오류 문구."""
+        try:
+            path = sites.save(form, self.sites_dir, old_name)
+        except sites.ConfigError as e:
+            return str(e)
+        self.refresh_sites(select=path.stem)
+        self.app.status(f"사이트 저장: {path.stem}")
+        return None
+
+    def delete_site(self) -> None:
+        name = self.site.get()
+        if name and messagebox.askyesno("자동 수집", f"사이트 '{name}' 설정을 지울까요?"):
+            sites.delete(name, self.sites_dir)
+            self.site.set("")
+            self.refresh_sites()
+
     def _pick_dir(self) -> None:
         d = filedialog.askdirectory()
         if d:
@@ -340,7 +578,7 @@ class CollectTab(ttk.Frame):
         from ..collect import cli as collect_cli
 
         if not self.config.get():
-            self.app.status("사이트 설정 파일을 골라 주세요.")
+            self.app.status("사이트를 고르거나 [추가]로 만들어 주세요.")
             return
         _, text = run_cli(collect_cli.main, ["--config", self.config.get(), "--dry-run"])
         self.out.set(text)
@@ -355,7 +593,7 @@ class CollectTab(ttk.Frame):
     def start(self) -> None:
         cfg_path = self.config.get().strip()
         if not cfg_path:
-            messagebox.showinfo("자동 수집", "사이트 설정 파일을 골라 주세요.")
+            messagebox.showinfo("자동 수집", "사이트를 고르거나 [추가]로 만들어 주세요.")
             return
         if not self.password.get():
             messagebox.showinfo("자동 수집", "비밀번호를 입력해 주세요.")
@@ -461,6 +699,85 @@ class VmPatchTab(ttk.Frame):
         self.app.status("수정 완료" if code == 0 else f"수정 실패 (종료코드 {code})")
 
 
+class DeployCheckTab(ttk.Frame):
+    """VM 배포 전 입력값 검사: install_vm.py 에 넣을 값 + 호스트 명령 출력(붙여 넣기)."""
+
+    FIELDS = (("vm_name", "VM 이름"), ("ip", "VM IP"), ("prefix", "넷마스크(24 또는 255.255.255.0)"),
+              ("gateway", "게이트웨이"), ("dns", "DNS (쉼표로 여러 개)"), ("host_ip", "KVM 호스트 IP"),
+              ("peer_ip", "이중화 상대 IP (CM, 단독이면 비움)"), ("bridge", "브리지 (예: br0)"),
+              ("disk_gb", "VM 디스크 합계(GB)"))
+
+    def __init__(self, master, app: "App"):
+        super().__init__(master, padding=10)
+        self.app = app
+        top = ttk.Frame(self)
+        top.pack(fill="x")
+        form = ttk.Frame(top)
+        form.pack(side="left", fill="y")
+        self.product = tk.StringVar(value="cm")
+        ttk.Label(form, text="제품").grid(row=0, column=0, sticky="w", pady=1)
+        ttk.Combobox(form, textvariable=self.product, values=list(deploy.PRODUCTS), width=8,
+                     state="readonly").grid(row=0, column=1, sticky="w", pady=1)
+        self.vars: dict[str, tk.StringVar] = {}
+        for r, (key, label) in enumerate(self.FIELDS, 1):
+            ttk.Label(form, text=label).grid(row=r, column=0, sticky="w", pady=1)
+            var = tk.StringVar(value="24" if key == "prefix" else "")
+            ttk.Entry(form, textvariable=var, width=22).grid(row=r, column=1, sticky="w", pady=1)
+            self.vars[key] = var
+        host = ttk.Frame(top)
+        host.pack(side="left", fill="both", expand=True, padx=(12, 0))
+        ttk.Label(host, text=f"호스트에서 `df -h {deploy.IMAGE_DIR}` 결과 붙여 넣기 (선택)").pack(anchor="w")
+        self.df_text = tk.Text(host, height=4, width=50, font=("Consolas", 9))
+        self.df_text.pack(fill="x")
+        ttk.Label(host, text="호스트에서 `ip -br addr` 결과 붙여 넣기 (선택)").pack(anchor="w", pady=(6, 0))
+        self.ip_text = tk.Text(host, height=6, width=50, font=("Consolas", 9))
+        self.ip_text.pack(fill="both", expand=True)
+        btns = ttk.Frame(self)
+        btns.pack(fill="x", pady=6)
+        ttk.Button(btns, text="검사", command=self.run).pack(side="left")
+        self.summary = ttk.Label(btns, text="")
+        self.summary.pack(side="left", padx=10)
+        self.tree = ttk.Treeview(self, columns=("판정", "항목", "내용"), show="headings", height=8)
+        for col, w in (("판정", 80), ("항목", 120), ("내용", 640)):
+            self.tree.heading(col, text=col)
+            self.tree.column(col, width=w, anchor="center" if col == "판정" else "w", stretch=col == "내용")
+        self.tree.tag_configure("bad", foreground="#c62828")
+        self.tree.tag_configure("warn", foreground="#b26a00")
+        self.tree.tag_configure("good", foreground="#1a7f37")
+        self.tree.pack(fill="both", expand=True)
+
+    def plan(self) -> deploy.Plan:
+        v = {k: var.get() for k, var in self.vars.items()}
+        dns = [d for d in re.split(r"[,\s]+", v.pop("dns")) if d]
+        return deploy.Plan(product=self.product.get(), dns=dns, **v)
+
+    def run(self) -> list:
+        host = deploy.host_info(self.df_text.get("1.0", "end"), self.ip_text.get("1.0", "end"))
+        checks = deploy.check(self.plan(), host)
+        self.tree.delete(*self.tree.get_children())
+        order = {deploy.ERROR: 0, deploy.CHECK: 1, deploy.OK: 2}
+        for c in sorted(checks, key=lambda c: order[c.level]):
+            tag = {deploy.ERROR: "bad", deploy.CHECK: "warn"}.get(c.level, "good")
+            self.tree.insert("", "end", values=(c.level, c.item, c.message), tags=(tag,))
+        line = deploy.summary_line(checks)
+        self.summary.configure(text=line)
+        self.app.status(f"배포 전 검사: {line}")
+        return checks
+
+
+class VmDeployTab(ttk.Frame):
+    """VM 배포 관련 기능을 한 탭에: install_vm.py 수정 + 배포 전 검사."""
+
+    def __init__(self, master, app: "App"):
+        super().__init__(master)
+        self.nb = ttk.Notebook(self)
+        self.nb.pack(fill="both", expand=True)
+        self.check = DeployCheckTab(self.nb, app)
+        self.patch = VmPatchTab(self.nb, app)
+        self.nb.add(self.check, text=" 배포 전 검사 ")
+        self.nb.add(self.patch, text=" install_vm.py 수정 ")
+
+
 # ---------------------------------------------------------------- 창
 
 def open_path(path: str) -> None:
@@ -485,15 +802,19 @@ class App:
         self.inspect = InspectTab(self.nb, self)
         self.holiday = HolidayTab(self.nb, self)
         self.collect = CollectTab(self.nb, self)
-        self.vmpatch = VmPatchTab(self.nb, self)
+        self.vmdeploy = VmDeployTab(self.nb, self)
+        self.vmpatch = self.vmdeploy.patch
         for tab, name in ((self.inspect, "정기점검"), (self.holiday, "holiday-table"),
-                          (self.collect, "자동 수집"), (self.vmpatch, "VM 배포 스크립트")):
+                          (self.collect, "자동 수집"), (self.vmdeploy, "VM 배포")):
             self.nb.add(tab, text=f"  {name}  ")
         self._status = ttk.Label(self.root, text="준비", anchor="w", relief="sunken", padding=(6, 2))
         self._status.pack(fill="x", side="bottom")
 
     def status(self, msg: str) -> None:
         self._status.configure(text=msg)
+
+    def status_text(self) -> str:
+        return str(self._status.cget("text"))
 
     def show(self, tab: ttk.Frame) -> None:
         self.nb.select(tab)

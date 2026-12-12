@@ -7,11 +7,12 @@
 | [CM SAT 출력 분석기](docs/cm_sat_analyzer.md) | SAT 출력(list/status/display)을 붙여 넣으면 이상 항목을 표로 정리 | v0.1 (실샘플 보정) |
 | [정기점검 보고서 채우기](docs/report_fill.md) | SAT 출력 분석 결과로 점검 보고서 양식(xlsx)의 Status 칸 채우기 | v0.1 |
 | [CM holiday-table 생성기](docs/holiday_table.md) | 공휴일 목록 → 주말 낀 날을 묶어 holiday-table 입력값(15줄 이내) 생성, 현재 테이블과 비교 | v0.1 |
+| [VM 배포 전 검사](docs/deploy_check.md) | install_vm.py 입력값(IP·DNS·이중화 상대 IP·브리지·디스크)을 배포 전에 검사. 현장 실패 사례 4가지 규칙 | v0.1 (화면 전용) |
 | [SSH 자동 수집기](docs/collector.md) | 설정 파일의 조회 명령(list/display/status, 허용된 셸 명령)을 SSH 로 실행해 점검 PC 에 저장. `--analyze --template` 이면 분석·보고서까지 한 번에 | v0.2 (SAT sunt 화면 방식, 사내 CM 로그로 화면 구조 확인. 실장비 자동 실행 전) |
 | [install_vm.py 자동 수정](docs/vm_patch.md) | OVA 배포 스크립트를 OS/제품 버전별 규칙으로 수정 (백업·diff·중복 적용 방지) | v0.2 (교체 코드는 사내 매뉴얼 기준, 실파일 확인 전) |
 
 ## 윈도우 실행 파일 (Python 없는 점검 PC용)
-**화면 버전 `pbx-ops-gui.exe`**: 더블클릭 실행, 파일을 끌어다 놓으면 분석·보고서 작성 (명령어 입력 없음).
+**화면 버전 `pbx-ops-gui.exe`**: 더블클릭 실행, 파일을 끌어다 놓으면 분석·보고서 작성 (명령어 입력 없음). 정기점검 탭은 항목별 OK/확인필요 표로 보여 주고, 항목을 고르면 상세 내역이 나옵니다.
 명령 버전 `pbx-ops.exe` 하나로 모든 도구를 실행합니다 (`pbx-ops.exe sat|holiday|report|collect|vmpatch ...`).
 받는 법·쓰는 법·반입 승인용 정보: [packaging/build_exe.md](packaging/build_exe.md)
 
