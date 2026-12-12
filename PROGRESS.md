@@ -45,6 +45,7 @@
   2. ✅ 자동 수집: 사이트 목록을 프로그램 안에서 추가·수정·삭제 (PR #26, %APPDATA%\pbx-ops\sites\<이름>.ini, 비밀번호 저장 안 함, 저장 전 조회 명령 검사)
   3. ✅ holiday: 연도별 공휴일 목록 내장(holiday/builtin.py, 지금은 확인된 2027만) + 추가 휴일 칸, CLI `--year`/`--extra` (PR #27). 2028 은 공식 월력요항 발표(보통 6월) 후 추가
   4. 이후 백로그(G450 요약기, virt-install 생성기 등)는 처음부터 탭으로
+     - ✅ 배포 전 입력값 검사(후보D) = VM 배포 탭 안 '배포 전 검사' (PR #28). install_vm.py 수정과 한 탭으로 합침. G450 은 실출력 없이 형식 추측이 커서 뒤로 미룸(실샘플 받으면 진행)
 
 ## 다음 할 일
 - ★ [G] SSH 수집기: v0.2 sunt 화면 방식 머지(PR #12), 실샘플 재생 테스트 PR #13. 다음: ① 사용자 실장비에서 1회 실행 확인 ② 셸 허용 목록: server·statapp·almdisplay·tlscertmanage -l + CA·ID(서버/애플리케이션) 인증서별 openssl 만료일 반영(PR #14). 백업 이력 셸 명령은 미확인 ③ ✅ 수집 → 분석 → 보고서 한 번에 `collect --analyze --template` (PR #15, #14 위에 쌓음). 다음: 인증서 만료(cert_dates.txt)를 보고서 인증서 행에 연결 — 양식의 인증서 행 Commend 글자 확인 필요
@@ -69,6 +70,7 @@
 5. install_vm.py 원본 (OVA 안의 파일, 마스킹) — 사용자가 나중에 전달 예정. vmpatch 함수 위치·import 확인용
 6. ivr_conf.ini 공휴일 부분 (마스킹) — 후보C용
 7. astramprc.sh 출력 + 정상 0 항목 목록 — 후보E용
+8. G450 `show system`, `show faults`, `show mgc` (마스킹) — G450 요약기용, 실출력 없이는 형식 추측이라 보류 중
 
 ### 이미 받은 것 (다시 요청하지 않음)
 - 2026-12-09: `list station`, `display alarms` (screen capture), 같은 명령 + `display holiday-table 1` 의 export fields / export data, export data 항목 목록, 점검 보고서 양식(코엑스 기준)
@@ -88,6 +90,7 @@
 ## 실행 기록
 | 일시 (KST) | 백로그 | 내용 | PR |
 |---|---|---|---|
+| 2026-12-12 13:27 | GUI·후보D | VM 배포 전 검사: 디스크(+10%)·SMGR DNS 0.0.0.0·이중화 상대 IP=호스트 IP·브리지 대역 불일치 규칙, 호스트 df/ip 출력 붙여 넣기. VM 배포 탭 = 배포 전 검사 + install_vm.py 수정 | #28 |
 | 2026-12-12 08:27 | GUI | holiday 탭: 공휴일 연도 선택(내장 목록, 파일 없이) + 추가 휴일 칸, 파일 선택은 유지. 내장 2027 = 샘플 파일과 결과 동일 확인 | #27 |
 | 2026-12-12 04:27 | GUI | 자동 수집 탭: 사이트 목록(콤보) + 추가/수정/삭제 창, 기본 점검 명령 채움, 설정 파일 직접 선택도 유지. collect/sites.py | #26 |
 | 2026-12-11 23:27 | GUI | 최근 CM 백업 날짜 한 줄: collect/backup.py(ls -l /var/home/ftp/pub/ → 파일명 날짜), collect --analyze 와 화면 정기점검 표에 '백업' 행. 며칠 지나면 확인필요로 볼지는 사용자 기준 필요(지금은 파일 없을 때만) | #25 |
