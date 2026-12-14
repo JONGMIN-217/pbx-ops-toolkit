@@ -1,0 +1,103 @@
+"""사이트 목록 (화면에서 추가·수정·삭제).
+
+점검 PC 의 사용자 폴더에만 저장한다: 사이트마다 설정 파일(.ini) 하나.
+  윈도우: %APPDATA%\\pbx-ops\\sites\\<이름>.ini   그 외: ~/.pbx-ops/sites/<이름>.ini
+비밀번호는 저장하지 않는다 (config.parse_config 가 password 키를 거부).
+저장 전에 config.parse_config 로 검사하므로 조회 명령 제한·이름 규칙이 그대로 적용된다.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .config import ConfigError, SiteConfig, load_config, parse_config
+
+# 기본 점검 명령 (예시 설정과 같은 구성. 트렁크 그룹 번호는 사이트마다 달라 기본에서 뺌)
+DEFAULT_SAT = ["list station", "display alarms", "list registered-ip-stations", "display holiday-table 1"]
+DEFAULT_SHELL = ["server", "statapp", "almdisplay", "tlscertmanage -l", "df -h", "ls -l /var/home/ftp/pub/"]
+
+
+def default_dir() -> Path:
+    base = os.environ.get("APPDATA")
+    return (Path(base) / "pbx-ops" / "sites") if base else (Path.home() / ".pbx-ops" / "sites")
+
+
+@dataclass
+class SiteForm:
+    """화면 입력 칸 그대로의 값."""
+
+    name: str = ""
+    host: str = ""
+    username: str = ""
+    port: str = "5022"
+    shell_port: str = "22"
+    sat_commands: list[str] = field(default_factory=lambda: list(DEFAULT_SAT))
+    shell_commands: list[str] = field(default_factory=lambda: list(DEFAULT_SHELL))
+
+    @classmethod
+    def from_config(cls, cfg: SiteConfig) -> "SiteForm":
+        return cls(cfg.name, cfg.host, cfg.username, str(cfg.port), str(cfg.shell_port),
+                   list(cfg.sat_commands), list(cfg.shell_commands))
+
+
+def render_ini(form: SiteForm) -> str:
+    def block(cmds: list[str]) -> str:
+        return "".join(f"\n    {c.strip()}" for c in cmds if c.strip())
+
+    return (
+        "; pbx-ops 화면에서 만든 사이트 설정. 비밀번호는 저장하지 않음\n"
+        "[site]\n"
+        f"name = {form.name.strip()}\n"
+        f"host = {form.host.strip()}\n"
+        f"port = {form.port.strip() or '5022'}\n"
+        f"shell_port = {form.shell_port.strip() or '22'}\n"
+        f"username = {form.username.strip()}\n"
+        "host_key = ask\n\n"
+        "[sat]\nterminal = sunt\nnext_page_key = esc[18~\n"
+        f"commands ={block(form.sat_commands)}\n\n"
+        f"[shell]\ncommands ={block(form.shell_commands)}\n"
+    )
+
+
+def validate(form: SiteForm) -> SiteConfig:
+    """저장 전 검사. 문제 있으면 ConfigError (화면에 그대로 보여 줄 문구)."""
+    for label, v in (("포트", form.port), ("셸 포트", form.shell_port)):
+        if v.strip() and not v.strip().isdigit():
+            raise ConfigError(f"{label}는 숫자로 입력하세요")
+    if any(ch in form.host for ch in " ;#\n"):
+        raise ConfigError("주소에 공백이나 ; # 를 넣을 수 없습니다")
+    return parse_config(render_ini(form))
+
+
+def list_sites(directory: Path | None = None) -> dict[str, Path]:
+    d = directory or default_dir()
+    if not d.is_dir():
+        return {}
+    return {p.stem: p for p in sorted(d.glob("*.ini"))}
+
+
+def load(name: str, directory: Path | None = None) -> SiteConfig:
+    path = list_sites(directory).get(name)
+    if path is None:
+        raise ConfigError(f"사이트 '{name}' 가 없습니다")
+    return load_config(path)
+
+
+def save(form: SiteForm, directory: Path | None = None, old_name: str | None = None) -> Path:
+    """검사 후 저장. 이름을 바꾸면 예전 파일은 지운다. 같은 이름의 다른 사이트는 덮어쓰지 않음."""
+    cfg = validate(form)
+    d = directory or default_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    path = d / f"{cfg.name}.ini"
+    if path.exists() and cfg.name != old_name:
+        raise ConfigError(f"같은 이름의 사이트 '{cfg.name}' 가 이미 있습니다")
+    path.write_text(render_ini(form), encoding="utf-8")
+    if old_name and old_name != cfg.name:
+        (d / f"{old_name}.ini").unlink(missing_ok=True)
+    return path
+
+
+def delete(name: str, directory: Path | None = None) -> None:
+    (directory or default_dir()).joinpath(f"{name}.ini").unlink(missing_ok=True)
