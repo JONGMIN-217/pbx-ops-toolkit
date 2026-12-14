@@ -219,3 +219,23 @@ def test_cli_current_prints_slot_plan(capsys):
     out = capsys.readouterr().out
     assert "# 줄별 작업" in out
     assert "   7  08/15~08/15  변경     08 15 00 00 / 08 16 23 59" in out
+
+
+def test_builtin_year_matches_sample_and_extra(capsys):
+    from pathlib import Path
+
+    from pbx_ops.holiday import builtin
+    from pbx_ops.holiday.cli import main
+
+    sample = Path(__file__).resolve().parents[1] / "samples/holiday/kr_2027.txt"
+    assert 2027 in builtin.available_years()
+    assert main([str(sample)]) == 0
+    from_file = capsys.readouterr().out
+    assert main(["--year", "2027"]) == 0
+    assert capsys.readouterr().out == from_file
+    assert main(["--year", "2027", "--extra", "2027-06-03 임시공휴일"]) == 0
+    out = capsys.readouterr().out
+    assert "06    03  00   00      06    03  23   59" in out and "임시공휴일" in out
+    assert main(["--year", "1999"]) == 1
+    assert "없습니다" in capsys.readouterr().err
+    assert main(["--year", "2027", "--extra", "2027-13-01 잘못"]) == 1

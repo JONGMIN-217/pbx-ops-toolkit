@@ -23,6 +23,7 @@ from tkinter import filedialog, messagebox, ttk
 from .. import __version__
 # PyInstaller 가 찾을 수 있게 정적 import
 from ..cm_sat import cli as sat_cli
+from ..holiday import builtin as holiday_builtin
 from ..holiday import cli as holiday_cli
 from ..report_fill import cli as report_cli
 from ..collect import sites
@@ -334,10 +335,25 @@ class HolidayTab(ttk.Frame):
     def __init__(self, master, app: "App"):
         super().__init__(master, padding=10)
         self.app = app
+        years = [str(y) for y in holiday_builtin.available_years()]
+        self.year = tk.StringVar(value=years[-1] if years else "")
+        yrow = ttk.Frame(self)
+        yrow.pack(fill="x")
+        ttk.Label(yrow, text="공휴일 연도", width=16).pack(side="left")
+        ttk.Combobox(yrow, textvariable=self.year, values=years, width=8, state="readonly").pack(side="left")
+        ttk.Label(yrow, text="  프로그램에 들어 있는 공휴일 목록 (공식 월력요항 확인본)",
+                  foreground="#666").pack(side="left")
         self.holidays = tk.StringVar()
-        path_row(self, "공휴일 목록", self.holidays, TEXT_TYPES).pack(fill="x")
-        ttk.Label(self, text="예: 2027-01-01 신정  (한 줄에 하나, 대체·임시공휴일 포함)",
-                  foreground="#666").pack(anchor="w", pady=(2, 6))
+        path_row(self, "또는 목록 파일", self.holidays, TEXT_TYPES).pack(fill="x", pady=(4, 0))
+        ttk.Label(self, text="파일을 고르면 위 연도 대신 파일을 씁니다. 형식: 2027-01-01 신정 (한 줄에 하나)",
+                  foreground="#666").pack(anchor="w")
+        erow = ttk.Frame(self)
+        erow.pack(fill="x", pady=(4, 6))
+        ttk.Label(erow, text="추가 휴일", width=16).pack(side="left", anchor="n")
+        self.extra = tk.Text(erow, height=3, width=50)
+        self.extra.pack(side="left", fill="x", expand=True)
+        ttk.Label(erow, text=" 임시공휴일·회사 휴무\n 예) 2027-06-03 임시공휴일", foreground="#666",
+                  justify="left").pack(side="left", anchor="n")
         self.current = FileList(self, "현재 테이블(display holiday-table N, ASA 저장 파일)을 끌어다 놓으면 "
                                       "줄별 작업을 보여 줍니다", multiple=False, on_change=self.run)
         self.current.pack(fill="x")
@@ -359,12 +375,22 @@ class HolidayTab(ttk.Frame):
         ttk.Button(btns, text="텍스트로 저장", command=lambda: self.out.save("holiday-table.txt")).pack(side="left",
                                                                                                     padx=6)
 
+    def extra_lines(self) -> list[str]:
+        return [ln.strip() for ln in self.extra.get("1.0", "end").splitlines()
+                if ln.strip() and not ln.strip().startswith("#")]
+
     def run(self) -> None:
         src = self.holidays.get().strip()
-        if not src:
-            self.app.status("공휴일 목록 파일을 먼저 골라 주세요.")
+        if src:
+            argv = [src]
+        elif self.year.get():
+            argv = ["--year", self.year.get()]
+        else:
+            self.app.status("공휴일 연도를 고르거나 목록 파일을 골라 주세요.")
             return
-        argv = [src, "--max-entries", self.max_entries.get() or "15"]
+        for line in self.extra_lines():
+            argv += ["--extra", line]
+        argv += ["--max-entries", self.max_entries.get() or "15"]
         if not self.bridge.get():
             argv.append("--no-bridge")
         if self.desc.get():

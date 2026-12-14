@@ -27,6 +27,7 @@
 ```bash
 cm-holiday-table samples/holiday/kr_2027.txt                 # 화면 입력용 표
 cm-holiday-table holidays.txt --format csv -o table.csv      # 엑셀용
+cm-holiday-table --year 2027 --extra "2027-06-03 임시공휴일"  # 프로그램 내장 목록 + 추가 휴일
 cm-holiday-table holidays.txt --drop-weekend-only            # 주말 라우팅이 따로 있을 때
 cm-holiday-table holidays.txt --max-entries 15               # 넘으면 종료코드 2
 cm-holiday-table kr_2027.txt --current 현재테이블.txt          # 현재 display holiday-table 출력과 비교
