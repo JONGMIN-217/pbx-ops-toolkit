@@ -2,7 +2,7 @@
 
   pbx-ops-gui.exe 더블클릭, 또는  python -m pbx_ops.gui
 
-탭: 정기점검 / holiday-table / 자동 수집 / VM 배포 스크립트.
+탭: 정기점검 / holiday-table / 자동 수집 / VM 배포(스크립트 수정 + 배포 전 검사).
 기능은 기존 명령(sat, holiday, report, collect, vmpatch)을 그대로 호출하고 화면만 씌운다.
 파일 끌어다 놓기는 tkinterdnd2 가 있을 때만 (exe 에는 포함). 없으면 [파일 선택] 버튼만.
 """
@@ -14,6 +14,7 @@ import datetime as _dt
 import io
 import os
 import queue
+import re
 import sys
 import threading
 import tkinter as tk
@@ -27,6 +28,7 @@ from ..holiday import builtin as holiday_builtin
 from ..holiday import cli as holiday_cli
 from ..report_fill import cli as report_cli
 from ..collect import sites
+from ..deploycheck import core as deploy
 from ..vmpatch import cli as vmpatch_cli
 from .model import COLUMNS, InspectionView, build_view
 
@@ -697,6 +699,85 @@ class VmPatchTab(ttk.Frame):
         self.app.status("수정 완료" if code == 0 else f"수정 실패 (종료코드 {code})")
 
 
+class DeployCheckTab(ttk.Frame):
+    """VM 배포 전 입력값 검사: install_vm.py 에 넣을 값 + 호스트 명령 출력(붙여 넣기)."""
+
+    FIELDS = (("vm_name", "VM 이름"), ("ip", "VM IP"), ("prefix", "넷마스크(24 또는 255.255.255.0)"),
+              ("gateway", "게이트웨이"), ("dns", "DNS (쉼표로 여러 개)"), ("host_ip", "KVM 호스트 IP"),
+              ("peer_ip", "이중화 상대 IP (CM, 단독이면 비움)"), ("bridge", "브리지 (예: br0)"),
+              ("disk_gb", "VM 디스크 합계(GB)"))
+
+    def __init__(self, master, app: "App"):
+        super().__init__(master, padding=10)
+        self.app = app
+        top = ttk.Frame(self)
+        top.pack(fill="x")
+        form = ttk.Frame(top)
+        form.pack(side="left", fill="y")
+        self.product = tk.StringVar(value="cm")
+        ttk.Label(form, text="제품").grid(row=0, column=0, sticky="w", pady=1)
+        ttk.Combobox(form, textvariable=self.product, values=list(deploy.PRODUCTS), width=8,
+                     state="readonly").grid(row=0, column=1, sticky="w", pady=1)
+        self.vars: dict[str, tk.StringVar] = {}
+        for r, (key, label) in enumerate(self.FIELDS, 1):
+            ttk.Label(form, text=label).grid(row=r, column=0, sticky="w", pady=1)
+            var = tk.StringVar(value="24" if key == "prefix" else "")
+            ttk.Entry(form, textvariable=var, width=22).grid(row=r, column=1, sticky="w", pady=1)
+            self.vars[key] = var
+        host = ttk.Frame(top)
+        host.pack(side="left", fill="both", expand=True, padx=(12, 0))
+        ttk.Label(host, text=f"호스트에서 `df -h {deploy.IMAGE_DIR}` 결과 붙여 넣기 (선택)").pack(anchor="w")
+        self.df_text = tk.Text(host, height=4, width=50, font=("Consolas", 9))
+        self.df_text.pack(fill="x")
+        ttk.Label(host, text="호스트에서 `ip -br addr` 결과 붙여 넣기 (선택)").pack(anchor="w", pady=(6, 0))
+        self.ip_text = tk.Text(host, height=6, width=50, font=("Consolas", 9))
+        self.ip_text.pack(fill="both", expand=True)
+        btns = ttk.Frame(self)
+        btns.pack(fill="x", pady=6)
+        ttk.Button(btns, text="검사", command=self.run).pack(side="left")
+        self.summary = ttk.Label(btns, text="")
+        self.summary.pack(side="left", padx=10)
+        self.tree = ttk.Treeview(self, columns=("판정", "항목", "내용"), show="headings", height=8)
+        for col, w in (("판정", 80), ("항목", 120), ("내용", 640)):
+            self.tree.heading(col, text=col)
+            self.tree.column(col, width=w, anchor="center" if col == "판정" else "w", stretch=col == "내용")
+        self.tree.tag_configure("bad", foreground="#c62828")
+        self.tree.tag_configure("warn", foreground="#b26a00")
+        self.tree.tag_configure("good", foreground="#1a7f37")
+        self.tree.pack(fill="both", expand=True)
+
+    def plan(self) -> deploy.Plan:
+        v = {k: var.get() for k, var in self.vars.items()}
+        dns = [d for d in re.split(r"[,\s]+", v.pop("dns")) if d]
+        return deploy.Plan(product=self.product.get(), dns=dns, **v)
+
+    def run(self) -> list:
+        host = deploy.host_info(self.df_text.get("1.0", "end"), self.ip_text.get("1.0", "end"))
+        checks = deploy.check(self.plan(), host)
+        self.tree.delete(*self.tree.get_children())
+        order = {deploy.ERROR: 0, deploy.CHECK: 1, deploy.OK: 2}
+        for c in sorted(checks, key=lambda c: order[c.level]):
+            tag = {deploy.ERROR: "bad", deploy.CHECK: "warn"}.get(c.level, "good")
+            self.tree.insert("", "end", values=(c.level, c.item, c.message), tags=(tag,))
+        line = deploy.summary_line(checks)
+        self.summary.configure(text=line)
+        self.app.status(f"배포 전 검사: {line}")
+        return checks
+
+
+class VmDeployTab(ttk.Frame):
+    """VM 배포 관련 기능을 한 탭에: install_vm.py 수정 + 배포 전 검사."""
+
+    def __init__(self, master, app: "App"):
+        super().__init__(master)
+        self.nb = ttk.Notebook(self)
+        self.nb.pack(fill="both", expand=True)
+        self.check = DeployCheckTab(self.nb, app)
+        self.patch = VmPatchTab(self.nb, app)
+        self.nb.add(self.check, text=" 배포 전 검사 ")
+        self.nb.add(self.patch, text=" install_vm.py 수정 ")
+
+
 # ---------------------------------------------------------------- 창
 
 def open_path(path: str) -> None:
@@ -721,9 +802,10 @@ class App:
         self.inspect = InspectTab(self.nb, self)
         self.holiday = HolidayTab(self.nb, self)
         self.collect = CollectTab(self.nb, self)
-        self.vmpatch = VmPatchTab(self.nb, self)
+        self.vmdeploy = VmDeployTab(self.nb, self)
+        self.vmpatch = self.vmdeploy.patch
         for tab, name in ((self.inspect, "정기점검"), (self.holiday, "holiday-table"),
-                          (self.collect, "자동 수집"), (self.vmpatch, "VM 배포 스크립트")):
+                          (self.collect, "자동 수집"), (self.vmdeploy, "VM 배포")):
             self.nb.add(tab, text=f"  {name}  ")
         self._status = ttk.Label(self.root, text="준비", anchor="w", relief="sunken", padding=(6, 2))
         self._status.pack(fill="x", side="bottom")

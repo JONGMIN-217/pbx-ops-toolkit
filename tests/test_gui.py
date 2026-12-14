@@ -98,3 +98,21 @@ def test_collect_tab_site_list(tmp_path, monkeypatch):
         dlg2.destroy()
     finally:
         app.root.destroy()
+
+
+def test_vm_deploy_tab_check():
+    app = _app()
+    try:
+        tab = app.vmdeploy.check
+        for k, v in {"ip": "192.0.2.31", "gateway": "192.0.2.1", "dns": "0.0.0.0", "host_ip": "192.0.2.20",
+                     "peer_ip": "192.0.2.20", "bridge": "br0", "disk_gb": "100"}.items():
+            tab.vars[k].set(v)
+        tab.product.set("smgr")
+        tab.ip_text.insert("1.0", "br0  UP  192.0.2.20/24\n")
+        checks = tab.run()
+        rows = [tab.tree.item(i, "values") for i in tab.tree.get_children()]
+        assert rows[0][0] == "오류"  # 오류가 맨 위
+        assert {r[1] for r in rows if r[0] == "오류"} == {"DNS", "이중화 상대 IP"}
+        assert "오류 2건" in tab.summary.cget("text") and len(rows) == len(checks)
+    finally:
+        app.root.destroy()
