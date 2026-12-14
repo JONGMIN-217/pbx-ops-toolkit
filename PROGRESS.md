@@ -91,6 +91,7 @@
 ## 실행 기록
 | 일시 (KST) | 백로그 | 내용 | PR |
 |---|---|---|---|
+| 2026-12-15 04:27 | - | 새 작업 없음: #29~#31 미머지, 새 샘플·답 없음 | - |
 | 2026-12-14 23:27 | - | 새 작업 없음: #29→#30→#31 미머지. 남은 항목은 실샘플(G450 faults·mgc, ivr_conf.ini, astramprc.sh, install_vm.py 원본) 대기. 5번 virt-install 생성기는 install_vm.py 가 배포를 맡는 현재 방식에서 필요한지 사용자 확인 후 진행 | - |
 | 2026-12-14 18:27 | G450 | G450 `show system` 화면 텍스트를 정기점검 탭에 넣으면 'G450 장비 (이름)' 한 줄: FW·가동일·PSU·모듈. FAN 없음·PSU 고장은 확인필요, 가동 1일 미만은 참고. 별도 탭 대신 정기점검 탭에 합침 | #31 |
 | 2026-12-14 18:27 | 실샘플 | `list trunk-group`·`status media-gateways` 파서·판정·항목 요약(정기점검 탭 자동 반영). 멤버 0 그룹·busy-out 은 참고, 링크 down·게이트웨이 MAJOR 는 확인필요. 보고서 trunk 행은 status trunk 없으면 list trunk-group 으로. 자동 수집 기본 명령에 추가. 마스킹본 samples/cm_sat/real 커밋 | #30 |
