@@ -16,6 +16,7 @@ from pathlib import Path
 from ..cm_sat.analyzer import analyze_texts
 from ..cm_sat.report import to_json, to_markdown
 from ..textio import read_text_any
+from . import backup as backup_mod
 from . import certs as certs_mod
 from ..report_fill import cli as report_cli
 from .runner import CollectResult
@@ -46,11 +47,25 @@ def _run(fn, argv: list[str]) -> tuple[int, str]:
     return code, buf.getvalue()
 
 
+def backup_items(res: CollectResult, now: datetime) -> list:
+    """수집한 셸 결과 중 백업 폴더 목록(ls -l)이 있으면 '백업' 한 줄."""
+    out = []
+    for r in res.results:
+        if r.kind == "shell" and r.ok and r.command.startswith("ls -l") and "ftp" in r.command:
+            for f in r.files:
+                p = res.out_dir / f
+                if p.exists():
+                    out.append(backup_mod.item_summary(p.read_text(encoding="utf-8"), now))
+    return out
+
+
 def run(res: CollectResult, analyze: bool = False, template: str | None = None,
         report_out: str | None = None, mark: str = "ok") -> PipelineResult:
     out = PipelineResult()
     files = [str(p) for p in res.sat_texts() if p.exists()]
-    extra = [certs_mod.item_summary(res.certs, res.when or datetime.now())] if res.certs else []
+    now = res.when or datetime.now()
+    extra = [certs_mod.item_summary(res.certs, now)] if res.certs else []
+    extra += backup_items(res, now)
     if not files and not (analyze and extra):
         if analyze or template:
             out.ok = False
