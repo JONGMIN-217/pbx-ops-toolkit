@@ -12,7 +12,7 @@
 ## 백로그 (우선순위 순)
 1. CM SAT 출력(list/status 명령) 분석기 — v0.1 + 실샘플(list station, display alarms) 보정 완료
 2. 정기점검 결과 → 점검 보고서 양식(엑셀) 채우기 도구 — 양식 수령(2026-12-09). 양식은 고객사명 포함이라 레포에 넣지 않고 실행 시 경로로 받음
-3. G450·AES·SM 상태 출력 요약기 — 미착수 (G450 우선)
+3. G450·AES·SM 상태 출력 요약기 — G450 show system 완료(PR #31, 정기점검 탭에 합침). show faults·mgc, AES·SM 은 실샘플 대기
 4. KVM VM 생성 명령(virt-install) 생성기 — 미착수, 배포 입력값 사전 검사 기능 포함
 
 ### 추가 후보 (사용자 실무 목록, 2026-12-09 추가. 고객사명은 일반화)
@@ -47,7 +47,7 @@
   3. ✅ holiday: 연도별 공휴일 목록 내장(holiday/builtin.py, 지금은 확인된 2027만) + 추가 휴일 칸, CLI `--year`/`--extra` (PR #27). 2028 은 공식 월력요항 발표(보통 6월) 후 추가
   4. 이후 백로그(G450 요약기, virt-install 생성기 등)는 처음부터 탭으로
      - ✅ G450 요약: 별도 탭 대신 정기점검 탭에 합침 — show system (PR #31). show faults/mgc 는 실샘플 대기
-     - ✅ 배포 전 입력값 검사(후보D) = VM 배포 탭 안 '배포 전 검사' (PR #28). install_vm.py 수정과 한 탭으로 합침. G450 은 실출력 없이 형식 추측이 커서 뒤로 미룸(실샘플 받으면 진행)
+     - ✅ 배포 전 입력값 검사(후보D) = VM 배포 탭 안 '배포 전 검사' (PR #28). install_vm.py 수정과 한 탭으로 합침.
 - 역할: 화면 구성·탭 배치 변경은 화면 스레드, 야간 작업은 엔진 기능 + 탭 연결(새 도구 탭 추가 포함). 둘 다 이 절을 먼저 갱신하고 진행
 
 ## 다음 할 일
@@ -57,7 +57,7 @@
 1. ~~[후보A] holiday-table 생성기~~ 완료 (PR #2). 사용자 확인 필요: 설명 칸 글자 수·한글 가능 여부, 12/31~01/01 1줄 입력 가능 여부
 2. ~~[후보B] install_vm.py 자동 수정~~ v0.1 머지(PR #8), v0.2 사내 매뉴얼 교체 코드 반영. 실파일(OVA 안) 받으면 함수 위치·import 확인. 사용자: 수정은 아마 get_network_ifaces 만
 3. ~~[백로그1→2] `--format json` + 점검 항목별 정상/이상 요약~~ 완료 (PR #16). ✅ collect --analyze 가 analysis.json 도 저장, 인증서도 항목별 요약에 한 줄 (PR #17)
-4. [백로그3] G450 상태 요약기 (`show system`, `show faults`, `show mgc`, `show voip-dsp`, `show utilization` 가상 샘플)
+4. [백로그3] G450 상태 요약: show system ✅(PR #31). 다음 show faults·show mgc (실샘플 받으면), show voip-dsp·show utilization 은 필요 시
 5. [백로그4 + 후보D] virt-install 생성기 + 배포 입력값 사전 검사
 6. [후보C] IVR ivr_conf.ini 갱신 도구 (실제 ini 형식 샘플 필요)
 7. [백로그3] AES / SM 상태 요약기
