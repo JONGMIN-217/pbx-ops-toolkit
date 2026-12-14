@@ -34,11 +34,31 @@ def test_tabs_and_inspect_flow():
     try:
         assert len(app.nb.tabs()) == 4
         app.inspect.add_files([str(ROOT / "samples/cm_sat/virtual/status_trunk.txt")])
-        assert "트렁크" in app.inspect.out.get()
+        assert app.inspect.table.rows()[0][:3] == ("트렁크", "status trunk", "확인필요")
         app.holiday.holidays.set(str(ROOT / "samples/holiday/kr_2027.txt"))
         app.holiday.run()
         assert "holiday-table" in app.holiday.out.get()
         app.vmpatch.file.add([str(ROOT / "samples/vmpatch/virtual/install_vm.py")])
         assert app.vmpatch.out.get().strip()
+    finally:
+        app.root.destroy()
+
+
+def test_inspect_table_rows_and_detail():
+    app = _app()
+    try:
+        real = ROOT / "samples/cm_sat/real"
+        app.inspect.add_files([str(real / n) for n in
+                               ("list_station.txt", "list_registered_ip_stations.txt", "status_trunk_80.txt")])
+        rows = app.inspect.table.rows()
+        status = {r[1]: r[2] for r in rows}
+        assert status == {"list station": "확인필요", "list registered-ip-stations": "OK", "status trunk": "OK"}
+        # 처음 확인필요 항목(내선)이 자동 선택되고 상세에 미등록 단말이 보임
+        assert app.inspect.table.tree.selection() == ("0",)
+        assert "미등록" in app.inspect.out.get() and "[확인필요] 내선" in app.inspect.out.get()
+        app.inspect.table.select(2)
+        app.inspect.table._selected()
+        assert "이상 내역 없음" in app.inspect.out.get()
+        assert "확인필요 1개" in app.status_text()
     finally:
         app.root.destroy()

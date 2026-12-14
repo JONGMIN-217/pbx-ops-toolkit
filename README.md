@@ -11,7 +11,7 @@
 | [install_vm.py 자동 수정](docs/vm_patch.md) | OVA 배포 스크립트를 OS/제품 버전별 규칙으로 수정 (백업·diff·중복 적용 방지) | v0.2 (교체 코드는 사내 매뉴얼 기준, 실파일 확인 전) |
 
 ## 윈도우 실행 파일 (Python 없는 점검 PC용)
-**화면 버전 `pbx-ops-gui.exe`**: 더블클릭 실행, 파일을 끌어다 놓으면 분석·보고서 작성 (명령어 입력 없음).
+**화면 버전 `pbx-ops-gui.exe`**: 더블클릭 실행, 파일을 끌어다 놓으면 분석·보고서 작성 (명령어 입력 없음). 정기점검 탭은 항목별 OK/확인필요 표로 보여 주고, 항목을 고르면 상세 내역이 나옵니다.
 명령 버전 `pbx-ops.exe` 하나로 모든 도구를 실행합니다 (`pbx-ops.exe sat|holiday|report|collect|vmpatch ...`).
 받는 법·쓰는 법·반입 승인용 정보: [packaging/build_exe.md](packaging/build_exe.md)
 
