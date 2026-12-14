@@ -35,11 +35,12 @@ class SiteForm:
     shell_port: str = "22"
     sat_commands: list[str] = field(default_factory=lambda: list(DEFAULT_SAT))
     shell_commands: list[str] = field(default_factory=lambda: list(DEFAULT_SHELL))
+    cycle: str = "monthly"  # 점검 주기 monthly(매월) | quarterly(분기)
 
     @classmethod
     def from_config(cls, cfg: SiteConfig) -> "SiteForm":
         return cls(cfg.name, cfg.host, cfg.username, str(cfg.port), str(cfg.shell_port),
-                   list(cfg.sat_commands), list(cfg.shell_commands))
+                   list(cfg.sat_commands), list(cfg.shell_commands), cfg.cycle)
 
 
 def render_ini(form: SiteForm) -> str:
@@ -54,7 +55,8 @@ def render_ini(form: SiteForm) -> str:
         f"port = {form.port.strip() or '5022'}\n"
         f"shell_port = {form.shell_port.strip() or '22'}\n"
         f"username = {form.username.strip()}\n"
-        "host_key = ask\n\n"
+        "host_key = ask\n"
+        f"cycle = {form.cycle.strip() or 'monthly'}\n\n"
         "[sat]\nterminal = sunt\nnext_page_key = esc[18~\n"
         f"commands ={block(form.sat_commands)}\n\n"
         f"[shell]\ncommands ={block(form.shell_commands)}\n"

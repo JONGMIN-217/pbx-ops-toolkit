@@ -96,7 +96,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  실패 [{r.kind}] {r.command}: {r.error}")
     post_ok = True
     if args.analyze or args.template:
-        post = pipeline.run(res, args.analyze, args.template, args.report_out, args.mark)
+        post = pipeline.run(res, args.analyze, args.template, args.report_out, args.mark, cfg.cycle)
         for m in post.messages:
             print(m)
         post_ok = post.ok

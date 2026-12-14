@@ -7,6 +7,7 @@ port = 5022          ; SAT 접속 포트 (CM 기본 5022)
 shell_port = 22      ; 리눅스 셸 접속 포트
 username = inspector
 host_key = ask       ; ask | accept-new | strict
+cycle = monthly      ; 점검 주기 monthly(매월) | quarterly(분기) — 백업 확인 기준 3개월/6개월
 
 [sat]
 terminal = sunt      ; SAT 터미널 타입 (sunt: 화면 방식, 사내 CM 확인 / ossi: 지원 장비만)
@@ -28,7 +29,7 @@ import configparser
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import safety
+from . import backup, safety
 
 HOST_KEY_MODES = ("ask", "accept-new", "strict")
 TERMINALS = ("sunt", "ossi")
@@ -54,6 +55,7 @@ class SiteConfig:
     timeout: float = 30.0
     sat_commands: list[str] = field(default_factory=list)
     shell_commands: list[str] = field(default_factory=list)
+    cycle: str = "monthly"  # 점검 주기 (backup.CYCLES)
 
 
 class ConfigError(ValueError):
@@ -99,6 +101,10 @@ def parse_config(text: str) -> SiteConfig:
     terminal = (sat.get("terminal", "sunt") or "sunt").strip().lower()
     if terminal not in TERMINALS:
         errors.append(f"[sat] terminal 은 {', '.join(TERMINALS)} 중 하나")
+    try:
+        cycle = backup.normalize_cycle(s.get("cycle", ""))
+    except ValueError as e:
+        errors.append(f"[site] {e}")
     if errors:
         raise ConfigError("\n".join(errors))
     if not sat_cmds and not shell_cmds:
@@ -117,6 +123,7 @@ def parse_config(text: str) -> SiteConfig:
             timeout=float(s.get("timeout", "30")),
             sat_commands=sat_cmds,
             shell_commands=shell_cmds,
+            cycle=cycle,
         )
     except ValueError as e:
         raise ConfigError(f"숫자 값 오류: {e}") from e

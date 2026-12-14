@@ -22,6 +22,13 @@ def test_save_list_load_roundtrip(tmp_path):
     assert cfg.sat_commands == sites.DEFAULT_SAT and cfg.shell_commands == sites.DEFAULT_SHELL
     assert "password" not in p.read_text(encoding="utf-8").lower()
     assert sites.SiteForm.from_config(cfg).sat_commands == sites.DEFAULT_SAT
+    assert cfg.cycle == "monthly"
+
+
+def test_cycle_saved(tmp_path):
+    sites.save(_form(cycle="quarterly"), tmp_path)
+    cfg = sites.load("site-a", tmp_path)
+    assert cfg.cycle == "quarterly" and sites.SiteForm.from_config(cfg).cycle == "quarterly"
 
 
 def test_change_command_refused(tmp_path):
