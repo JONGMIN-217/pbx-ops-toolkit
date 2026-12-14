@@ -1,0 +1,29 @@
+G450-001(super)# show system
+System Name             :
+System Location         :
+System Contact          :
+Uptime (d,h:m:s)        : 7,01:16:19
+Call Controller Time    : 17:06:12 13 DEC 2026
+Serial No               : 00N000000000
+Model                   : G450
+Chassis HW Vintage      : 1
+Chassis HW Suffix       : A
+Mainboard HW Vintage    : 3
+Mainboard HW Suffix     : A
+Mainboard HW CS         : 3.0.3
+Mainboard FW Vintage    : 43.9.0
+LAN MAC Address         : 00:00:5e:00:53:00
+WAN1 MAC Address        : 00:00:5e:00:53:01
+WAN2 MAC Address        : 00:00:5e:00:53:02
+SERVICES MAC address    : 00:00:5e:00:53:03
+Memory #1               : 256MB
+Compact Flash Memory    : No CompactFlash card is installed
+PSU #1                  : AC 400W
+PSU #2                  : AC 400W
+Media Socket #1         : MP80 VoIP DSP Module
+Media Socket #2         : Not present
+
+Media Socket #3         : Not present
+Media Socket #4         : Not present
+FAN Tray                : Present
+G450-001(super)#
