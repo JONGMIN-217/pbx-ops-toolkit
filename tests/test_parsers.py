@@ -112,3 +112,36 @@ def test_trunk_real_layout_four_digit_member_and_page_title():
     assert not res.unparsed
     assert [r["member"] for r in res.records] == ["0080/0001", "0080/0014", "0080/0015"]
     assert res.records[0]["group"] == "80" and res.records[2]["state"] == "out-of-service-NE"
+
+
+def test_media_gateways_link_down_and_major():
+    from pbx_ops.cm_sat import analyze_text
+    from pbx_ops.cm_sat.summary import item_summaries
+
+    text = """status media-gateways
+                   BUSY-OUT SUMMARY     H.248 LINK SUMMARY
+    Major:    1       Trunks:    0       Links Down:    1     # Logins: 01
+    Minor:    0     Stations:    0         Links Up:    1
+  Warning:    0
+                                GATEWAY STATUS
+     Alarms          Alarms          Alarms          Alarms          Alarms
+ MG Mj Mn Wn Lk  MG Mj Mn Wn Lk  MG Mj Mn Wn Lk  MG Mj Mn Wn Lk  MG Mj Mn Wn Lk
+  1  1| 0| 0|up    2  0| 0| 0|dn
+"""
+    r = analyze_text(text)
+    recs = r.parsed["status media-gateways"].records
+    assert [x["mg"] for x in recs] == ["1", "2"]
+    items = {(f.target, f.item) for f in r.findings}
+    assert ("게이트웨이 2", "H.248 링크") in items and ("게이트웨이 1", "MAJOR 알람") in items
+    it = item_summaries(r)[0]
+    assert it.status == "확인필요" and it.issues == 2
+    assert "down 1" in it.detail and "MAJOR 알람 1건" in it.detail
+
+
+def test_trunk_group_with_command_echo():
+    from pbx_ops.cm_sat.preprocess import split_sections
+
+    text = "list trunk-group\nGrp      No.    Out Que\nNo.  TAC  Group Type   Group Name   Mem  TN  COR CDR Meas Dsp Len\n" \
+           "1    #01  isdn         to CO        30   1   1   y   none n   0\n"
+    secs = split_sections(text)
+    assert [s.command for s in secs] == ["list trunk-group"]

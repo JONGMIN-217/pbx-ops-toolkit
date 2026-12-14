@@ -116,6 +116,39 @@ def alarm_summary(records: list[dict]) -> str:
     return ", ".join(f"{m} {t} {n}건" for (m, t), n in items)
 
 
+# ---------------------------------------------------------------- list trunk-group
+def check_trunk_groups(records: list[dict]) -> list[Finding]:
+    """멤버 0개 그룹은 참고(정보)만. 시험·예비 그룹이 흔해서 확인필요로 올리지 않는다
+    (사내 CM 의 멤버 0 그룹은 테스트용, 사용자 확인 2026-12-14)."""
+    out = []
+    for r in records:
+        if r["members"] == 0:
+            out.append(Finding("list trunk-group", f"트렁크 그룹 {r['group']} ({r['name'] or r['type']})",
+                               "멤버 수", "0", Severity.INFO,
+                               "멤버가 없는 그룹. 시험·예비 그룹이면 정상, 사용 중이어야 하면 멤버 추가 필요"))
+    return out
+
+
+# ---------------------------------------------------------------- status media-gateways
+def check_media_gateways(records: list[dict], meta: dict) -> list[Finding]:
+    """게이트웨이 링크 끊김·MAJOR 알람은 확인필요. MINOR/WARNING 은 보고 대상 아님(알람 기준과 같음).
+    busy-out 은 관리자가 일부러 건 상태라 참고(정보)로만."""
+    out = []
+    for r in records:
+        target = f"게이트웨이 {r['mg']}"
+        if r["link"] != "up":
+            out.append(Finding("status media-gateways", target, "H.248 링크", r["link"], Severity.CRITICAL,
+                               "CM 과 링크 끊김: 게이트웨이 전원·네트워크·MGC 설정 확인 (G450 show mgc)"))
+        if r["major"]:
+            out.append(Finding("status media-gateways", target, "MAJOR 알람", str(r["major"]), Severity.CRITICAL,
+                               "게이트웨이 MAJOR 알람: 현장 조치 대상 (display alarms, G450 show faults)"))
+    for key, label in (("busy_trunks", "트렁크"), ("busy_stations", "내선")):
+        if meta.get(key):
+            out.append(Finding("status media-gateways", "busy-out", label, str(meta[key]), Severity.INFO,
+                               f"busy-out 된 {label} {meta[key]}개. 작업 중이 아니면 release 필요 여부 확인"))
+    return out
+
+
 # ---------------------------------------------------------------- list registered-ip-stations
 def _version_key(v: str) -> tuple:
     """펌웨어 버전 비교 키.

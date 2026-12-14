@@ -81,3 +81,33 @@ def test_real_regip_and_trunk_with_station_cross_check():
     assert len(unreg) == len(dig_ip) == 13  # 미등록 단말 수 = DIG-IP-S 알람 수
     items = {i.command: i.status for i in item_summaries(r)}
     assert items["status trunk"] == "OK" and items["list registered-ip-stations"] == "OK"
+
+
+def test_trunk_group_real():
+    from pbx_ops.cm_sat.summary import item_summaries
+
+    r = analyze_text(_read("list_trunk_group.txt"))
+    p = r.parsed["list trunk-group"]
+    assert not p.unparsed and len(p.records) == 11
+    by = {x["group"]: x for x in p.records}
+    assert by["2"]["name"] == "00-0000-0000(Corp.Fax KT)" and by["2"]["type"] == "co"
+    assert by["96"]["members"] == 255 and by["99"]["name"] == "H.323 OFFICE6 TO LAB8"
+    # 멤버 0 그룹은 참고(정보)만 → 항목은 OK
+    assert [f.target for f in r.findings] == ["트렁크 그룹 99 (H.323 OFFICE6 TO LAB8)"]
+    assert r.findings[0].severity == Severity.INFO
+    it = item_summaries(r)[0]
+    assert (it.item, it.status) == ("트렁크 그룹", "OK")
+    assert it.detail == "트렁크 그룹 11개 (sip 1, co 2, isdn 8), 멤버 0개 그룹 1 (참고)"
+
+
+def test_media_gateways_real():
+    from pbx_ops.cm_sat.summary import item_summaries
+
+    r = analyze_text(_read("status_media_gateways.txt"))
+    p = r.parsed["status media-gateways"]
+    assert not p.unparsed
+    assert p.records == [{"mg": "1", "major": 0, "minor": 0, "warning": 4, "link": "up"}]
+    assert p.meta["busy_trunks"] == 1 and p.meta["links_down"] == 0 and p.meta["warning"] == 4
+    it = item_summaries(r)[0]
+    assert (it.item, it.status) == ("게이트웨이", "OK")
+    assert it.detail == "게이트웨이 1대 (링크 up 1), MAJOR 외 알람 4건 (보고 대상 아님), busy-out 트렁크 1 (참고)"

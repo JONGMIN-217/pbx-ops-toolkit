@@ -20,12 +20,13 @@ class ItemRule:
     key: str
     command_pattern: re.Pattern  # Commend 열에서 찾을 글자
     source: str  # 분석기 명령 키
+    alt_source: str | None = None  # source 출력이 없을 때 대신 쓸 명령
 
 
 ITEM_RULES = [
     ItemRule("alarms", re.compile(r"display\s+alarms", re.I), "display alarms"),
     ItemRule("station", re.compile(r"status\s+station", re.I), "list station"),
-    ItemRule("trunk", re.compile(r"list\s+trunk-group", re.I), "status trunk"),  # 시그널링 그룹 행(#test signaling-group)과 구분
+    ItemRule("trunk", re.compile(r"list\s+trunk-group", re.I), "status trunk", "list trunk-group"),  # 시그널링 그룹 행(#test signaling-group)과 구분
 ]
 
 
@@ -63,7 +64,10 @@ def evaluate(result: AnalysisResult, rule: ItemRule, mark: str = "OK") -> ItemRe
     - 그 외: 이상 없으면 표시(mark), 이상이 있으면 칸을 비워 두고 화면에 확인 사항 출력
     - '정상' 같은 글자 대신 OK 또는 체크 표시만 씀
     """
-    parsed = result.parsed.get(rule.source)
+    source = rule.source
+    if source not in result.parsed and rule.alt_source in result.parsed:
+        source = rule.alt_source  # 예: status trunk 없이 list trunk-group 만 넣은 경우
+    parsed = result.parsed.get(source)
     if parsed is None:
         return None
 
@@ -74,12 +78,12 @@ def evaluate(result: AnalysisResult, rule: ItemRule, mark: str = "OK") -> ItemRe
         remark = f"미해결 {len(active)}건: {alarm_summary(parsed.records)}" if active else ""
         return ItemResult(rule.key, mark, remark, warns)
 
-    issues = _issues(result, rule.source)
+    issues = _issues(result, source)
     if rule.key == "station":
         issues += [f for f in result.findings if f.command == "교차 점검"]
     warns = [f"{f.target} {f.item}={f.value}: {f.reason}" for f in issues]
 
-    remark = detail(rule.source, parsed.records) if rule.key in ("station", "trunk") else ""
+    remark = detail(source, parsed.records, parsed.meta) if rule.key in ("station", "trunk") else ""
     return ItemResult(rule.key, None if issues else mark, remark, warns)
 
 

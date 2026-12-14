@@ -53,3 +53,4 @@ class ParseResult:
     command: str
     records: list[dict] = field(default_factory=list)
     unparsed: list[str] = field(default_factory=list)
+    meta: dict = field(default_factory=dict)  # 표 밖 합계 값 (status media-gateways 의 알람·busy-out 수 등)
