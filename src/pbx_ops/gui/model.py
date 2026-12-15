@@ -53,7 +53,8 @@ class InspectionView:
         return f"항목 {len(self.items)}개 중 확인필요 {bad}개" if self.items else "인식한 출력이 없습니다."
 
 
-def build_view(paths: list[str], now: datetime | None = None) -> InspectionView:
+def build_view(paths: list[str], now: datetime | None = None,
+               cycle: str = backup.DEFAULT_CYCLE) -> InspectionView:
     """SAT 출력은 분석기로, 셸 결과 중 백업 폴더 목록(ls -l)은 '백업' 한 줄로."""
     view = InspectionView()
     texts, extra = [], []
@@ -65,7 +66,7 @@ def build_view(paths: list[str], now: datetime | None = None) -> InspectionView:
             view.errors.append(f"{Path(p).name}: {e}")
             continue
         if backup.looks_like_listing(text):
-            extra.append(backup.item_summary(text, now))
+            extra.append(backup.item_summary(text, now, cycle))
         else:
             texts.append((Path(p).name, text))
     if not texts and not extra:

@@ -47,7 +47,7 @@ def _run(fn, argv: list[str]) -> tuple[int, str]:
     return code, buf.getvalue()
 
 
-def backup_items(res: CollectResult, now: datetime) -> list:
+def backup_items(res: CollectResult, now: datetime, cycle: str = backup_mod.DEFAULT_CYCLE) -> list:
     """수집한 셸 결과 중 백업 폴더 목록(ls -l)이 있으면 '백업' 한 줄."""
     out = []
     for r in res.results:
@@ -55,17 +55,18 @@ def backup_items(res: CollectResult, now: datetime) -> list:
             for f in r.files:
                 p = res.out_dir / f
                 if p.exists():
-                    out.append(backup_mod.item_summary(p.read_text(encoding="utf-8"), now))
+                    out.append(backup_mod.item_summary(p.read_text(encoding="utf-8"), now, cycle))
     return out
 
 
 def run(res: CollectResult, analyze: bool = False, template: str | None = None,
-        report_out: str | None = None, mark: str = "ok") -> PipelineResult:
+        report_out: str | None = None, mark: str = "ok",
+        cycle: str = backup_mod.DEFAULT_CYCLE) -> PipelineResult:
     out = PipelineResult()
     files = [str(p) for p in res.sat_texts() if p.exists()]
     now = res.when or datetime.now()
     extra = [certs_mod.item_summary(res.certs, now)] if res.certs else []
-    extra += backup_items(res, now)
+    extra += backup_items(res, now, cycle)
     if not files and not (analyze and extra):
         if analyze or template:
             out.ok = False

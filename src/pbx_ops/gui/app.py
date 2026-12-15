@@ -30,7 +30,10 @@ from ..report_fill import cli as report_cli
 from ..collect import sites
 from ..deploycheck import core as deploy
 from ..vmpatch import cli as vmpatch_cli
+from ..collect import backup
 from .model import COLUMNS, InspectionView, build_view
+
+CYCLE_LABELS = {k: v[0] for k, v in backup.CYCLES.items()}  # monthly → 매월
 
 try:  # 선택 의존성: 파일 끌어다 놓기
     from tkinterdnd2 import DND_FILES, TkinterDnD  # type: ignore
@@ -251,6 +254,12 @@ class InspectTab(ttk.Frame):
         ttk.Entry(opt, textvariable=self.date, width=14).pack(side="left")
         ttk.Label(opt, text="   이상 없음 표시").pack(side="left")
         ttk.Combobox(opt, textvariable=self.mark, values=["OK", "✓"], width=5, state="readonly").pack(side="left")
+        # 점검 주기: 백업 확인 기준 (매월 3개월 / 분기 6개월)
+        self.cycle = tk.StringVar(value=CYCLE_LABELS[backup.DEFAULT_CYCLE])
+        ttk.Label(opt, text="   점검 주기").pack(side="left")
+        cyc = ttk.Combobox(opt, textvariable=self.cycle, values=list(CYCLE_LABELS.values()), width=6, state="readonly")
+        cyc.pack(side="left")
+        cyc.bind("<<ComboboxSelected>>", lambda _e: self.analyze())
         btns = ttk.Frame(self)
         btns.pack(fill="x")
         ttk.Button(btns, text="보고서 채워서 저장", command=self.fill_report).pack(side="left")
@@ -277,7 +286,7 @@ class InspectTab(ttk.Frame):
             self.app.status("파일을 넣으면 바로 분석합니다.")
             return
         try:
-            self.view = build_view(list(self.files.files))
+            self.view = build_view(list(self.files.files), cycle=backup.normalize_cycle(self.cycle.get()))
         except Exception as e:  # 화면이 죽지 않게
             self.view = InspectionView(errors=[f"분석 오류: {type(e).__name__}: {e}"])
         self.table.set_rows(self.view.rows())
@@ -426,6 +435,11 @@ class SiteDialog(tk.Toplevel):
             ttk.Entry(box, textvariable=var, width=32).grid(row=r, column=1, sticky="we", pady=2)
             self.vars[key] = var
         r = len(self.FIELDS)
+        ttk.Label(box, text="점검 주기 (백업 기준)").grid(row=r, column=0, sticky="w", pady=2)
+        self.cycle = tk.StringVar(value=CYCLE_LABELS.get(form.cycle, CYCLE_LABELS[backup.DEFAULT_CYCLE]))
+        ttk.Combobox(box, textvariable=self.cycle, values=list(CYCLE_LABELS.values()), width=8,
+                     state="readonly").grid(row=r, column=1, sticky="w", pady=2)
+        r += 1
         ttk.Label(box, text="SAT 명령 (한 줄에 하나)").grid(row=r, column=0, sticky="nw", pady=(8, 2))
         self.sat = tk.Text(box, height=6, width=40)
         self.sat.insert("1.0", "\n".join(form.sat_commands))
@@ -450,7 +464,7 @@ class SiteDialog(tk.Toplevel):
 
         v = {k: var.get() for k, var in self.vars.items()}
         return sites.SiteForm(v["name"], v["host"], v["username"], v["port"], v["shell_port"],
-                              lines(self.sat), lines(self.shell))
+                              lines(self.sat), lines(self.shell), backup.normalize_cycle(self.cycle.get()))
 
     def save(self) -> None:
         err = self.on_save(self.form())

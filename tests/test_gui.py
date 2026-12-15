@@ -86,7 +86,10 @@ def test_collect_tab_site_list(tmp_path, monkeypatch):
         dlg.vars["name"].set("lab-1")
         dlg.vars["host"].set("192.0.2.10")
         dlg.vars["username"].set("inspector")
+        assert dlg.cycle.get() == "매월"
+        dlg.cycle.set("분기")
         dlg.save()
+        assert sites.load("lab-1", tab.sites_dir).cycle == "quarterly"
         assert tab.site.get() == "lab-1" and tab.config.get().endswith("lab-1.ini")
         assert "192.0.2.10" in tab.site_note.cget("text")
         # 오류는 창에 표시하고 저장 안 함
@@ -96,6 +99,24 @@ def test_collect_tab_site_list(tmp_path, monkeypatch):
         assert "change" in dlg2.error.cget("text")
         assert list(sites.list_sites(tab.sites_dir)) == ["lab-1"]
         dlg2.destroy()
+    finally:
+        app.root.destroy()
+
+
+def test_inspect_cycle_changes_backup_row(tmp_path):
+    from datetime import date
+    p = tmp_path / "ls.txt"
+    p.write_text("-rw-rw-r-- 1 dadmin susers 1 Jan  1 01:00 xln_CMHOST_010000_20260101.tar.gz\n", encoding="utf-8")
+    app = _app()
+    try:
+        tab = app.inspect
+        assert tab.cycle.get() == "매월"
+        tab.add_files([str(p)])
+        # 2026-01-01 백업: 오늘(2026-12 이후) 기준 매월 3개월 지남, 분기 6개월도 지남
+        assert tab.view.items[0].status == "확인필요" and "매월" in tab.view.items[0].detail
+        tab.cycle.set("분기")
+        tab.analyze()
+        assert "분기" in tab.view.items[0].detail
     finally:
         app.root.destroy()
 

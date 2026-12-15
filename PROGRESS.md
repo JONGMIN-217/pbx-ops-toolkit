@@ -41,7 +41,7 @@
 - 확정: 정기점검 탭 = 분석 + 보고서 채우기 한 화면. 점검과 holiday-table 은 같은 프로그램(같이 쓰는 일이 대부분).
 - 뼈대: PR #21 (탭 4개, 끌어다 놓기, exe 빌드). 결과는 아직 글자 표.
 - 다음 순서:
-  1-1. ✅ 최근 CM 백업 날짜 한 줄 (PR #25). 사용자 확인 필요: 마지막 백업 후 며칠 지나면 확인필요로 볼지
+  1-1. ✅ 최근 CM 백업 날짜 한 줄 (PR #25). ✅ 확인필요 기준 = 점검 주기별(사용자 12-14): 매월 점검 3개월, 분기 점검 6개월 초과. 사이트 설정 `cycle`, 정기점검 탭·사이트 창 '점검 주기' (PR #29)
   1. ✅ 정기점검 결과를 항목별 OK/확인필요 표(Treeview)로, 항목 선택·더블클릭 시 상세 (PR #24, gui/model.py 는 tkinter 없이 시험)
   2. ✅ 자동 수집: 사이트 목록을 프로그램 안에서 추가·수정·삭제 (PR #26, %APPDATA%\pbx-ops\sites\<이름>.ini, 비밀번호 저장 안 함, 저장 전 조회 명령 검사)
   3. ✅ holiday: 연도별 공휴일 목록 내장(holiday/builtin.py, 지금은 확인된 2027만) + 추가 휴일 칸, CLI `--year`/`--extra` (PR #27). 2028 은 공식 월력요항 발표(보통 6월) 후 추가
@@ -66,13 +66,13 @@
 
 ### 지금 필요한 것 (우선순위 순)
 1. SAT `status trunk <그룹>` 중 OOS 멤버가 있는 출력 (있을 때만) — 비정상 상태 글자 확인
-2. SAT `list trunk-group`, `status media-gateways`
-3. install_vm.py 원본 (OVA 안의 파일, 마스킹) — 사용자가 나중에 전달 예정. vmpatch 함수 위치·import 확인용
-4. ivr_conf.ini 공휴일 부분 (마스킹) — 후보C용
-5. astramprc.sh 출력 + 정상 0 항목 목록 — 후보E용
-6. G450 `show system`, `show faults`, `show mgc` (마스킹) — G450 요약기용, 실출력 없이는 형식 추측이라 보류 중
+2. install_vm.py 원본 (OVA 안의 파일, 마스킹) — 사용자가 나중에 전달 예정. vmpatch 함수 위치·import 확인용
+3. ivr_conf.ini 공휴일 부분 (마스킹) — 후보C용
+4. astramprc.sh 출력 + 정상 0 항목 목록 — 후보E용
+5. G450 `show faults`, `show mgc` (마스킹) — G450 요약기용 (`show system` 은 12-14 받음)
 
 ### 이미 받은 것 (다시 요청하지 않음)
+- 2026-12-14: `list trunk-group`, `status media-gateways` (screen capture), G450 `show system` (SSH 화면 텍스트). 사내 테스트 트렁크라 내용 확인 불필요(사용자). 마스킹본 project-files samples-review/2026-12-14/, 사용자가 확인 생략 → 커밋 가능. 백업 확인필요 기준(매월 3개월/분기 6개월)
 - 2026-12-09: `list station`, `display alarms` (screen capture), 같은 명령 + `display holiday-table 1` 의 export fields / export data, export data 항목 목록, 점검 보고서 양식(코엑스 기준)
 - 2026-12-11: 백업 파일 형식(xln_*.tar.gz, 그대로 사용), `list registered-ip-stations`, `status trunk 80` (screen capture, 전부 in-service, 마스킹본 samples/cm_sat/real 에 커밋), 백업 폴더 `ls -l /var/home/ftp/pub` (웹 Backup Now 화면 경로)
 - 2026-12-10: sunt 화면 스크린샷, sunt PuTTY 로그(SSH 5022, list station 4페이지·logoff), 사내 CM deploy 매뉴얼의 install_vm.py 수정 코드, 셸 점검 명령 출력·tlscertmanage·인증서 폴더/ID 파일 목록·openssl 출력
@@ -90,6 +90,7 @@
 ## 실행 기록
 | 일시 (KST) | 백로그 | 내용 | PR |
 |---|---|---|---|
+| 2026-12-14 18:27 | GUI 1-1 | 백업 확인필요 기준을 점검 주기별로: 매월 3개월·분기 6개월 초과 시 확인필요(말일 보정). 사이트 설정 `cycle`, 정기점검 탭·사이트 창에 '점검 주기' 선택 | #29 |
 | 2026-12-14 04:27 | - | 새 작업 없음: PR 미머지, 새 실샘플·답 없음 | - |
 | 2026-12-13 23:27 | - | 새 작업 없음: PR 미머지, 새 실샘플·답 없음 | - |
 | 2026-12-13 18:27 | - | 새 작업 없음: PR 미머지, 새 실샘플·답 없음 | - |
