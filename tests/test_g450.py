@@ -44,3 +44,48 @@ def test_gui_view_g450_row(tmp_path):
     p.write_text(TEXT, encoding="utf-8")
     v = build_view([str(p)])
     assert v.rows() == [("G450 장비 (G450-001)", "show system", "OK", "G450 FW 43.9.0, 가동 7일, PSU 2개, MP80, FAN 정상")]
+
+
+FULL = (REAL.parent / "show_system_mgc_faults.txt").read_text(encoding="utf-8")
+
+
+def test_split_commands_real():
+    cmds = show.split_commands(FULL)
+    assert list(cmds) == ["show system", "show mgc", "show faults"]
+    assert "SW Version" not in cmds["show system"]  # mgc 의 '키 : 값' 이 섞이지 않음
+    assert show.host_name(FULL) == "G450-002"
+
+
+def test_parse_mgc_and_faults_real():
+    cmds = show.split_commands(FULL)
+    mgc = show.parse_mgc(cmds["show mgc"])
+    assert (mgc["registered"], mgc["link"], mgc["encryption"]) == ("YES", "UP", "PTLS")
+    assert mgc["primary"] == ["192.0.2.30"] and mgc["secondary"] == [] and mgc["sls"] == "disabled"
+    assert show.parse_faults(cmds["show faults"]) == {"faults": [], "indications": [], "led": "off"}
+
+
+def test_item_summary_full_real():
+    it = show.item_summary(FULL)
+    assert (it.item, it.command, it.status) == ("G450 장비 (G450-002)", "show system/mgc/faults", "OK")
+    assert it.detail == ("G450 FW 43.30.0, 가동 6일, PSU 1개, MP160×2, FAN 정상, "
+                         "MGC 등록 (H.248 UP, PTLS), 보조 MGC 없음 (참고), 고장 없음")
+
+
+def test_mgc_down_and_active_fault():
+    t = FULL.replace("Registered  : YES", "Registered  : NO").replace("H248 Link Status    : UP",
+                                                                      "H248 Link Status    : DOWN")
+    t = t.replace("No Fault Messages", "  1  Media Module 2 failed  (cd 13)")
+    t = t.replace("ALM LED is off", "ALM LED is on")
+    it = show.item_summary(t)
+    assert it.status == "확인필요" and it.issues == 4
+    assert "MGC 미등록(Registered NO)" in it.detail and "H.248 링크 DOWN" in it.detail
+    assert "활성 고장 1건" in it.detail and "ALM LED 켜짐" in it.detail
+
+
+def test_faults_only_without_prompt(tmp_path):
+    only = FULL[FULL.index("CURRENTLY ACTIVE FAULTS"):]
+    assert show.looks_like_g450(only)
+    p = tmp_path / "faults.txt"
+    p.write_text(only, encoding="utf-8")
+    rows = build_view([str(p)]).rows()
+    assert rows == [("G450 장비", "show faults", "OK", "고장 없음")]

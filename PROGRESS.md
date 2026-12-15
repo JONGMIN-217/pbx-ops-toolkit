@@ -12,14 +12,14 @@
 ## 백로그 (우선순위 순)
 1. CM SAT 출력(list/status 명령) 분석기 — v0.1 + 실샘플(list station, display alarms) 보정 완료
 2. 정기점검 결과 → 점검 보고서 양식(엑셀) 채우기 도구 — 양식 수령(2026-12-09). 양식은 고객사명 포함이라 레포에 넣지 않고 실행 시 경로로 받음
-3. G450·AES·SM 상태 출력 요약기 — G450 show system 완료(PR #31, 정기점검 탭에 합침). show faults·mgc, AES·SM 은 실샘플 대기
-4. KVM VM 생성 명령(virt-install) 생성기 — 미착수, 배포 입력값 사전 검사 기능 포함
+3. G450·AES·SM 상태 출력 요약기 — G450 show system(PR #31)·show mgc·show faults(PR #32) 완료, 정기점검 탭에 합침. AES·SM 은 실샘플 대기
+4. ~~KVM VM 생성 명령(virt-install) 생성기~~ 제외 (사용자 12-15: VM 은 install_vm.py 또는 Cockpit 으로 생성). 배포 입력값 사전 검사는 PR #28 로 완료
 
 ### 추가 후보 (사용자 실무 목록, 2026-12-09 추가. 고객사명은 일반화)
 - A. ✅ v0.1 완료 (PR #2) **CM holiday-table 입력값 생성기** ★효과 큼: 공휴일 목록 → 주말 낀 연속일을 기간으로 묶어 테이블 한도(15줄) 이내로 출력. 여러 고객사에서 반복 (손으로 13줄로 묶은 사례 있음)
 - B. **install_vm.py 자동 수정 스크립트** ★효과 큼: OVA 배포 스크립트를 OS/버전별 규칙으로 일괄 수정. 알려진 규칙: Rocky Linux에서 `get_network_ifaces()` 교체, SMGR 10.3에서 `setSessionsTimeout` 호출 주석 처리. 백업 생성·변경 diff 출력·멱등성 필수
 - C. **IVR 공휴일 ivr_conf.ini 갱신 도구**: 날짜 붙은 백업 파일명 생성 → 공휴일 줄 추가 → 형식 검사. 3개 사이트 반복 (A의 공휴일 목록 재사용)
-- D. **배포 입력값 사전 검사** (→ 백로그4 virt-install 생성기의 검증 기능으로 묶음): 디스크 여유 공간(64GB 중 56GB 사용으로 배포 실패 사례), DNS 0.0.0.0 금지(SMGR 검증 실패 사례), CM 이중화 상대 IP에 호스트 IP 입력 실수 검출, VM별 브리지·대역 대조(관리용 VM이 다른 브리지에 붙어 통신 불가 사례)
+- D. **배포 입력값 사전 검사** (✅ PR #28 VM 배포 탭 '배포 전 검사'): 디스크 여유 공간(64GB 중 56GB 사용으로 배포 실패 사례), DNS 0.0.0.0 금지(SMGR 검증 실패 사례), CM 이중화 상대 IP에 호스트 IP 입력 실수 검출, VM별 브리지·대역 대조(관리용 VM이 다른 브리지에 붙어 통신 불가 사례)
 - E. **Astra CTI 프로세스 점검 판정**: astramprc.sh 출력에서 정상적으로 0인 항목과 이상 항목 구분 — 실샘플·판정 기준 필요
 ### 입력 형식·자동 수집 (사용자 요청 2026-12-09)
 - F. **입력 형식 자동 판별 + 다중 형식 파서**: 지금은 ASA(Avaya Site Administration) Report의 "export screen capture to file"(화면 그대로, 80열, CRLF, "Voice System name:" 머리) 기준.
@@ -45,8 +45,8 @@
   1. ✅ 정기점검 결과를 항목별 OK/확인필요 표(Treeview)로, 항목 선택·더블클릭 시 상세 (PR #24, gui/model.py 는 tkinter 없이 시험)
   2. ✅ 자동 수집: 사이트 목록을 프로그램 안에서 추가·수정·삭제 (PR #26, %APPDATA%\pbx-ops\sites\<이름>.ini, 비밀번호 저장 안 함, 저장 전 조회 명령 검사)
   3. ✅ holiday: 연도별 공휴일 목록 내장(holiday/builtin.py, 지금은 확인된 2027만) + 추가 휴일 칸, CLI `--year`/`--extra` (PR #27). 2028 은 공식 월력요항 발표(보통 6월) 후 추가
-  4. 이후 백로그(G450 요약기, virt-install 생성기 등)는 처음부터 탭으로
-     - ✅ G450 요약: 별도 탭 대신 정기점검 탭에 합침 — show system (PR #31). show faults/mgc 는 실샘플 대기
+  4. 이후 백로그는 처음부터 탭으로 (합칠 만하면 기존 탭에)
+     - ✅ G450 요약: 별도 탭 대신 정기점검 탭에 합침 — show system (PR #31), show mgc·show faults (PR #32)
      - ✅ 배포 전 입력값 검사(후보D) = VM 배포 탭 안 '배포 전 검사' (PR #28). install_vm.py 수정과 한 탭으로 합침.
 - 역할: 화면 구성·탭 배치 변경은 화면 스레드, 야간 작업은 엔진 기능 + 탭 연결(새 도구 탭 추가 포함). 둘 다 이 절을 먼저 갱신하고 진행
 
@@ -57,8 +57,8 @@
 1. ~~[후보A] holiday-table 생성기~~ 완료 (PR #2). 사용자 확인 필요: 설명 칸 글자 수·한글 가능 여부, 12/31~01/01 1줄 입력 가능 여부
 2. ~~[후보B] install_vm.py 자동 수정~~ v0.1 머지(PR #8), v0.2 사내 매뉴얼 교체 코드 반영. 실파일(OVA 안) 받으면 함수 위치·import 확인. 사용자: 수정은 아마 get_network_ifaces 만
 3. ~~[백로그1→2] `--format json` + 점검 항목별 정상/이상 요약~~ 완료 (PR #16). ✅ collect --analyze 가 analysis.json 도 저장, 인증서도 항목별 요약에 한 줄 (PR #17)
-4. [백로그3] G450 상태 요약: show system ✅(PR #31). 다음 show faults·show mgc (실샘플 받으면), show voip-dsp·show utilization 은 필요 시
-5. [백로그4 + 후보D] virt-install 생성기 + 배포 입력값 사전 검사
+4. [백로그3] G450 상태 요약: show system ✅(PR #31), show mgc·show faults ✅(PR #32). show voip-dsp·show utilization 은 필요 시
+5. ~~[백로그4] virt-install 생성기~~ 제외 (사용자 12-15: install_vm.py 또는 Cockpit 사용). 후보D 배포 전 검사는 PR #28
 6. [후보C] IVR ivr_conf.ini 갱신 도구 (실제 ini 형식 샘플 필요)
 7. [백로그3] AES / SM 상태 요약기
 
@@ -70,9 +70,9 @@
 2. install_vm.py 원본 (OVA 안의 파일, 마스킹) — 사용자가 나중에 전달 예정. vmpatch 함수 위치·import 확인용
 3. ivr_conf.ini 공휴일 부분 (마스킹) — 후보C용
 4. astramprc.sh 출력 + 정상 0 항목 목록 — 후보E용
-5. G450 `show faults`, `show mgc` (마스킹) — G450 장비 항목에 고장·MGC 연결 추가용 (`show system` 은 12-14 받음, PR #31)
 
 ### 이미 받은 것 (다시 요청하지 않음)
+- 2026-12-15: G450 `show system`·`show mgc`·`show faults` (다른 G450, 한 파일에 이어 붙음). 장비명·시리얼·MAC·IP 마스킹, 사용자 승인 → samples/g450/real/show_system_mgc_faults.txt
 - 2026-12-14: `list trunk-group`, `status media-gateways` (screen capture), G450 `show system` (SSH 화면 텍스트). 사내 테스트 트렁크라 내용 확인 불필요(사용자). 마스킹본 project-files samples-review/2026-12-14/, 사용자가 확인 생략 → 커밋 가능. 백업 확인필요 기준(매월 3개월/분기 6개월)
 - 2026-12-09: `list station`, `display alarms` (screen capture), 같은 명령 + `display holiday-table 1` 의 export fields / export data, export data 항목 목록, 점검 보고서 양식(코엑스 기준)
 - 2026-12-11: 백업 파일 형식(xln_*.tar.gz, 그대로 사용), `list registered-ip-stations`, `status trunk 80` (screen capture, 전부 in-service, 마스킹본 samples/cm_sat/real 에 커밋), 백업 폴더 `ls -l /var/home/ftp/pub` (웹 Backup Now 화면 경로)
@@ -91,6 +91,7 @@
 ## 실행 기록
 | 일시 (KST) | 백로그 | 내용 | PR |
 |---|---|---|---|
+| 2026-12-15 09:30 | G450 | 실샘플 반영: 한 파일 안 여러 show 명령을 프롬프트로 구분, show mgc(등록·H.248 링크·암호화·보조 MGC)·show faults(활성 고장·ALM LED)를 G450 장비 줄에 추가. 미등록·링크 down·활성 고장·LED 켜짐은 확인필요, 보조 MGC 없음·PSU 1개는 참고. virt-install 생성기는 백로그에서 제외(사용자) | #32 |
 | 2026-12-15 04:27 | - | 새 작업 없음: #29~#31 미머지, 새 샘플·답 없음 | - |
 | 2026-12-14 23:27 | - | 새 작업 없음: #29→#30→#31 미머지. 남은 항목은 실샘플(G450 faults·mgc, ivr_conf.ini, astramprc.sh, install_vm.py 원본) 대기. 5번 virt-install 생성기는 install_vm.py 가 배포를 맡는 현재 방식에서 필요한지 사용자 확인 후 진행 | - |
 | 2026-12-14 18:27 | G450 | G450 `show system` 화면 텍스트를 정기점검 탭에 넣으면 'G450 장비 (이름)' 한 줄: FW·가동일·PSU·모듈. FAN 없음·PSU 고장은 확인필요, 가동 1일 미만은 참고. 별도 탭 대신 정기점검 탭에 합침 | #31 |

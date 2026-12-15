@@ -1,0 +1,67 @@
+G450-002(super)#
+G450-002(super)#
+G450-002(super)# show system
+System Name             :
+System Location         :
+System Contact          :
+Uptime (d,h:m:s)        : 6,15:38:40
+Call Controller Time    : 09:17:29 15 DEC 2026
+Serial No               : 00OL00000000
+Model                   : G450
+Chassis HW Vintage      : 1
+Chassis HW Suffix       : A
+Mainboard HW Vintage    : 3
+Mainboard HW Suffix     : A
+Mainboard HW CS         : 3.0.3
+Mainboard FW Vintage    : 43.30.0
+LAN MAC Address         : 00:00:5e:00:53:10
+WAN1 MAC Address        : 00:00:5e:00:53:11
+WAN2 MAC Address        : 00:00:5e:00:53:12
+SERVICES MAC address    : 00:00:5e:00:53:13
+Memory #1               : 256MB
+Compact Flash Memory    : No CompactFlash card is installed
+PSU #1                  : AC 400W
+PSU #2                  : Not present
+Media Socket #1         : MP160 VoIP DSP Module
+Media Socket #2         : MP160 VoIP DSP Module
+
+Media Socket #3         : Not present
+Media Socket #4         : Not present
+FAN Tray                : Present
+G450-002(super)# show mgc
+
+CALL CONTROLLER STATUS
+-------------------------------------------
+Gateway Mode: Enterprise
+Registered  : YES
+Controller  : 192.0.2.30
+  SW Version          : R020x.03.0.667.0
+  H248 Link Status    : UP
+  H248 Link Encryption: PTLS
+
+PRIMARY MGC HOST, Primary Search Time : 1 min(s)
+IPv4 Address         IPv6 Address
+-------------------- ----------------------------------------------
+192.0.2.30           -- Not Available --
+
+SECONDARY MGC HOST
+IPv4 Address         IPv6 Address
+-------------------- ----------------------------------------------
+-- Not Available --  -- Not Available --
+-- Not Available --  -- Not Available --
+-- Not Available --  -- Not Available --
+
+sls disabled
+
+
+G450-002(super)# show faults
+
+CURRENTLY ACTIVE FAULTS
+--------------------------------------------------------------------------
+No Fault Messages
+
+Current Alarm Indications, ALM LED is off
+--------------------------------------------------------------------------
+None
+
+Done!
