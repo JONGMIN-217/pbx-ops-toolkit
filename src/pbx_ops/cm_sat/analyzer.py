@@ -17,12 +17,15 @@ from .rules import (
     check_alarms,
     check_registered,
     check_stations,
+    check_media_gateways,
+    check_trunk_groups,
     check_trunks,
     check_unregistered,
 )
 
 
-ANALYZED_COMMANDS = ("list station", "status trunk", "display alarms", "list registered-ip-stations")
+ANALYZED_COMMANDS = ("list station", "status trunk", "display alarms", "list registered-ip-stations",
+                     "list trunk-group", "status media-gateways")
 
 
 @dataclass
@@ -41,6 +44,7 @@ def _merge(result: "AnalysisResult", pr: ParseResult) -> None:
     merged = result.parsed.setdefault(pr.command, ParseResult(command=pr.command))
     merged.records.extend(pr.records)
     merged.unparsed.extend(pr.unparsed)
+    merged.meta.update(pr.meta)  # 화면 위쪽 합계: 페이지마다 같은 값이 다시 나올 수 있어 더하지 않음
 
 
 def parse_into(result: "AnalysisResult", text: str, name: str = "", forced_command: str | None = None) -> None:
@@ -104,6 +108,10 @@ def judge(result: AnalysisResult, opts: RuleOptions) -> AnalysisResult:
             result.notes.append(f"미해결 알람 MO별: {summary}")
             if not opts.all_alarms and any(r["active"] and r["type"] != "MAJOR" for r in p["display alarms"].records):
                 result.notes.append("MINOR/WARNING 알람은 표에서 뺐습니다. 전체를 보려면 --all-alarms")
+    if "list trunk-group" in p:
+        result.findings += check_trunk_groups(p["list trunk-group"].records)
+    if "status media-gateways" in p:
+        result.findings += check_media_gateways(p["status media-gateways"].records, p["status media-gateways"].meta)
     if "list registered-ip-stations" in p:
         result.findings += check_registered(p["list registered-ip-stations"].records, opts)
     if "list station" in p and "list registered-ip-stations" in p:

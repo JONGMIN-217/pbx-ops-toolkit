@@ -23,7 +23,7 @@ pbx-report-fill --template 양식.xlsx --dry-run *.txt    # 바꿀 칸만 확인
 |---|---|---|---|
 | `display alarms` | display alarms | OK | OK + 화면 경고(MAJOR) |
 | `status station` | list station (+ list registered-ip-stations) | OK | 비워 둠 + 화면 사유 |
-| `list trunk-group` | status trunk | OK | 비워 둠 + 화면 사유 |
+| `list trunk-group` | status trunk (없으면 list trunk-group) | OK | 비워 둠 + 화면 사유 |
 
 - `--remark`: Remark(H) 칸에 요약(내선 25개 (IP 18) 등)도 넣는다. 알람 칸은 항상 비운다.
 - `점검 일자` 머리글 아래 칸에 `--date` 값.

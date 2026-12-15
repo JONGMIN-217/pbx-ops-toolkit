@@ -120,3 +120,18 @@ def test_fill_with_fields_and_export_data(template, tmp_path):
                  str(REAL / "export_data" / "station.txt"), str(REAL / "fields" / "display_alarms.txt")]) == 0
     ws = openpyxl.load_workbook(out)["점검내역"]
     assert ws["G30"].value == "OK" and ws["G50"].value == "OK"
+
+
+def test_trunk_row_uses_list_trunk_group_when_no_status_trunk():
+    from pathlib import Path
+
+    from pbx_ops.cm_sat import analyze_text
+    from pbx_ops.report_fill.fill import Layout, plan_updates
+
+    real = Path(__file__).resolve().parent.parent / "samples" / "cm_sat" / "real" / "list_trunk_group.txt"
+    result = analyze_text(real.read_text(encoding="utf-8"))
+    cells = {"F10": "#list trunk-group", "F11": "#display alarms"}
+    updates, warns = plan_updates(cells, result, Layout(), mark="OK", with_remark=True)
+    assert updates["G10"] == "OK"  # 멤버 0 그룹은 참고라 이상 아님
+    assert updates["H10"].startswith("트렁크 그룹 11개")
+    assert "G11" not in updates  # 알람 출력 없음 → 건드리지 않음

@@ -1,0 +1,22 @@
+                                                                                
+                                                                                
+                   BUSY-OUT SUMMARY     H.248 LINK SUMMARY                      
+    Major:    0       Trunks:    1       Links Down:    0     # Logins: 01      
+    Minor:    0     Stations:    0         Links Up:    1                       
+  Warning:    4                                                                 
+                                                                                
+                                GATEWAY STATUS                                  
+                                                                                
+     Alarms          Alarms          Alarms          Alarms          Alarms     
+ MG Mj Mn Wn Lk  MG Mj Mn Wn Lk  MG Mj Mn Wn Lk  MG Mj Mn Wn Lk  MG Mj Mn Wn Lk 
+  1  0| 0| 4|up                                                                 
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                

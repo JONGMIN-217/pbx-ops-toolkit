@@ -20,6 +20,8 @@ ITEM_NAMES = {
     "status trunk": "트렁크",
     "list registered-ip-stations": "IP 단말 등록",
     "display holiday-table": "공휴일 테이블",
+    "list trunk-group": "트렁크 그룹",
+    "status media-gateways": "게이트웨이",
 }
 
 
@@ -43,7 +45,7 @@ def _issue_count(result: AnalysisResult, command: str) -> int:
     return n
 
 
-def detail(command: str, records: list[dict]) -> str:
+def detail(command: str, records: list[dict], meta: dict | None = None) -> str:
     """항목별 한 줄 요약 (보고서 Remark 와 같은 문구)."""
     if command == "list station":
         ip = sum(1 for r in records if r.get("port", "").startswith("S"))
@@ -65,6 +67,27 @@ def detail(command: str, records: list[dict]) -> str:
         return ", ".join(parts)
     if command == "list registered-ip-stations":
         return f"등록 단말 {len(records)}개"
+    if command == "list trunk-group":
+        kinds: dict[str, int] = {}
+        for r in records:
+            kinds[r["type"]] = kinds.get(r["type"], 0) + 1
+        text = f"트렁크 그룹 {len(records)}개 (" + ", ".join(f"{k} {n}" for k, n in kinds.items()) + ")"
+        empty = sum(1 for r in records if r["members"] == 0)
+        return text + (f", 멤버 0개 그룹 {empty} (참고)" if empty else "")
+    if command == "status media-gateways":
+        meta = meta or {}
+        up = sum(1 for r in records if r["link"] == "up")
+        text = f"게이트웨이 {len(records)}대 (링크 up {up}" + (f", down {len(records) - up}" if up < len(records) else "") + ")"
+        mj = sum(r["major"] for r in records)
+        other = sum(r["minor"] + r["warning"] for r in records)
+        if mj:
+            text += f", MAJOR 알람 {mj}건 (현장 조치)"
+        if other:
+            text += f", MAJOR 외 알람 {other}건 (보고 대상 아님)"
+        busy = [f"{label} {meta[k]}" for k, label in (("busy_trunks", "트렁크"), ("busy_stations", "내선")) if meta.get(k)]
+        if busy:
+            text += ", busy-out " + "·".join(busy) + " (참고)"
+        return text
     if command == "display holiday-table":
         used = sum(len(r.get("entries", [])) for r in records)
         return f"테이블 {len(records)}개, 입력 {used}줄"
@@ -86,5 +109,5 @@ def item_summaries(result: AnalysisResult, extra: list[ItemSummary] | tuple = ()
                                    f"해석한 항목 없음 (해석 못 한 줄 {len(parsed.unparsed)}개, 출력 형식 확인)"))
             continue
         out.append(ItemSummary(command, ITEM_NAMES.get(command, command), CHECK if issues else OK,
-                               len(recs), issues, detail(command, recs)))
+                               len(recs), issues, detail(command, recs, parsed.meta)))
     return out + list(extra)

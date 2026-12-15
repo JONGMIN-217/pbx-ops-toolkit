@@ -11,6 +11,8 @@
 | `status trunk <그룹>` | in-service 가 아닌 멤버(NE/FE 구분), Mtce Busy, 그룹 전 회선 비정상 |
 | `display alarms` | 미해결(Date Resolved = 00/00/00:00) 알람. 기본은 MAJOR(심각)만 표에 표시, `--all-alarms` 로 MINOR=경고·WARNING=주의 포함. MO별 집계는 항상 참고에 표시 |
 | `list registered-ip-stations` | TCP 소켓 n, 기준 미만 펌웨어(`--min-release`) |
+| `list trunk-group` | 멤버 0개 그룹 (정보 등급, 참고용: 시험·예비 그룹이 흔함). 요약에 그룹 종류별 개수 |
+| `status media-gateways` | H.248 링크 down, 게이트웨이 MAJOR 알람 → 확인필요. MINOR/WARNING 은 요약에만(보고 대상 아님), busy-out 트렁크·내선 수는 참고 |
 | 교차 점검 | `list station` 의 IP 단말(포트 S#####) 중 등록 목록에 없는 내선. SIP 단말은 SM 등록이라 제외 |
 
 ## 입력 형식 (자동 판별)
@@ -56,7 +58,7 @@
 - `list station` 과 함께 넣으면 DIG-IP-S 알람에 내선 이름을 붙이고, MO별 미해결 알람 집계를 참고에 표시
 
 ## 알려진 한계
-- `status trunk`, `list registered-ip-stations` 는 아직 가상 샘플 기준.
+- `status trunk`(전부 in-service 인 출력만), `list registered-ip-stations`, `list trunk-group`, `status media-gateways` 는 사내 CM 실출력으로 확인. 비정상 상태 글자(OOS 등)·게이트웨이 여러 대·링크 down 화면은 아직 실출력 없음.
 - MO별 확인 안내(rules.py `MO_HINTS`)는 일반 안내. 현장 기준으로 보정 필요.
 - 펌웨어 버전은 `6.8502` 처럼 점 1개 표기는 소수로, `4.0.12.0` 처럼 점 여러 개는 자리별로 비교한다.
 - `status trunk` 는 그룹 1개씩. 여러 그룹을 이어 붙이면 그룹별로 판정한다.

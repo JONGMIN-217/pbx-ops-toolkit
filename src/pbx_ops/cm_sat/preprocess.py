@@ -20,6 +20,8 @@ TITLES: dict[str, str] = {
     "TRUNK GROUP STATUS": "status trunk",
     "ALARM REPORT": "display alarms",
     "REGISTERED IP STATIONS": "list registered-ip-stations",
+    "TRUNK GROUPS": "list trunk-group",
+    "GATEWAY STATUS": "status media-gateways",
 }
 
 # 명령 별칭 -> 명령 키 (SAT 는 약어 입력을 허용하므로 흔한 약어를 받는다)
@@ -31,6 +33,10 @@ COMMAND_ALIASES: dict[str, str] = {
     "display alarm": "display alarms",
     "list registered-ip-stations": "list registered-ip-stations",
     "list registered": "list registered-ip-stations",
+    "list trunk-group": "list trunk-group",
+    "list trunk-groups": "list trunk-group",
+    "status media-gateways": "status media-gateways",
+    "status media-gateway": "status media-gateways",
 }
 
 # CLI --type 용 짧은 이름
@@ -39,6 +45,8 @@ SHORT_TYPES: dict[str, str] = {
     "trunk": "status trunk",
     "alarms": "display alarms",
     "regip": "list registered-ip-stations",
+    "trunkgroup": "list trunk-group",
+    "mg": "status media-gateways",
 }
 
 _PAGE_SUFFIX = re.compile(r"\s+Page\s+\d+(\s+of\s+\d+)?\s*$", re.I)
@@ -50,6 +58,9 @@ HEADER_SIGNATURES: list[tuple[re.Pattern, str]] = [
     (re.compile(r"^\s*The following options control which alarms", re.I), "display alarms"),  # 조회 옵션 화면
     (re.compile(r"^\s*Member\s+Port\s+Service State"), "status trunk"),
     (re.compile(r"^\s*Station Ext\s+Set Type/"), "list registered-ip-stations"),
+    (re.compile(r"^\s*Grp\s+No\.\s+Out Que"), "list trunk-group"),
+    (re.compile(r"^\s*No\.\s+TAC\s+Group Type\s+Group Name"), "list trunk-group"),
+    (re.compile(r"^\s*BUSY-OUT SUMMARY\s+H\.248 LINK SUMMARY"), "status media-gateways"),
 ]
 
 _NOISE = [
