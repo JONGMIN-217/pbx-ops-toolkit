@@ -59,14 +59,14 @@
 3. ~~[백로그1→2] `--format json` + 점검 항목별 정상/이상 요약~~ 완료 (PR #16). ✅ collect --analyze 가 analysis.json 도 저장, 인증서도 항목별 요약에 한 줄 (PR #17)
 4. [백로그3] G450 상태 요약: show system ✅(PR #31), show mgc·show faults ✅(PR #32). show voip-dsp·show utilization 은 필요 시
 5. ~~[백로그4] virt-install 생성기~~ 제외 (사용자 12-15: install_vm.py 또는 Cockpit 사용). 후보D 배포 전 검사는 PR #28
-6. [후보C] IVR ivr_conf.ini 갱신 도구 (실제 ini 형식 샘플 필요)
+6. ⏸ [후보C] IVR ivr_conf.ini 갱신 도구 — 보류 (사용자 12-16: EPM 사이트 휴일 설정은 언제 줄 수 있을지 모름). 사용자가 다시 꺼낼 때까지 진행·샘플 요청 안 함
 7. ✅ [백로그3] AES / SM 상태 요약 (PR #34)
 
 ## 필요한 실샘플 (마스킹 후 붙여 넣기)
 샘플 수집 리마인더(다른 프로젝트 예약)는 이 목록의 "지금 필요한 것" 위에서부터 3개만 요청한다. 사내 테스트 환경 출력이면 충분.
 
 ### 지금 필요한 것 (우선순위 순)
-1. ivr_conf.ini 공휴일 부분 (마스킹) — 후보C용
+- 없음. (ivr_conf.ini 공휴일 부분은 후보C 보류로 요청 중단, 2026-12-16)
 
 ### 이미 받은 것 (다시 요청하지 않음)
 - 2026-12-16: AES·SM `swversion`·`statapp` (호스트명·계정 마스킹) → samples/aura/real
@@ -90,6 +90,7 @@
 ## 실행 기록
 | 일시 (KST) | 백로그 | 내용 | PR |
 |---|---|---|---|
+| 2026-12-16 17:37 | - | 후보C(IVR ivr_conf.ini) 보류 처리, 필요 실샘플 목록에서 제외 → 샘플 리마인더 요청 중단 | - |
 | 2026-12-16 17:30 | 백로그3 | AES·SM `swversion`·`statapp` 요약: 정기점검 탭에 'AES (호스트)'·'SM (호스트)' 한 줄(버전·서비스/프로세스 수). AES 서비스 active (running) 아님·WebLM unreachable, SM n/m 부족·UP 아님은 확인필요 | #34 |
 | 2026-12-16 09:30 | 실샘플 | OOS 트렁크: 그룹 전 회선 비정상이면 그룹 1행(상태별 개수)으로 묶음. Astra `astramprc.sh` 요약: 사이트 설정 `[astra] zero_ok`(0이어도 되는 프로세스) 밖의 0 은 확인필요. 정기점검 탭에 '사이트 (선택)'(점검 주기·Astra 목록 불러옴) + Astra 칸. install_vm.py 원본으로 vmpatch 검증(147행 교체, os import 있음, 재적용 방지) | #33 |
 | 2026-12-15 09:30 | G450 | 실샘플 반영: 한 파일 안 여러 show 명령을 프롬프트로 구분, show mgc(등록·H.248 링크·암호화·보조 MGC)·show faults(활성 고장·ALM LED)를 G450 장비 줄에 추가. 미등록·링크 down·활성 고장·LED 켜짐은 확인필요, 보조 MGC 없음·PSU 1개는 참고. virt-install 생성기는 백로그에서 제외(사용자) | #32 |
