@@ -159,3 +159,22 @@ def test_vm_deploy_tab_check():
         assert "오류 2건" in tab.summary.cget("text") and len(rows) == len(checks)
     finally:
         app.root.destroy()
+
+
+def test_app_without_tkdnd_library(monkeypatch):
+    """tkdnd 로드 실패(RuntimeError)여도 창은 뜨고 끌어다 놓기만 꺼진다."""
+    from pbx_ops.gui import app as app_mod
+
+    class FakeDnD:
+        @staticmethod
+        def _require(root):
+            raise RuntimeError("Unable to load tkdnd library.")
+
+    monkeypatch.setattr(app_mod, "TkinterDnD", FakeDnD)
+    monkeypatch.setattr(app_mod, "DND_FILES", "DND_Files")
+    a = _app()
+    try:
+        assert app_mod._DND_READY is False
+        assert app_mod.enable_drop(a.root, lambda files: None) is False
+    finally:
+        a.root.destroy()
