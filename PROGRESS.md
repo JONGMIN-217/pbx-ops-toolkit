@@ -93,6 +93,7 @@
 ## 실행 기록
 | 일시 (KST) | 백로그 | 내용 | PR |
 |---|---|---|---|
+| 2026-12-16 23:27 | - | 새 작업 없음: #36 미머지. 남은 보고서 항목(display capacity·status health·software)·export data 다른 항목은 실샘플 대기, SSH 수집기는 사용자 실장비 1회 실행 대기. AES·SM 웹 점검 행은 웹 확인 항목이라 자동 채우기 여부 사용자 확인 전엔 손대지 않음 | - |
 | 2026-12-16 18:27 | 백로그2 | 보고서 채우기에 G450 두 행 추가: '#list media-gateway' 행 ← status media-gateways(링크 down·MAJOR 면 비워 둠), '#show faults'(양식 오타 faluts 포함) 행 ← G450 show 출력(여러 대, 하나라도 확인필요면 비워 둠). G450 파일은 내용으로 자동 구분. 다음 보고서 항목(display capacity·status health·software)은 실샘플 요청 목록에 올림 | #36 |
 | 2026-12-16 17:37 | - | 후보C(IVR ivr_conf.ini) 보류 처리, 필요 실샘플 목록에서 제외 → 샘플 리마인더 요청 중단 | - |
 | 2026-12-16 17:30 | 백로그3 | AES·SM `swversion`·`statapp` 요약: 정기점검 탭에 'AES (호스트)'·'SM (호스트)' 한 줄(버전·서비스/프로세스 수). AES 서비스 active (running) 아님·WebLM unreachable, SM n/m 부족·UP 아님은 확인필요 | #34 |
