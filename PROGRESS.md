@@ -12,7 +12,7 @@
 ## 백로그 (우선순위 순)
 1. CM SAT 출력(list/status 명령) 분석기 — v0.1 + 실샘플(list station, display alarms) 보정 완료
 2. 정기점검 결과 → 점검 보고서 양식(엑셀) 채우기 도구 — 양식 수령(2026-12-09). 양식은 고객사명 포함이라 레포에 넣지 않고 실행 시 경로로 받음
-3. G450·AES·SM 상태 출력 요약기 — G450 show system(PR #31)·show mgc·show faults(PR #32) 완료, 정기점검 탭에 합침. AES·SM 은 실샘플 대기
+3. ✅ G450·AES·SM 상태 출력 요약기 — G450 show system(PR #31)·show mgc·show faults(PR #32), AES·SM swversion·statapp(PR #34). 모두 정기점검 탭에 합침
 4. ~~KVM VM 생성 명령(virt-install) 생성기~~ 제외 (사용자 12-15: VM 은 install_vm.py 또는 Cockpit 으로 생성). 배포 입력값 사전 검사는 PR #28 로 완료
 
 ### 추가 후보 (사용자 실무 목록, 2026-12-09 추가. 고객사명은 일반화)
@@ -60,16 +60,16 @@
 4. [백로그3] G450 상태 요약: show system ✅(PR #31), show mgc·show faults ✅(PR #32). show voip-dsp·show utilization 은 필요 시
 5. ~~[백로그4] virt-install 생성기~~ 제외 (사용자 12-15: install_vm.py 또는 Cockpit 사용). 후보D 배포 전 검사는 PR #28
 6. [후보C] IVR ivr_conf.ini 갱신 도구 (실제 ini 형식 샘플 필요)
-7. [백로그3] AES / SM 상태 요약기
+7. ✅ [백로그3] AES / SM 상태 요약 (PR #34)
 
 ## 필요한 실샘플 (마스킹 후 붙여 넣기)
 샘플 수집 리마인더(다른 프로젝트 예약)는 이 목록의 "지금 필요한 것" 위에서부터 3개만 요청한다. 사내 테스트 환경 출력이면 충분.
 
 ### 지금 필요한 것 (우선순위 순)
 1. ivr_conf.ini 공휴일 부분 (마스킹) — 후보C용
-2. AES / SM 상태 출력 — 백로그3
 
 ### 이미 받은 것 (다시 요청하지 않음)
+- 2026-12-16: AES·SM `swversion`·`statapp` (호스트명·계정 마스킹) → samples/aura/real
 - 2026-12-16: `status trunk 96`(255멤버 전부 OOS/FE-idle), `astramprc.sh`(사내 테스트, 0 인 프로세스 많음. 사이트마다 CTI 기능별로 다름), install_vm.py 원본(Avaya 기밀 → 레포에 넣지 않음, vmpatch 로 함수 교체·재적용 방지 확인만)
 - 2026-12-15: G450 `show system`·`show mgc`·`show faults` (다른 G450, 한 파일에 이어 붙음). 장비명·시리얼·MAC·IP 마스킹, 사용자 승인 → samples/g450/real/show_system_mgc_faults.txt
 - 2026-12-14: `list trunk-group`, `status media-gateways` (screen capture), G450 `show system` (SSH 화면 텍스트). 사내 테스트 트렁크라 내용 확인 불필요(사용자). 마스킹본 project-files samples-review/2026-12-14/, 사용자가 확인 생략 → 커밋 가능. 백업 확인필요 기준(매월 3개월/분기 6개월)
@@ -90,6 +90,7 @@
 ## 실행 기록
 | 일시 (KST) | 백로그 | 내용 | PR |
 |---|---|---|---|
+| 2026-12-16 17:30 | 백로그3 | AES·SM `swversion`·`statapp` 요약: 정기점검 탭에 'AES (호스트)'·'SM (호스트)' 한 줄(버전·서비스/프로세스 수). AES 서비스 active (running) 아님·WebLM unreachable, SM n/m 부족·UP 아님은 확인필요 | #34 |
 | 2026-12-16 09:30 | 실샘플 | OOS 트렁크: 그룹 전 회선 비정상이면 그룹 1행(상태별 개수)으로 묶음. Astra `astramprc.sh` 요약: 사이트 설정 `[astra] zero_ok`(0이어도 되는 프로세스) 밖의 0 은 확인필요. 정기점검 탭에 '사이트 (선택)'(점검 주기·Astra 목록 불러옴) + Astra 칸. install_vm.py 원본으로 vmpatch 검증(147행 교체, os import 있음, 재적용 방지) | #33 |
 | 2026-12-15 09:30 | G450 | 실샘플 반영: 한 파일 안 여러 show 명령을 프롬프트로 구분, show mgc(등록·H.248 링크·암호화·보조 MGC)·show faults(활성 고장·ALM LED)를 G450 장비 줄에 추가. 미등록·링크 down·활성 고장·LED 켜짐은 확인필요, 보조 MGC 없음·PSU 1개는 참고. virt-install 생성기는 백로그에서 제외(사용자) | #32 |
 | 2026-12-15 04:27 | - | 새 작업 없음: #29~#31 미머지, 새 샘플·답 없음 | - |

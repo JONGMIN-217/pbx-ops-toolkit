@@ -1,0 +1,33 @@
+[admin@aes01 ~]$ swversion
+***********************************************************************
+Application Enablement Services
+***********************************************************************
+Version: 10.2.1.4.0.34-0
+Server Type: OTHER
+Offer Type: VIRTUAL_APPLIANCE_ON_KVM
+RTS Version:AES-10.2.1.4.0.34-0
+
+***********************************************************************
+Operating System Version: Linux 4.18.0-477.27.1.el8_8.x86_64
+
+************* Patch Numbers Installed in this system are  *************
+FP10.2.1.4.0.34 (AES 10.2.1)
+***********************************************************************
+Use "swversion [-a | --all | -s]" to get a complete list of AE Services RPMS and Patches/Updates
+
+[admin@aes01 ~]$ statapp
+AESVCS : active (running)
+RSYSLOG : active (running)
+DBSERVICE : active (running)
+SNMPD : active (running)
+AESVCSSPIRITAGENT : active (running)
+HTTPD : active (running)
+TOMCAT : active (running)
+SLAPD : active (running)
+SSSD : active (running)
+NSLCD : active (running)
+SUBAGENT1 : active (running)
+SUBAGENT2 : active (running)
+AVAYAMON.TIMER : active (running)
+PRIMARY WEBLM: reachable
+[admin@aes01 ~]$

@@ -1,0 +1,41 @@
+[admin@sm01 ~]$ swversion
+
+Avaya Aura Session Manager Software Version Inventory
+
+          Application Name: Session Manager
+                   Release: 10.2.0.0.1020019
+           Call Processing: 10.2.0.0.1020019
+                Management: 10.2.0.0.1020019
+                  SM Tools: 10.2.0.0.1020019
+                       DRS: 10.2.0.0.1020019
+                       CDR: 10.2.0.0.1020019
+                       NCS: 7.65.19
+           Security Module: 10.2.0.0.1020001
+                     nginx: 1.24.0
+                  Firewall: 10.2.0.0.1020001
+
+
+
+              WebSphere AS: 23.0.0.6
+                 SAL Agent: 10.2.0.0.4
+                PostgreSQL: 13.12
+                 Cassandra: 3.11.14
+    Application Deployment: Virtual Machine
+Virtualization Environment: KVM
+           Data Encryption: Disabled
+  Current Application Size: SM Profile 1 Max Devices 2,000
+                        OS: Red Hat Linux Release 8.4 (Ootpa)
+                    Kernel: 4.18.0-477.27.1.el8_8.x86_64
+               OVA Version: SM-10.2.0.0.1020019-kvm-05
+
+[admin@sm01 ~]$ statapp
+Watchdog          1/  1 UP
+logevent         14/ 14 UP
+postgres-db      30/ 30 UP
+mgmt            177/177 UP
+WebSphere       184/184 UP
+CDRService       17/ 17 UP
+cassandra        82/ 82 UP
+sal-agent        50/ 50 UP
+secmod            4/  4 UP
+[admin@sm01 ~]$
