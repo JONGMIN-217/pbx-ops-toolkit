@@ -3,7 +3,7 @@
 OVA 배포 스크립트(install_vm.py)를 배포 환경(OS·제품·버전)에 맞게 고칠 때, 매번 손으로 하던 수정을 규칙으로 적용합니다.
 
 > 상태: v0.2. `get_network_ifaces()` 교체 코드는 **사내 CM deploy 매뉴얼(KVM) 코드 그대로**입니다.
-> 실제 install_vm.py 로는 아직 확인 전이라(함수 위치·import 확인 필요) 시험은 가상 파일([samples/vmpatch/virtual/install_vm.py](../samples/vmpatch/virtual/install_vm.py))로 했습니다.
+> 2026-12-16 실제 install_vm.py(CM OVA)로 확인: `get_network_ifaces()`(virsh iface-list 방식)가 교체되고 `os` import 는 원래 있음, 수정 후 문법 검사 통과, 두 번 실행해도 중복 적용 안 됨. 원본은 Avaya 기밀이라 레포에 넣지 않고, 자동 시험은 가상 파일([samples/vmpatch/virtual/install_vm.py](../samples/vmpatch/virtual/install_vm.py))로 합니다.
 
 ## 사용법
 매뉴얼의 "sudo vi install_vm.py → def get_network 항목 변경" 단계를 대신합니다.

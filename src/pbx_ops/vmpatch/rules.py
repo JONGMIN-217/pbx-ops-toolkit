@@ -1,6 +1,6 @@
 """내장 규칙 + 사용자 규칙 파일(JSON) 읽기.
 
-network-ifaces 교체 코드는 사내 CM deploy 매뉴얼 기준. 실제 install_vm.py 로 함수 위치·import 는 아직 확인 전.
+network-ifaces 교체 코드는 사내 CM deploy 매뉴얼 기준. 실제 install_vm.py(CM OVA)로 적용 확인(2026-12-16).
 smgr103-session-timeout 은 사용자 실무 목록 기준(호출 형태 미확인).
 """
 

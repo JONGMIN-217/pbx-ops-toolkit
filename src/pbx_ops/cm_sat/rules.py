@@ -34,31 +34,47 @@ def check_stations(records: list[dict]) -> list[Finding]:
 
 
 # ---------------------------------------------------------------- status trunk
+def _is_bad(r: dict) -> bool:
+    return not r["state"].lower().startswith("in-service")
+
+
 def check_trunks(records: list[dict]) -> list[Finding]:
+    """그룹 전 회선이 비정상이면 멤버별 행 대신 그룹 1행(상태별 개수)으로 묶는다
+    (실출력: 그룹 96 멤버 255개 전부 OOS/FE-idle → 255행이면 표를 읽을 수 없음, 2026-12-16)."""
     out = []
     groups: dict[str, list[dict]] = {}
     for r in records:
         groups.setdefault(r["group"], []).append(r)
+    whole_down = {g for g, ms in groups.items() if ms and all(_is_bad(m) for m in ms)}
+    for r in records:
         state = r["state"].lower()
         target = f"트렁크 {r['member']} ({r['port']})"
-        if not state.startswith("in-service"):
+        if _is_bad(r) and r["group"] not in whole_down:
             sev = Severity.CRITICAL if "out-of-service" in state or state.startswith("oos") else Severity.WARNING
-            where = ""
-            if "-ne" in state:
-                where = " (NE: 우리 쪽 장비 측 원인)"
-            elif "fe" in state:
-                where = " (FE: 상대국/통신사 측 원인)"
             out.append(Finding("status trunk", target, "서비스 상태", r["state"], sev,
-                               f"정상(in-service) 아님{where}. 회선·보드 상태와 알람 확인"))
+                               f"정상(in-service) 아님{_where(state)}. 회선·보드 상태와 알람 확인"))
         if r["mtce_busy"].lower() in ("yes", "y"):
             out.append(Finding("status trunk", target, "Mtce Busy", r["mtce_busy"], Severity.NOTICE,
                                "유지보수 busy 상태. 작업 중이 아니면 release 필요 여부 확인"))
-    for g, members in groups.items():
-        bad = [m for m in members if not m["state"].lower().startswith("in-service")]
-        if members and len(bad) == len(members):
-            out.append(Finding("status trunk", f"트렁크 그룹 {g}", "그룹 전체", f"{len(bad)}/{len(members)} 비정상",
-                               Severity.CRITICAL, "그룹 전 회선 비정상: 해당 루트 발착신 불가 가능성"))
+    for g in sorted(whole_down, key=lambda x: int(x) if x.isdigit() else 0):
+        members = groups[g]
+        counts: dict[str, int] = {}
+        for m in members:
+            counts[m["state"]] = counts.get(m["state"], 0) + 1
+        states = ", ".join(f"{k} {v}" for k, v in sorted(counts.items(), key=lambda kv: -kv[1]))
+        where = _where(" ".join(counts).lower())
+        out.append(Finding("status trunk", f"트렁크 그룹 {g}", "그룹 전체", f"{len(members)}/{len(members)} 비정상",
+                           Severity.CRITICAL,
+                           f"그룹 전 회선 비정상 ({states}){where}: 해당 루트 발착신 불가 가능성. 회선·보드 상태와 알람 확인"))
     return out
+
+
+def _where(state: str) -> str:
+    if "-ne" in state:
+        return " (NE: 우리 쪽 장비 측 원인)"
+    if "fe" in state:
+        return " (FE: 상대국/통신사 측 원인)"
+    return ""
 
 
 # ---------------------------------------------------------------- display alarms

@@ -1,0 +1,417 @@
+              Voice System name:                                                                                 
+Member    Port    Service State      Mtce Connected Ports                       
+                                     Busy                                       
+                                                                                
+0096/0001 T000031 OOS/FE-idle        no                                         
+0096/0002 T000032 OOS/FE-idle        no                                         
+0096/0003 T000033 OOS/FE-idle        no                                         
+0096/0004 T000034 OOS/FE-idle        no                                         
+0096/0005 T000035 OOS/FE-idle        no                                         
+0096/0006 T000036 OOS/FE-idle        no                                         
+0096/0007 T000037 OOS/FE-idle        no                                         
+0096/0008 T000038 OOS/FE-idle        no                                         
+0096/0009 T000039 OOS/FE-idle        no                                         
+0096/0010 T000040 OOS/FE-idle        no                                         
+0096/0011 T000041 OOS/FE-idle        no                                         
+0096/0012 T000042 OOS/FE-idle        no                                         
+0096/0013 T000043 OOS/FE-idle        no                                         
+0096/0014 T000044 OOS/FE-idle        no                                         
+                                                                                
+                                                                                
+                                                                                
+                             TRUNK GROUP STATUS                                 
+                                                                                
+Member    Port    Service State      Mtce Connected Ports                       
+                                     Busy                                       
+                                                                                
+0096/0015 T000045 OOS/FE-idle        no                                         
+0096/0016 T000046 OOS/FE-idle        no                                         
+0096/0017 T000047 OOS/FE-idle        no                                         
+0096/0018 T000048 OOS/FE-idle        no                                         
+0096/0019 T000049 OOS/FE-idle        no                                         
+0096/0020 T000050 OOS/FE-idle        no                                         
+0096/0021 T000131 OOS/FE-idle        no                                         
+0096/0022 T000132 OOS/FE-idle        no                                         
+0096/0023 T000133 OOS/FE-idle        no                                         
+0096/0024 T000134 OOS/FE-idle        no                                         
+0096/0025 T000135 OOS/FE-idle        no                                         
+0096/0026 T000136 OOS/FE-idle        no                                         
+0096/0027 T000137 OOS/FE-idle        no                                         
+0096/0028 T000138 OOS/FE-idle        no                                         
+                                                                                
+                                                                                
+                                                                                
+                             TRUNK GROUP STATUS                                 
+                                                                                
+Member    Port    Service State      Mtce Connected Ports                       
+                                     Busy                                       
+                                                                                
+0096/0029 T000139 OOS/FE-idle        no                                         
+0096/0030 T000140 OOS/FE-idle        no                                         
+0096/0031 T000141 OOS/FE-idle        no                                         
+0096/0032 T000142 OOS/FE-idle        no                                         
+0096/0033 T000143 OOS/FE-idle        no                                         
+0096/0034 T000144 OOS/FE-idle        no                                         
+0096/0035 T000145 OOS/FE-idle        no                                         
+0096/0036 T000146 OOS/FE-idle        no                                         
+0096/0037 T000147 OOS/FE-idle        no                                         
+0096/0038 T000148 OOS/FE-idle        no                                         
+0096/0039 T000149 OOS/FE-idle        no                                         
+0096/0040 T000150 OOS/FE-idle        no                                         
+0096/0041 T000151 OOS/FE-idle        no                                         
+0096/0042 T000152 OOS/FE-idle        no                                         
+                                                                                
+                                                                                
+                                                                                
+                             TRUNK GROUP STATUS                                 
+                                                                                
+Member    Port    Service State      Mtce Connected Ports                       
+                                     Busy                                       
+                                                                                
+0096/0043 T000153 OOS/FE-idle        no                                         
+0096/0044 T000154 OOS/FE-idle        no                                         
+0096/0045 T000155 OOS/FE-idle        no                                         
+0096/0046 T000156 OOS/FE-idle        no                                         
+0096/0047 T000157 OOS/FE-idle        no                                         
+0096/0048 T000158 OOS/FE-idle        no                                         
+0096/0049 T000159 OOS/FE-idle        no                                         
+0096/0050 T000160 OOS/FE-idle        no                                         
+0096/0051 T000161 OOS/FE-idle        no                                         
+0096/0052 T000162 OOS/FE-idle        no                                         
+0096/0053 T000163 OOS/FE-idle        no                                         
+0096/0054 T000164 OOS/FE-idle        no                                         
+0096/0055 T000165 OOS/FE-idle        no                                         
+0096/0056 T000166 OOS/FE-idle        no                                         
+                                                                                
+                                                                                
+                                                                                
+                             TRUNK GROUP STATUS                                 
+                                                                                
+Member    Port    Service State      Mtce Connected Ports                       
+                                     Busy                                       
+                                                                                
+0096/0057 T000167 OOS/FE-idle        no                                         
+0096/0058 T000168 OOS/FE-idle        no                                         
+0096/0059 T000169 OOS/FE-idle        no                                         
+0096/0060 T000170 OOS/FE-idle        no                                         
+0096/0061 T000171 OOS/FE-idle        no                                         
+0096/0062 T000172 OOS/FE-idle        no                                         
+0096/0063 T000173 OOS/FE-idle        no                                         
+0096/0064 T000174 OOS/FE-idle        no                                         
+0096/0065 T000175 OOS/FE-idle        no                                         
+0096/0066 T000176 OOS/FE-idle        no                                         
+0096/0067 T000177 OOS/FE-idle        no                                         
+0096/0068 T000178 OOS/FE-idle        no                                         
+0096/0069 T000179 OOS/FE-idle        no                                         
+0096/0070 T000180 OOS/FE-idle        no                                         
+                                                                                
+                                                                                
+                                                                                
+                             TRUNK GROUP STATUS                                 
+                                                                                
+Member    Port    Service State      Mtce Connected Ports                       
+                                     Busy                                       
+                                                                                
+0096/0071 T000181 OOS/FE-idle        no                                         
+0096/0072 T000182 OOS/FE-idle        no                                         
+0096/0073 T000183 OOS/FE-idle        no                                         
+0096/0074 T000184 OOS/FE-idle        no                                         
+0096/0075 T000185 OOS/FE-idle        no                                         
+0096/0076 T000186 OOS/FE-idle        no                                         
+0096/0077 T000187 OOS/FE-idle        no                                         
+0096/0078 T000188 OOS/FE-idle        no                                         
+0096/0079 T000189 OOS/FE-idle        no                                         
+0096/0080 T000190 OOS/FE-idle        no                                         
+0096/0081 T000191 OOS/FE-idle        no                                         
+0096/0082 T000192 OOS/FE-idle        no                                         
+0096/0083 T000193 OOS/FE-idle        no                                         
+0096/0084 T000194 OOS/FE-idle        no                                         
+                                                                                
+                                                                                
+                                                                                
+                             TRUNK GROUP STATUS                                 
+                                                                                
+Member    Port    Service State      Mtce Connected Ports                       
+                                     Busy                                       
+                                                                                
+0096/0085 T000195 OOS/FE-idle        no                                         
+0096/0086 T000196 OOS/FE-idle        no                                         
+0096/0087 T000197 OOS/FE-idle        no                                         
+0096/0088 T000198 OOS/FE-idle        no                                         
+0096/0089 T000199 OOS/FE-idle        no                                         
+0096/0090 T000200 OOS/FE-idle        no                                         
+0096/0091 T000201 OOS/FE-idle        no                                         
+0096/0092 T000202 OOS/FE-idle        no                                         
+0096/0093 T000203 OOS/FE-idle        no                                         
+0096/0094 T000204 OOS/FE-idle        no                                         
+0096/0095 T000205 OOS/FE-idle        no                                         
+0096/0096 T000206 OOS/FE-idle        no                                         
+0096/0097 T000207 OOS/FE-idle        no                                         
+0096/0098 T000208 OOS/FE-idle        no                                         
+                                                                                
+                                                                                
+                                                                                
+                             TRUNK GROUP STATUS                                 
+                                                                                
+Member    Port    Service State      Mtce Connected Ports                       
+                                     Busy                                       
+                                                                                
+0096/0099 T000209 OOS/FE-idle        no                                         
+0096/0100 T000210 OOS/FE-idle        no                                         
+0096/0101 T000211 OOS/FE-idle        no                                         
+0096/0102 T000212 OOS/FE-idle        no                                         
+0096/0103 T000213 OOS/FE-idle        no                                         
+0096/0104 T000214 OOS/FE-idle        no                                         
+0096/0105 T000215 OOS/FE-idle        no                                         
+0096/0106 T000216 OOS/FE-idle        no                                         
+0096/0107 T000217 OOS/FE-idle        no                                         
+0096/0108 T000218 OOS/FE-idle        no                                         
+0096/0109 T000219 OOS/FE-idle        no                                         
+0096/0110 T000220 OOS/FE-idle        no                                         
+0096/0111 T000221 OOS/FE-idle        no                                         
+0096/0112 T000222 OOS/FE-idle        no                                         
+                                                                                
+                                                                                
+                                                                                
+                             TRUNK GROUP STATUS                                 
+                                                                                
+Member    Port    Service State      Mtce Connected Ports                       
+                                     Busy                                       
+                                                                                
+0096/0113 T000223 OOS/FE-idle        no                                         
+0096/0114 T000224 OOS/FE-idle        no                                         
+0096/0115 T000225 OOS/FE-idle        no                                         
+0096/0116 T000226 OOS/FE-idle        no                                         
+0096/0117 T000227 OOS/FE-idle        no                                         
+0096/0118 T000228 OOS/FE-idle        no                                         
+0096/0119 T000229 OOS/FE-idle        no                                         
+0096/0120 T000230 OOS/FE-idle        no                                         
+0096/0121 T000231 OOS/FE-idle        no                                         
+0096/0122 T000232 OOS/FE-idle        no                                         
+0096/0123 T000233 OOS/FE-idle        no                                         
+0096/0124 T000234 OOS/FE-idle        no                                         
+0096/0125 T000235 OOS/FE-idle        no                                         
+0096/0126 T000236 OOS/FE-idle        no                                         
+                                                                                
+                                                                                
+                                                                                
+                             TRUNK GROUP STATUS                                 
+                                                                                
+Member    Port    Service State      Mtce Connected Ports                       
+                                     Busy                                       
+                                                                                
+0096/0127 T000237 OOS/FE-idle        no                                         
+0096/0128 T000238 OOS/FE-idle        no                                         
+0096/0129 T000239 OOS/FE-idle        no                                         
+0096/0130 T000240 OOS/FE-idle        no                                         
+0096/0131 T000241 OOS/FE-idle        no                                         
+0096/0132 T000242 OOS/FE-idle        no                                         
+0096/0133 T000243 OOS/FE-idle        no                                         
+0096/0134 T000244 OOS/FE-idle        no                                         
+0096/0135 T000245 OOS/FE-idle        no                                         
+0096/0136 T000246 OOS/FE-idle        no                                         
+0096/0137 T000247 OOS/FE-idle        no                                         
+0096/0138 T000248 OOS/FE-idle        no                                         
+0096/0139 T000249 OOS/FE-idle        no                                         
+0096/0140 T000250 OOS/FE-idle        no                                         
+                                                                                
+                                                                                
+                                                                                
+                             TRUNK GROUP STATUS                                 
+                                                                                
+Member    Port    Service State      Mtce Connected Ports                       
+                                     Busy                                       
+                                                                                
+0096/0141 T000251 OOS/FE-idle        no                                         
+0096/0142 T000252 OOS/FE-idle        no                                         
+0096/0143 T000253 OOS/FE-idle        no                                         
+0096/0144 T000254 OOS/FE-idle        no                                         
+0096/0145 T000255 OOS/FE-idle        no                                         
+0096/0146 T000256 OOS/FE-idle        no                                         
+0096/0147 T000257 OOS/FE-idle        no                                         
+0096/0148 T000258 OOS/FE-idle        no                                         
+0096/0149 T000259 OOS/FE-idle        no                                         
+0096/0150 T000260 OOS/FE-idle        no                                         
+0096/0151 T000261 OOS/FE-idle        no                                         
+0096/0152 T000262 OOS/FE-idle        no                                         
+0096/0153 T000263 OOS/FE-idle        no                                         
+0096/0154 T000264 OOS/FE-idle        no                                         
+                                                                                
+                                                                                
+                                                                                
+                             TRUNK GROUP STATUS                                 
+                                                                                
+Member    Port    Service State      Mtce Connected Ports                       
+                                     Busy                                       
+                                                                                
+0096/0155 T000265 OOS/FE-idle        no                                         
+0096/0156 T000266 OOS/FE-idle        no                                         
+0096/0157 T000267 OOS/FE-idle        no                                         
+0096/0158 T000268 OOS/FE-idle        no                                         
+0096/0159 T000269 OOS/FE-idle        no                                         
+0096/0160 T000270 OOS/FE-idle        no                                         
+0096/0161 T000271 OOS/FE-idle        no                                         
+0096/0162 T000272 OOS/FE-idle        no                                         
+0096/0163 T000273 OOS/FE-idle        no                                         
+0096/0164 T000274 OOS/FE-idle        no                                         
+0096/0165 T000275 OOS/FE-idle        no                                         
+0096/0166 T000276 OOS/FE-idle        no                                         
+0096/0167 T000277 OOS/FE-idle        no                                         
+0096/0168 T000278 OOS/FE-idle        no                                         
+                                                                                
+                                                                                
+                                                                                
+                             TRUNK GROUP STATUS                                 
+                                                                                
+Member    Port    Service State      Mtce Connected Ports                       
+                                     Busy                                       
+                                                                                
+0096/0169 T000279 OOS/FE-idle        no                                         
+0096/0170 T000280 OOS/FE-idle        no                                         
+0096/0171 T000281 OOS/FE-idle        no                                         
+0096/0172 T000282 OOS/FE-idle        no                                         
+0096/0173 T000283 OOS/FE-idle        no                                         
+0096/0174 T000284 OOS/FE-idle        no                                         
+0096/0175 T000285 OOS/FE-idle        no                                         
+0096/0176 T000286 OOS/FE-idle        no                                         
+0096/0177 T000287 OOS/FE-idle        no                                         
+0096/0178 T000288 OOS/FE-idle        no                                         
+0096/0179 T000289 OOS/FE-idle        no                                         
+0096/0180 T000290 OOS/FE-idle        no                                         
+0096/0181 T000291 OOS/FE-idle        no                                         
+0096/0182 T000292 OOS/FE-idle        no                                         
+                                                                                
+                                                                                
+                                                                                
+                             TRUNK GROUP STATUS                                 
+                                                                                
+Member    Port    Service State      Mtce Connected Ports                       
+                                     Busy                                       
+                                                                                
+0096/0183 T000293 OOS/FE-idle        no                                         
+0096/0184 T000294 OOS/FE-idle        no                                         
+0096/0185 T000295 OOS/FE-idle        no                                         
+0096/0186 T000296 OOS/FE-idle        no                                         
+0096/0187 T000297 OOS/FE-idle        no                                         
+0096/0188 T000298 OOS/FE-idle        no                                         
+0096/0189 T000299 OOS/FE-idle        no                                         
+0096/0190 T000300 OOS/FE-idle        no                                         
+0096/0191 T000301 OOS/FE-idle        no                                         
+0096/0192 T000302 OOS/FE-idle        no                                         
+0096/0193 T000303 OOS/FE-idle        no                                         
+0096/0194 T000304 OOS/FE-idle        no                                         
+0096/0195 T000305 OOS/FE-idle        no                                         
+0096/0196 T000306 OOS/FE-idle        no                                         
+                                                                                
+                                                                                
+                                                                                
+                             TRUNK GROUP STATUS                                 
+                                                                                
+Member    Port    Service State      Mtce Connected Ports                       
+                                     Busy                                       
+                                                                                
+0096/0197 T000307 OOS/FE-idle        no                                         
+0096/0198 T000308 OOS/FE-idle        no                                         
+0096/0199 T000309 OOS/FE-idle        no                                         
+0096/0200 T000310 OOS/FE-idle        no                                         
+0096/0201 T000311 OOS/FE-idle        no                                         
+0096/0202 T000312 OOS/FE-idle        no                                         
+0096/0203 T000313 OOS/FE-idle        no                                         
+0096/0204 T000314 OOS/FE-idle        no                                         
+0096/0205 T000315 OOS/FE-idle        no                                         
+0096/0206 T000316 OOS/FE-idle        no                                         
+0096/0207 T000317 OOS/FE-idle        no                                         
+0096/0208 T000318 OOS/FE-idle        no                                         
+0096/0209 T000319 OOS/FE-idle        no                                         
+0096/0210 T000320 OOS/FE-idle        no                                         
+                                                                                
+                                                                                
+                                                                                
+                             TRUNK GROUP STATUS                                 
+                                                                                
+Member    Port    Service State      Mtce Connected Ports                       
+                                     Busy                                       
+                                                                                
+0096/0211 T000321 OOS/FE-idle        no                                         
+0096/0212 T000322 OOS/FE-idle        no                                         
+0096/0213 T000323 OOS/FE-idle        no                                         
+0096/0214 T000324 OOS/FE-idle        no                                         
+0096/0215 T000325 OOS/FE-idle        no                                         
+0096/0216 T000326 OOS/FE-idle        no                                         
+0096/0217 T000327 OOS/FE-idle        no                                         
+0096/0218 T000328 OOS/FE-idle        no                                         
+0096/0219 T000329 OOS/FE-idle        no                                         
+0096/0220 T000330 OOS/FE-idle        no                                         
+0096/0221 T000331 OOS/FE-idle        no                                         
+0096/0222 T000332 OOS/FE-idle        no                                         
+0096/0223 T000333 OOS/FE-idle        no                                         
+0096/0224 T000334 OOS/FE-idle        no                                         
+                                                                                
+                                                                                
+                                                                                
+                             TRUNK GROUP STATUS                                 
+                                                                                
+Member    Port    Service State      Mtce Connected Ports                       
+                                     Busy                                       
+                                                                                
+0096/0225 T000335 OOS/FE-idle        no                                         
+0096/0226 T000336 OOS/FE-idle        no                                         
+0096/0227 T000337 OOS/FE-idle        no                                         
+0096/0228 T000338 OOS/FE-idle        no                                         
+0096/0229 T000339 OOS/FE-idle        no                                         
+0096/0230 T000340 OOS/FE-idle        no                                         
+0096/0231 T000341 OOS/FE-idle        no                                         
+0096/0232 T000342 OOS/FE-idle        no                                         
+0096/0233 T000343 OOS/FE-idle        no                                         
+0096/0234 T000344 OOS/FE-idle        no                                         
+0096/0235 T000345 OOS/FE-idle        no                                         
+0096/0236 T000346 OOS/FE-idle        no                                         
+0096/0237 T000347 OOS/FE-idle        no                                         
+0096/0238 T000348 OOS/FE-idle        no                                         
+                                                                                
+                                                                                
+                                                                                
+                             TRUNK GROUP STATUS                                 
+                                                                                
+Member    Port    Service State      Mtce Connected Ports                       
+                                     Busy                                       
+                                                                                
+0096/0239 T000349 OOS/FE-idle        no                                         
+0096/0240 T000350 OOS/FE-idle        no                                         
+0096/0241 T000351 OOS/FE-idle        no                                         
+0096/0242 T000352 OOS/FE-idle        no                                         
+0096/0243 T000353 OOS/FE-idle        no                                         
+0096/0244 T000354 OOS/FE-idle        no                                         
+0096/0245 T000355 OOS/FE-idle        no                                         
+0096/0246 T000356 OOS/FE-idle        no                                         
+0096/0247 T000357 OOS/FE-idle        no                                         
+0096/0248 T000358 OOS/FE-idle        no                                         
+0096/0249 T000359 OOS/FE-idle        no                                         
+0096/0250 T000360 OOS/FE-idle        no                                         
+0096/0251 T000361 OOS/FE-idle        no                                         
+0096/0252 T000362 OOS/FE-idle        no                                         
+                                                                                
+                                                                                
+                                                                                
+                             TRUNK GROUP STATUS                                 
+                                                                                
+Member    Port    Service State      Mtce Connected Ports                       
+                                     Busy                                       
+                                                                                
+0096/0253 T000363 OOS/FE-idle        no                                         
+0096/0254 T000364 OOS/FE-idle        no                                         
+0096/0255 T000365 OOS/FE-idle        no                                         
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                

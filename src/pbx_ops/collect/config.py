@@ -20,6 +20,9 @@ commands =
 commands =
     df -h
 
+[astra]
+zero_ok = ham, dbproxy   ; Astra CTI: 이 사이트에서 쓰지 않아 0(미기동)이어도 되는 프로세스
+
 비밀번호는 설정 파일에 쓰지 않는다 (실행 시 입력 또는 환경변수).
 """
 
@@ -56,10 +59,16 @@ class SiteConfig:
     sat_commands: list[str] = field(default_factory=list)
     shell_commands: list[str] = field(default_factory=list)
     cycle: str = "monthly"  # 점검 주기 (backup.CYCLES)
+    astra_zero_ok: list[str] = field(default_factory=list)  # Astra CTI: 0(미기동)이어도 되는 프로세스
 
 
 class ConfigError(ValueError):
     pass
+
+
+def _words(value: str) -> set[str]:
+    """'ham, dbproxy' → {'ham', 'dbproxy'} (쉼표·공백 구분, 소문자)."""
+    return {w.strip().lower() for w in value.replace(",", " ").split() if w.strip()}
 
 
 def _lines(value: str) -> list[str]:
@@ -124,6 +133,7 @@ def parse_config(text: str) -> SiteConfig:
             sat_commands=sat_cmds,
             shell_commands=shell_cmds,
             cycle=cycle,
+            astra_zero_ok=sorted(_words(cp.get("astra", "zero_ok", fallback=""))),
         )
     except ValueError as e:
         raise ConfigError(f"숫자 값 오류: {e}") from e

@@ -32,7 +32,7 @@ def test_alarm_major_only_counts():
 
 def test_trunk_virtual_sample_needs_check():
     it = _items(VIRTUAL / "status_trunk.txt")["status trunk"]
-    assert it.status == CHECK and it.detail == "멤버 6개 중 비정상 2"
+    assert it.status == CHECK and it.detail == "멤버 6개 중 비정상 2 (out-of-service-NE 1, OOS/FE-idle 1)"
 
 
 def test_holiday_fields_summary():

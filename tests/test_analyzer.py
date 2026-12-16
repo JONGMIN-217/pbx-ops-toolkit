@@ -77,7 +77,8 @@ def test_nothing_recognized():
 
 def test_forced_type():
     r = analyze_text("0001/001 T00001 out-of-service-NE no\n", forced_command="status trunk")
-    assert len(r.findings) == 2  # 멤버 1건 + 그룹 전체 1건
+    assert len(r.findings) == 1  # 그룹 전체가 비정상이면 그룹 1건으로 묶음
+    assert "out-of-service-NE 1" in r.findings[0].reason and "NE:" in r.findings[0].reason
 
 
 def test_version_compare():

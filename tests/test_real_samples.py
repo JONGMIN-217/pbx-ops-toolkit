@@ -111,3 +111,19 @@ def test_media_gateways_real():
     it = item_summaries(r)[0]
     assert (it.item, it.status) == ("게이트웨이", "OK")
     assert it.detail == "게이트웨이 1대 (링크 up 1), MAJOR 외 알람 4건 (보고 대상 아님), busy-out 트렁크 1 (참고)"
+
+
+def test_status_trunk_96_all_oos_real():
+    """그룹 96 멤버 255개 전부 OOS/FE-idle (2026-12-16) → 그룹 1행으로 묶음."""
+    from pbx_ops.cm_sat.summary import item_summaries
+
+    r = analyze_text(_read("status_trunk_96.txt"))
+    p = r.parsed["status trunk"]
+    assert len(p.records) == 255 and not p.unparsed
+    assert {x["state"] for x in p.records} == {"OOS/FE-idle"}
+    assert len(r.findings) == 1
+    f = r.findings[0]
+    assert (f.target, f.value, f.severity) == ("트렁크 그룹 96", "255/255 비정상", Severity.CRITICAL)
+    assert "OOS/FE-idle 255" in f.reason and "FE: 상대국/통신사" in f.reason
+    it = item_summaries(r)[0]
+    assert it.status == "확인필요" and it.detail == "멤버 255개 중 비정상 255 (OOS/FE-idle 255)"

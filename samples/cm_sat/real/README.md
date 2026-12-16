@@ -15,6 +15,7 @@
 | display_alarms.txt | `display alarms` | 조회 옵션 화면 포함, Svc State 에 FEB, 포트 없는 알람, 중복 알람 |
 | list_registered_ip_stations.txt | `list registered-ip-stations` (2026-12-11) | TCP Skt 열 없음, 2줄째 앞에 Socket(tcp). IP 는 192.0.2.x 로 치환 |
 | status_trunk_80.txt | `status trunk 80` (2026-12-11) | 멤버 4자리(0080/0001), 2페이지 제목 반복, 전부 in-service |
+| status_trunk_96.txt | `status trunk 96` (2026-12-16) | 멤버 255개 전부 OOS/FE-idle (15페이지, 페이지마다 제목 반복). 마스킹 없음 |
 | list_trunk_group.txt | `list trunk-group` (2026-12-14) | 화면 제목 없음(머리글 2줄), 그룹 이름에 공백·괄호, 멤버 0 그룹(테스트용). 그룹 이름의 전화번호는 0, IP 는 문서용 대역으로 치환 |
 | status_media_gateways.txt | `status media-gateways` (2026-12-14) | 위쪽 합계(알람·busy-out·H.248 링크), 게이트웨이 표 `1  0| 0| 4|up` (한 줄 5대). 마스킹 없음 |
 

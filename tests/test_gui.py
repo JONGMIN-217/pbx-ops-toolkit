@@ -121,6 +121,28 @@ def test_inspect_cycle_changes_backup_row(tmp_path):
         app.root.destroy()
 
 
+def test_inspect_site_sets_astra_list(tmp_path, monkeypatch):
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    from pathlib import Path
+
+    from pbx_ops.collect import sites
+
+    app = _app()
+    try:
+        sites.save(sites.SiteForm(name="lab-1", host="192.0.2.10", username="x", cycle="quarterly",
+                                  astra_zero_ok="ham, dbproxy, alink, stats, qator"), app.collect.sites_dir)
+        tab = app.inspect
+        real = Path(__file__).resolve().parent.parent / "samples" / "astra" / "real" / "astramprc.txt"
+        tab.add_files([str(real)])
+        assert tab.view.items[0].status == "확인필요"
+        tab._refresh_sites()
+        assert "lab-1" in tab.site_box.cget("values")
+        tab.pick_site("lab-1")
+        assert tab.cycle.get() == "분기" and tab.view.items[0].status == "OK"
+    finally:
+        app.root.destroy()
+
+
 def test_vm_deploy_tab_check():
     app = _app()
     try:
