@@ -34,6 +34,7 @@ from ..collect import backup
 from .model import COLUMNS, InspectionView, build_view
 
 CYCLE_LABELS = {k: v[0] for k, v in backup.CYCLES.items()}  # monthly → 매월
+NO_SITE = "(선택 안 함)"
 
 try:  # 선택 의존성: 파일 끌어다 놓기
     from tkinterdnd2 import DND_FILES, TkinterDnD  # type: ignore
@@ -236,6 +237,21 @@ class InspectTab(ttk.Frame):
         self.files = FileList(self, "ASA 에서 저장한 출력 파일을 여기에 끌어다 놓으세요 (여러 개 가능)",
                               on_change=self.analyze)
         self.files.pack(fill="x")
+        # 사이트(선택): 고르면 점검 주기·Astra '0이어도 되는 프로세스'를 사이트 설정에서 가져옴
+        srow = ttk.Frame(self)
+        srow.pack(fill="x", pady=(6, 0))
+        ttk.Label(srow, text="사이트 (선택)", width=16).pack(side="left")
+        self.site = tk.StringVar(value=NO_SITE)
+        self.site_box = ttk.Combobox(srow, textvariable=self.site, width=20, state="readonly",
+                                     postcommand=self._refresh_sites)
+        self.site_box.pack(side="left")
+        self.site_box.bind("<<ComboboxSelected>>", lambda _e: self.pick_site(self.site.get()))
+        ttk.Label(srow, text="   Astra 0이어도 되는 프로세스").pack(side="left")
+        self.astra_ok = tk.StringVar()
+        ent = ttk.Entry(srow, textvariable=self.astra_ok, width=30)
+        ent.pack(side="left", padx=(2, 0))
+        ent.bind("<Return>", lambda _e: self.analyze())
+        ent.bind("<FocusOut>", lambda _e: self.analyze())
         self.view = InspectionView()
         self.table = ResultTable(self, on_select=self.show_detail)
         self.table.pack(fill="both", expand=True, pady=(8, 4))
@@ -266,6 +282,22 @@ class InspectTab(ttk.Frame):
         ttk.Button(btns, text="결과 표 엑셀(csv) 저장", command=self.save_csv).pack(side="left", padx=6)
         ttk.Button(btns, text="결과 전체 복사", command=self.copy_all).pack(side="left")
 
+    def _refresh_sites(self) -> None:
+        self.site_box.configure(values=[NO_SITE] + list(sites.list_sites(self.app.collect.sites_dir)))
+
+    def pick_site(self, name: str) -> None:
+        """사이트 설정의 점검 주기·Astra 목록을 화면 값으로. (선택 안 함)이면 그대로 둠."""
+        self.site.set(name)
+        if name and name != NO_SITE:
+            try:
+                cfg = sites.load(name, self.app.collect.sites_dir)
+            except Exception as e:
+                self.app.status(f"사이트 설정 오류: {e}")
+                return
+            self.cycle.set(CYCLE_LABELS.get(cfg.cycle, self.cycle.get()))
+            self.astra_ok.set(", ".join(cfg.astra_zero_ok))
+        self.analyze()
+
     def copy_all(self) -> None:
         """항목별 요약 + 이상 표 전체(글자)를 클립보드로."""
         if not self.files.files:
@@ -286,7 +318,8 @@ class InspectTab(ttk.Frame):
             self.app.status("파일을 넣으면 바로 분석합니다.")
             return
         try:
-            self.view = build_view(list(self.files.files), cycle=backup.normalize_cycle(self.cycle.get()))
+            self.view = build_view(list(self.files.files), cycle=backup.normalize_cycle(self.cycle.get()),
+                                   astra_zero_ok=self.astra_ok.get())
         except Exception as e:  # 화면이 죽지 않게
             self.view = InspectionView(errors=[f"분석 오류: {type(e).__name__}: {e}"])
         self.table.set_rows(self.view.rows())
@@ -440,6 +473,10 @@ class SiteDialog(tk.Toplevel):
         ttk.Combobox(box, textvariable=self.cycle, values=list(CYCLE_LABELS.values()), width=8,
                      state="readonly").grid(row=r, column=1, sticky="w", pady=2)
         r += 1
+        ttk.Label(box, text="Astra 0이어도 되는 프로세스").grid(row=r, column=0, sticky="w", pady=2)
+        self.astra_ok = tk.StringVar(value=form.astra_zero_ok)
+        ttk.Entry(box, textvariable=self.astra_ok, width=32).grid(row=r, column=1, sticky="we", pady=2)
+        r += 1
         ttk.Label(box, text="SAT 명령 (한 줄에 하나)").grid(row=r, column=0, sticky="nw", pady=(8, 2))
         self.sat = tk.Text(box, height=6, width=40)
         self.sat.insert("1.0", "\n".join(form.sat_commands))
@@ -464,7 +501,8 @@ class SiteDialog(tk.Toplevel):
 
         v = {k: var.get() for k, var in self.vars.items()}
         return sites.SiteForm(v["name"], v["host"], v["username"], v["port"], v["shell_port"],
-                              lines(self.sat), lines(self.shell), backup.normalize_cycle(self.cycle.get()))
+                              lines(self.sat), lines(self.shell), backup.normalize_cycle(self.cycle.get()),
+                              self.astra_ok.get())
 
     def save(self) -> None:
         err = self.on_save(self.form())

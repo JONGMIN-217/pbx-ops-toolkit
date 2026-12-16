@@ -20,7 +20,7 @@
 - B. **install_vm.py 자동 수정 스크립트** ★효과 큼: OVA 배포 스크립트를 OS/버전별 규칙으로 일괄 수정. 알려진 규칙: Rocky Linux에서 `get_network_ifaces()` 교체, SMGR 10.3에서 `setSessionsTimeout` 호출 주석 처리. 백업 생성·변경 diff 출력·멱등성 필수
 - C. **IVR 공휴일 ivr_conf.ini 갱신 도구**: 날짜 붙은 백업 파일명 생성 → 공휴일 줄 추가 → 형식 검사. 3개 사이트 반복 (A의 공휴일 목록 재사용)
 - D. **배포 입력값 사전 검사** (✅ PR #28 VM 배포 탭 '배포 전 검사'): 디스크 여유 공간(64GB 중 56GB 사용으로 배포 실패 사례), DNS 0.0.0.0 금지(SMGR 검증 실패 사례), CM 이중화 상대 IP에 호스트 IP 입력 실수 검출, VM별 브리지·대역 대조(관리용 VM이 다른 브리지에 붙어 통신 불가 사례)
-- E. **Astra CTI 프로세스 점검 판정**: astramprc.sh 출력에서 정상적으로 0인 항목과 이상 항목 구분 — 실샘플·판정 기준 필요
+- E. ✅ **Astra CTI 프로세스 점검 판정** (PR #33): 사이트별 0 허용 목록
 ### 입력 형식·자동 수집 (사용자 요청 2026-12-09)
 - F. **입력 형식 자동 판별 + 다중 형식 파서**: 지금은 ASA(Avaya Site Administration) Report의 "export screen capture to file"(화면 그대로, 80열, CRLF, "Voice System name:" 머리) 기준.
   "export fields to file", "export data" 형식도 같은 분석기로 처리. 파일 내용으로 형식을 판별해 공통 레코드(dict)로 변환 → 판정·보고서 코드는 그대로 재사용
@@ -55,7 +55,7 @@
 - ✅ [F] 다중 형식 파서 머지 완료 (PR #6). (12-10 23:27 실행: 실샘플 없이 열 이름 추측은 위험해 건너뜀) 남은 것: export data 다른 항목(trunk-group, route-pattern 등 사용자가 보여 준 목록) 파서, export data extra 열 활용 점검 항목
 0. [백로그2] 점검 보고서 채우기 v0.1 완료(PR #3). 다음: display capacity·software version·status health 항목 추가, 표지 날짜. 참고: '점검내역' 시트의 Commend 열(#display alarms 등) 텍스트로 행을 찾아 Status/Remark 칸만 채움. 양식 구조: 표지 / 점검내역(C:구분 D:Item E:Description F:Commend G:Status H:Remark) / CTI / 녹취 시트
 1. ~~[후보A] holiday-table 생성기~~ 완료 (PR #2). 사용자 확인 필요: 설명 칸 글자 수·한글 가능 여부, 12/31~01/01 1줄 입력 가능 여부
-2. ~~[후보B] install_vm.py 자동 수정~~ v0.1 머지(PR #8), v0.2 사내 매뉴얼 교체 코드 반영. 실파일(OVA 안) 받으면 함수 위치·import 확인. 사용자: 수정은 아마 get_network_ifaces 만
+2. ~~[후보B] install_vm.py 자동 수정~~ v0.1 머지(PR #8), v0.2 사내 매뉴얼 교체 코드 반영. ✅ 실파일로 확인(12-16): get_network_ifaces 147행 교체, os import 있음, 재적용 방지
 3. ~~[백로그1→2] `--format json` + 점검 항목별 정상/이상 요약~~ 완료 (PR #16). ✅ collect --analyze 가 analysis.json 도 저장, 인증서도 항목별 요약에 한 줄 (PR #17)
 4. [백로그3] G450 상태 요약: show system ✅(PR #31), show mgc·show faults ✅(PR #32). show voip-dsp·show utilization 은 필요 시
 5. ~~[백로그4] virt-install 생성기~~ 제외 (사용자 12-15: install_vm.py 또는 Cockpit 사용). 후보D 배포 전 검사는 PR #28
@@ -66,12 +66,11 @@
 샘플 수집 리마인더(다른 프로젝트 예약)는 이 목록의 "지금 필요한 것" 위에서부터 3개만 요청한다. 사내 테스트 환경 출력이면 충분.
 
 ### 지금 필요한 것 (우선순위 순)
-1. SAT `status trunk <그룹>` 중 OOS 멤버가 있는 출력 (있을 때만) — 비정상 상태 글자 확인
-2. install_vm.py 원본 (OVA 안의 파일, 마스킹) — 사용자가 나중에 전달 예정. vmpatch 함수 위치·import 확인용
-3. ivr_conf.ini 공휴일 부분 (마스킹) — 후보C용
-4. astramprc.sh 출력 + 정상 0 항목 목록 — 후보E용
+1. ivr_conf.ini 공휴일 부분 (마스킹) — 후보C용
+2. AES / SM 상태 출력 — 백로그3
 
 ### 이미 받은 것 (다시 요청하지 않음)
+- 2026-12-16: `status trunk 96`(255멤버 전부 OOS/FE-idle), `astramprc.sh`(사내 테스트, 0 인 프로세스 많음. 사이트마다 CTI 기능별로 다름), install_vm.py 원본(Avaya 기밀 → 레포에 넣지 않음, vmpatch 로 함수 교체·재적용 방지 확인만)
 - 2026-12-15: G450 `show system`·`show mgc`·`show faults` (다른 G450, 한 파일에 이어 붙음). 장비명·시리얼·MAC·IP 마스킹, 사용자 승인 → samples/g450/real/show_system_mgc_faults.txt
 - 2026-12-14: `list trunk-group`, `status media-gateways` (screen capture), G450 `show system` (SSH 화면 텍스트). 사내 테스트 트렁크라 내용 확인 불필요(사용자). 마스킹본 project-files samples-review/2026-12-14/, 사용자가 확인 생략 → 커밋 가능. 백업 확인필요 기준(매월 3개월/분기 6개월)
 - 2026-12-09: `list station`, `display alarms` (screen capture), 같은 명령 + `display holiday-table 1` 의 export fields / export data, export data 항목 목록, 점검 보고서 양식(코엑스 기준)
@@ -91,6 +90,7 @@
 ## 실행 기록
 | 일시 (KST) | 백로그 | 내용 | PR |
 |---|---|---|---|
+| 2026-12-16 09:30 | 실샘플 | OOS 트렁크: 그룹 전 회선 비정상이면 그룹 1행(상태별 개수)으로 묶음. Astra `astramprc.sh` 요약: 사이트 설정 `[astra] zero_ok`(0이어도 되는 프로세스) 밖의 0 은 확인필요. 정기점검 탭에 '사이트 (선택)'(점검 주기·Astra 목록 불러옴) + Astra 칸. install_vm.py 원본으로 vmpatch 검증(147행 교체, os import 있음, 재적용 방지) | #33 |
 | 2026-12-15 09:30 | G450 | 실샘플 반영: 한 파일 안 여러 show 명령을 프롬프트로 구분, show mgc(등록·H.248 링크·암호화·보조 MGC)·show faults(활성 고장·ALM LED)를 G450 장비 줄에 추가. 미등록·링크 down·활성 고장·LED 켜짐은 확인필요, 보조 MGC 없음·PSU 1개는 참고. virt-install 생성기는 백로그에서 제외(사용자) | #32 |
 | 2026-12-15 04:27 | - | 새 작업 없음: #29~#31 미머지, 새 샘플·답 없음 | - |
 | 2026-12-14 23:27 | - | 새 작업 없음: #29→#30→#31 미머지. 남은 항목은 실샘플(G450 faults·mgc, ivr_conf.ini, astramprc.sh, install_vm.py 원본) 대기. 5번 virt-install 생성기는 install_vm.py 가 배포를 맡는 현재 방식에서 필요한지 사용자 확인 후 진행 | - |

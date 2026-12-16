@@ -37,11 +37,13 @@ class SiteForm:
     sat_commands: list[str] = field(default_factory=lambda: list(DEFAULT_SAT))
     shell_commands: list[str] = field(default_factory=lambda: list(DEFAULT_SHELL))
     cycle: str = "monthly"  # 점검 주기 monthly(매월) | quarterly(분기)
+    astra_zero_ok: str = ""  # Astra CTI 에서 0 이어도 되는 프로세스 (쉼표 구분)
 
     @classmethod
     def from_config(cls, cfg: SiteConfig) -> "SiteForm":
         return cls(cfg.name, cfg.host, cfg.username, str(cfg.port), str(cfg.shell_port),
-                   list(cfg.sat_commands), list(cfg.shell_commands), cfg.cycle)
+                   list(cfg.sat_commands), list(cfg.shell_commands), cfg.cycle,
+                   ", ".join(cfg.astra_zero_ok))
 
 
 def render_ini(form: SiteForm) -> str:
@@ -61,6 +63,7 @@ def render_ini(form: SiteForm) -> str:
         "[sat]\nterminal = sunt\nnext_page_key = esc[18~\n"
         f"commands ={block(form.sat_commands)}\n\n"
         f"[shell]\ncommands ={block(form.shell_commands)}\n"
+        + (f"\n[astra]\nzero_ok = {form.astra_zero_ok.strip()}\n" if form.astra_zero_ok.strip() else "")
     )
 
 
@@ -69,6 +72,8 @@ def validate(form: SiteForm) -> SiteConfig:
     for label, v in (("포트", form.port), ("셸 포트", form.shell_port)):
         if v.strip() and not v.strip().isdigit():
             raise ConfigError(f"{label}는 숫자로 입력하세요")
+    if any(ch in form.astra_zero_ok for ch in ";#\n"):
+        raise ConfigError("Astra 프로세스 목록에 ; # 를 넣을 수 없습니다 (쉼표로 구분)")
     if any(ch in form.host for ch in " ;#\n"):
         raise ConfigError("주소에 공백이나 ; # 를 넣을 수 없습니다")
     return parse_config(render_ini(form))

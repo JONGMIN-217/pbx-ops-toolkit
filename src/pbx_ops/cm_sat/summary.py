@@ -52,8 +52,13 @@ def detail(command: str, records: list[dict], meta: dict | None = None) -> str:
         no_port = sum(1 for r in records if r.get("port") == "X")
         return f"내선 {len(records)}개 (IP {ip}" + (f", 포트 미할당 {no_port}" if no_port else "") + ")"
     if command == "status trunk":
-        bad = sum(1 for r in records if not r.get("state", "").lower().startswith("in-service"))
-        return f"멤버 {len(records)}개 중 비정상 {bad}" if bad else f"멤버 {len(records)}개 모두 in-service"
+        bad = [r for r in records if not r.get("state", "").lower().startswith("in-service")]
+        if not bad:
+            return f"멤버 {len(records)}개 모두 in-service"
+        counts: dict[str, int] = {}
+        for r in bad:
+            counts[r["state"]] = counts.get(r["state"], 0) + 1
+        return f"멤버 {len(records)}개 중 비정상 {len(bad)} (" + ", ".join(f"{k} {v}" for k, v in counts.items()) + ")"
     if command == "display alarms":
         active = [r for r in records if r.get("active")]
         major = [r for r in active if r.get("type") == "MAJOR"]

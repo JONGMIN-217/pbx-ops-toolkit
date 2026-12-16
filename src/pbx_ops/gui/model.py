@@ -14,6 +14,7 @@ from ..cm_sat.models import Finding
 from ..cm_sat.summary import ItemSummary, item_summaries
 from ..collect import backup
 from ..g450 import show as g450_show
+from ..astra import mprc as astra_mprc
 from ..textio import read_text_any
 
 COLUMNS = ("항목", "명령", "상태", "확인 내용")
@@ -55,7 +56,7 @@ class InspectionView:
 
 
 def build_view(paths: list[str], now: datetime | None = None,
-               cycle: str = backup.DEFAULT_CYCLE) -> InspectionView:
+               cycle: str = backup.DEFAULT_CYCLE, astra_zero_ok=None) -> InspectionView:
     """SAT 출력은 분석기로, 셸 결과 중 백업 폴더 목록(ls -l)은 '백업' 한 줄로,
     G450 `show system`·`show mgc`·`show faults` 화면은 '게이트웨이 <이름>' 한 줄로."""
     view = InspectionView()
@@ -71,6 +72,8 @@ def build_view(paths: list[str], now: datetime | None = None,
             extra.append(backup.item_summary(text, now, cycle))
         elif g450_show.looks_like_g450(text):
             extra.append(g450_show.item_summary(text))
+        elif astra_mprc.looks_like(text):
+            extra.append(astra_mprc.item_summary(text, astra_zero_ok))
         else:
             texts.append((Path(p).name, text))
     if not texts and not extra:
