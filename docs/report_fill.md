@@ -1,6 +1,6 @@
 # 정기점검 보고서 채우기 (pbx-report-fill)
 
-SAT 출력 파일을 분석해서 정기점검 보고서 양식(xlsx)의 해당 칸만 채운 사본을 만든다.
+SAT 출력 파일(과 G450 show 출력)을 분석해서 정기점검 보고서 양식(xlsx)의 해당 칸만 채운 사본을 만든다.
 
 ## 사용
 ```bash
@@ -24,6 +24,10 @@ pbx-report-fill --template 양식.xlsx --dry-run *.txt    # 바꿀 칸만 확인
 | `display alarms` | display alarms | OK | OK + 화면 경고(MAJOR) |
 | `status station` | list station (+ list registered-ip-stations) | OK | 비워 둠 + 화면 사유 |
 | `list trunk-group` | status trunk (없으면 list trunk-group) | OK | 비워 둠 + 화면 사유 |
+| `list media-gateway` | status media-gateways | OK (busy-out·MINOR 알람은 참고) | 링크 down·MAJOR 면 비워 둠 + 화면 사유 |
+| `show faults` (양식 오타 `show faluts` 도 찾음) | G450 CLI 출력 (show system/mgc/faults, 여러 대 가능) | OK | 한 대라도 미등록·링크 down·활성 고장·ALM LED 켜짐이면 비워 둠 + 화면 사유 |
+
+G450 출력은 SSH 화면 텍스트(프롬프트 `호스트(super)# show ...` 포함)를 그대로 넣으면 된다. 파일 내용으로 자동 구분한다.
 
 - `--remark`: Remark(H) 칸에 요약(내선 25개 (IP 18) 등)도 넣는다. 알람 칸은 항상 비운다.
 - `점검 일자` 머리글 아래 칸에 `--date` 값.
@@ -37,5 +41,5 @@ openpyxl 로 저장하면 양식의 그림(wmf 로고)이 빠지는 문제가 �
 양식에는 고객사명이 들어 있으므로 레포에 넣지 않는다. 테스트는 같은 열 배치의 일반 양식을 코드로 만들어 쓴다.
 
 ## 다음 단계
-- `display capacity`(License), `list configuration software`, `status health` 등 항목 추가
+- `display capacity`(License), `list configuration software long`, `status health` 등 항목 추가 (실샘플 필요)
 - 표지 시트 날짜, CTI·녹취 시트
