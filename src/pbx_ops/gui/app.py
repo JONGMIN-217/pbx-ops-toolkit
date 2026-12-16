@@ -41,6 +41,23 @@ try:  # 선택 의존성: 파일 끌어다 놓기
 except Exception:  # pragma: no cover - 환경에 따라
     DND_FILES = TkinterDnD = None
 
+_DND_READY = False  # tkdnd 가 실제로 로드됐을 때만 True (App 이 설정)
+
+
+def _make_root() -> tk.Tk:
+    """창을 만들고 끌어다 놓기(tkdnd)를 켠다. tkdnd 로드에 실패하면 일반 창 그대로 사용."""
+    global _DND_READY
+    root = tk.Tk()
+    _DND_READY = False
+    if TkinterDnD is not None:
+        try:
+            TkinterDnD._require(root)
+            _DND_READY = True
+        except Exception:  # tkdnd 라이브러리를 못 찾는 PC 등 → [파일 선택] 버튼만
+            pass
+    return root
+
+
 TEXT_TYPES = [("텍스트", "*.txt *.log *.csv"), ("모든 파일", "*.*")]
 
 
@@ -69,7 +86,7 @@ def split_drop(root: tk.Misc, data: str) -> list[str]:
 
 
 def enable_drop(widget: tk.Widget, on_files) -> bool:
-    if DND_FILES is None or not hasattr(widget, "drop_target_register"):
+    if DND_FILES is None or not _DND_READY or not hasattr(widget, "drop_target_register"):
         return False
     widget.drop_target_register(DND_FILES)
     widget.dnd_bind("<<Drop>>", lambda e: on_files(split_drop(widget, e.data)))
@@ -842,7 +859,7 @@ def open_path(path: str) -> None:
 
 class App:
     def __init__(self) -> None:
-        self.root = TkinterDnD.Tk() if TkinterDnD is not None else tk.Tk()
+        self.root = _make_root()
         self.root.title(f"PBX 점검 도구 {__version__}")
         self.root.geometry("960x720")
         self.root.minsize(760, 560)
