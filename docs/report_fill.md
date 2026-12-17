@@ -32,7 +32,7 @@ pbx-report-fill --template 양식.xlsx --dry-run *.txt    # 바꿀 칸만 확인
 | `display capacity` (License 3행) | display capacity | Status 칸의 `U ( ) A ( ) Limited ( )` 에 사용·가용·한도 | 한도 90% 이상이면 값은 넣고 화면에 경고 |
 
 License 3행은 Commend 가 모두 `#display capacity` 라 **설명(E) 칸**으로 구분한다.
-- `License Station` → TOTAL LICENSED CAPACITY 의 `Station Capacity`
+- `License Station` → TOTAL LICENSED CAPACITY 의 `Station Capacity` (사용자 확인 2026-12-17)
 - `Ip Stations` → CONCURRENT USAGE COUNTS 의 `IP Stations`
 - `Logged-In ACD Agents` → `Logged-In ACD Agents`
 
