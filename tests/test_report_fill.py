@@ -195,3 +195,39 @@ def test_capacity_health_software_rows():
     # 이미 숫자를 적은 칸은 그대로
     assert capacity_cell("U ( 10 ) A ( 5 ) Limited ( 15 )", 1, 2, 3) == (None, None)
     assert capacity_cell("", 1, 2, 3)[0] == "  U (  1  )   A (  2  )   Limited (  3  )"
+
+
+def test_cover_date_replaces_only_existing_dates(tmp_path):
+    from pbx_ops.report_fill.fill import excel_serial
+
+    wb = openpyxl.Workbook()
+    cover = wb.active
+    cover.title = "표지"
+    for col, v in zip("EFGH", ["구분", "점검 업체", "확인자", "확인자"]):
+        cover[f"{col}30"] = v
+    cover["E31"] = "확인일자"
+    import datetime as dt
+    cover["F31"] = dt.date(2026, 11, 25)
+    cover["H31"] = dt.date(2026, 11, 25)
+    cover["G31"].number_format = "@"  # 고객이 직접 쓰는 빈 칸
+    ws = wb.create_sheet("점검내역")
+    ws["H9"], ws["G10"] = "점검 일자", "고객사명"
+    ws["F30"] = "#status health"
+    tpl = tmp_path / "t.xlsx"
+    wb.save(tpl)
+    out = tmp_path / "o.xlsx"
+    assert main(["--template", str(tpl), "-o", str(out), "--date", "2026.12.17",
+                 str(REAL / "status_health.txt")]) == 0
+    got = openpyxl.load_workbook(out)
+    c = got["표지"]
+    assert c["F31"].value.date() == dt.date(2026, 12, 17) and c["H31"].value.date() == dt.date(2026, 12, 17)
+    assert c["G31"].value is None and c["E31"].value == "확인일자"
+    assert got["점검내역"]["H10"].value == "2026.12.17" and got["점검내역"]["G30"].value == "OK"
+    assert excel_serial("2026-11-25") == 46351 and excel_serial("12/17") is None and excel_serial("2026-02-30") is None
+
+
+def test_cover_date_unknown_format_skips_cover(template, tmp_path, capsys):
+    out = tmp_path / "o.xlsx"
+    assert main(["--template", str(template), "-o", str(out), "--date", "12월 17일",
+                 str(REAL / "display_alarms.txt")]) == 0
+    assert "날짜 형식을 몰라" in capsys.readouterr().out

@@ -75,13 +75,17 @@ def read_cells(z: zipfile.ZipFile, sheet_path: str) -> dict[str, str]:
     return out
 
 
-def _cell_xml(coord: str, text: str, style: str | None) -> str:
+def _cell_xml(coord: str, text, style: str | None) -> str:
     s_attr = f' s="{style}"' if style else ""
+    if isinstance(text, (int, float)) and not isinstance(text, bool):
+        return f'<c r="{coord}"{s_attr}><v>{text}</v></c>'  # 숫자(날짜 일련번호 등): 셀 서식으로 표시
     return f'<c r="{coord}"{s_attr} t="inlineStr"><is><t xml:space="preserve">{escape(text)}</t></is></c>'
 
 
-def set_cells(xml: str, values: dict[str, str]) -> str:
-    """시트 XML 문자열에서 지정 셀을 문자열 값으로 바꾼다. 셀 서식(s)은 유지."""
+def set_cells(xml: str, values: dict) -> str:
+    """시트 XML 문자열에서 지정 셀을 값으로 바꾼다. 셀 서식(s)은 유지.
+
+    값이 str 이면 글자, int/float 이면 숫자(날짜 칸은 엑셀 일련번호)로 쓴다."""
     for coord, text in values.items():
         col, row = split_coord(coord)
         cell_re = re.compile(r'<c r="%s"(?P<attrs>[^>]*?)(?:/>|>.*?</c>)' % coord, re.S)
@@ -109,11 +113,24 @@ def set_cells(xml: str, values: dict[str, str]) -> str:
     return xml
 
 
-def write_copy(template: str, out: str, sheet_path: str, values: dict[str, str]) -> None:
-    """양식을 복사하면서 한 시트의 지정 셀만 바꾼다."""
+def write_copy(template: str, out: str, sheet_path: str, values: dict,
+               more: dict[str, dict] | None = None) -> None:
+    """양식을 복사하면서 지정 셀만 바꾼다. more: 다른 시트 경로 → 셀 값 (표지 날짜 등)."""
+    by_path = dict(more or {})
+    by_path[sheet_path] = {**by_path.get(sheet_path, {}), **values}
     with zipfile.ZipFile(template) as zin, zipfile.ZipFile(out, "w") as zout:
         for info in zin.infolist():
             data = zin.read(info.filename)
-            if info.filename == sheet_path:
-                data = set_cells(data.decode("utf-8"), values).encode("utf-8")
+            if by_path.get(info.filename):
+                data = set_cells(data.decode("utf-8"), by_path[info.filename]).encode("utf-8")
             zout.writestr(info, data)
+
+
+def read_raw_cells(z: zipfile.ZipFile, sheet_path: str) -> dict[str, tuple[str | None, str]]:
+    """셀 주소 → (t 속성, 원래 값 글자). 빈 셀은 값이 ''. 값 종류(숫자/글자)를 알아야 할 때."""
+    root = ET.fromstring(z.read(sheet_path))
+    out = {}
+    for c in root.iter(f"{{{NS['m']}}}c"):
+        v = c.find("m:v", NS)
+        out[c.get("r")] = (c.get("t"), v.text if v is not None and v.text else "")
+    return out
