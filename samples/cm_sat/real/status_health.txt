@@ -1,0 +1,21 @@
+                                     OCC:   0%                                  
+                   Voice System name:                                   Logins:01 BUSYOUT:Trk:   0  Stn:   0 Oth:   0 
+    Entry Time of Most Recent Traffic Overload Interval:                        
+     Exit Time of Most Recent Traffic Overload Interval:                        
+                                                                                
+Cab EmTr  Maj Min Wrn PNC               Cab EmTr  Maj Min Wrn PNC               
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+Use 'Status Media-Gateways' for H.248 Gateway status    22:53 WED DEC 16 2026   
+                                                                                

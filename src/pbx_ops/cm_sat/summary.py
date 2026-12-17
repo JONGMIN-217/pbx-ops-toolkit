@@ -22,7 +22,17 @@ ITEM_NAMES = {
     "display holiday-table": "공휴일 테이블",
     "list trunk-group": "트렁크 그룹",
     "status media-gateways": "게이트웨이",
+    "display capacity": "용량·라이선스",
+    "status health": "시스템 상태",
+    "list configuration software": "소프트웨어 버전",
 }
+
+# display capacity 에서 보고서 License 행과 화면 요약에 쓰는 줄 (보고서 설명 칸 글자, section, 이름)
+CAPACITY_KEYS = [
+    ("license station", "라이선스 스테이션", "TOTAL LICENSED CAPACITY", "Station Capacity"),
+    ("ip stations", "IP Stations", "CONCURRENT USAGE COUNTS", "IP Stations"),
+    ("acd agents", "ACD 에이전트", None, "Logged-In ACD Agents"),
+]
 
 
 @dataclass
@@ -92,6 +102,45 @@ def detail(command: str, records: list[dict], meta: dict | None = None) -> str:
         busy = [f"{label} {meta[k]}" for k, label in (("busy_trunks", "트렁크"), ("busy_stations", "내선")) if meta.get(k)]
         if busy:
             text += ", busy-out " + "·".join(busy) + " (참고)"
+        return text
+    if command == "display capacity":
+        from .parsers.capacity import find
+        from .rules import CAPACITY_WARN_RATIO, capacity_ratio
+
+        parts = []
+        for _, label, section, name in CAPACITY_KEYS:
+            r = find(records, name, section)
+            if r and r["used"] is not None:
+                parts.append(f"{label} {r['used']}/{r['limit']}")
+        high = sum(1 for r in records if (capacity_ratio(r) or 0) >= CAPACITY_WARN_RATIO)
+        if high:
+            parts.append(f"한도 {CAPACITY_WARN_RATIO:.0%} 이상 {high}개")
+        if (meta or {}).get("software_load"):
+            parts.append(f"소프트웨어 {meta['software_load']}")
+        return ", ".join(parts) or f"{len(records)}줄"
+    if command == "status health":
+        r = records[0]
+        text = f"점유율 {r['occ']}%" if r.get("occ") is not None else "점유율 -"
+        busy = [f"{label} {r[k]}" for k, label in (("busy_trk", "트렁크"), ("busy_stn", "내선"), ("busy_oth", "기타")) if r.get(k)]
+        text += (", busy-out " + "·".join(busy) + " (참고)") if busy else ", busy-out 없음"
+        cabs = (meta or {}).get("cabinets", [])
+        if cabs:
+            mj = sum(c["major"] for c in cabs)
+            text += f", 캐비닛 {len(cabs)}개" + (f" (MAJOR {mj}, 현장 조치)" if mj else "")
+        if r.get("overload_entry"):
+            text += f", 최근 과부하 {r['overload_entry']} (참고)"
+        return text
+    if command == "list configuration software":
+        r = records[0]
+        text = r["version_memory"] or "-"
+        if r["version_disk"] and r["version_disk"] != r["version_memory"]:
+            text += f" (디스크 {r['version_disk']})"
+        if r["trans_disk"]:
+            text += f", 번역 저장 {r['trans_disk']}"
+            if r["trans_memory"] and r["trans_memory"] != r["trans_disk"]:
+                text += f" (메모리 {r['trans_memory']}, 저장 필요)"
+        if r["second_copy"]:
+            text += f", 두 번째 사본 {r['second_copy']}"
         return text
     if command == "display holiday-table":
         used = sum(len(r.get("entries", [])) for r in records)

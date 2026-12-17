@@ -18,6 +18,9 @@
 | status_trunk_96.txt | `status trunk 96` (2026-12-16) | 멤버 255개 전부 OOS/FE-idle (15페이지, 페이지마다 제목 반복). 마스킹 없음 |
 | list_trunk_group.txt | `list trunk-group` (2026-12-14) | 화면 제목 없음(머리글 2줄), 그룹 이름에 공백·괄호, 멤버 0 그룹(테스트용). 그룹 이름의 전화번호는 0, IP 는 문서용 대역으로 치환 |
 | status_media_gateways.txt | `status media-gateways` (2026-12-14) | 위쪽 합계(알람·busy-out·H.248 링크), 게이트웨이 표 `1  0| 0| 4|up` (한 줄 5대). 마스킹 없음 |
+| display_capacity.txt | `display capacity` (2026-12-17) | 14페이지. 첫 페이지 제목 없음(`AAR/ARS -----`), 이후 `SYSTEM CAPACITY` 반복, 제목 줄 뒤에 `License`/`Used Available Limit` 붙음, 한도 뒤 `+`·`*`, 제품 ID 표. 마스킹 없음(시스템 이름 칸 비어 있음) |
+| status_health.txt | `status health` (2026-12-17) | 1페이지. 첫 줄 `OCC: 0%`, 둘째 줄 Voice System name 오른쪽에 Logins·BUSYOUT, 캐비닛 줄 없음(가상 서버+G450). 마스킹 없음 |
+| list_configuration_software.txt | `list configuration software long` (2026-12-17) | SOFTWARE VERSION / TRANSLATION DATE 블록, Disk Second Copy. 마스킹 없음 |
 
 ## 형식별 폴더 (같은 사내 테스트 CM, 2026-12-09)
 | 폴더 | ASA 내보내기 형식 | 특징 |

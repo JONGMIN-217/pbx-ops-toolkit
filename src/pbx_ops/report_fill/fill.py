@@ -34,6 +34,10 @@ ITEM_RULES = [
     ItemRule("media_gw", re.compile(r"list\s+media-gateway", re.I), "status media-gateways"),
     # Media Gateway (G450) 상태: '#show faults' 행 (양식에 'faluts' 로 오타가 있어도 찾음). G450 CLI 출력에서 판정
     ItemRule("g450", re.compile(r"show\s+fa\w*ts", re.I), G450_SOURCE),
+    ItemRule("health", re.compile(r"status\s+health", re.I), "status health"),
+    ItemRule("software", re.compile(r"list\s+configuration\s+software", re.I), "list configuration software"),
+    # License 3행 (Commend 가 모두 '#display capacity', 설명 칸으로 구분). Status 칸의 U( ) A( ) Limited( ) 를 채운다
+    ItemRule("capacity", re.compile(r"display\s+capacity", re.I), "display capacity"),
 ]
 
 
@@ -42,6 +46,7 @@ class Layout:
     """시트 열 배치. 기본값은 정기점검 양식(점검내역 시트) 기준."""
 
     sheet: str = "점검내역"
+    desc_col: str = "E"
     command_col: str = "F"
     status_col: str = "G"
     remark_col: str = "H"
@@ -106,8 +111,63 @@ def evaluate(result: AnalysisResult, rule: ItemRule, mark: str = "OK",
         issues += [f for f in result.findings if f.command == "교차 점검"]
     warns = [f"{f.target} {f.item}={f.value}: {f.reason}" for f in issues]
 
-    remark = detail(source, parsed.records, parsed.meta) if rule.key in ("station", "trunk", "media_gw") else ""
+    remark = detail(source, parsed.records, parsed.meta) if rule.key in ("station", "trunk", "media_gw", "health", "software") else ""
     return ItemResult(rule.key, None if issues else mark, remark, warns)
+
+
+_U = re.compile(r"(?<![A-Za-z])U\s*\([^)]*\)")
+_A = re.compile(r"(?<![A-Za-z])A\s*\([^)]*\)")
+_LIMIT = re.compile(r"Limited\s*\(([^)]*)\)")
+
+
+def capacity_cell(current: str, used: int, avail: int | None, limit: int | None) -> tuple[str | None, str | None]:
+    """License 행 Status 칸 글자. 양식의 'U (   ) A (   ) Limited ( 6000 )' 틀을 유지하고 값만 넣는다.
+
+    반환 (새 글자, 경고). U 칸에 이미 숫자가 있으면 (None, None) → 건드리지 않음."""
+    a = "-" if avail is None else str(avail)
+    lim = "-" if limit is None else str(limit)
+    cur = current or ""
+    m = _U.search(cur)
+    if m and re.search(r"\d", m.group(0)):
+        return None, None
+    warn = None
+    lm = _LIMIT.search(cur)
+    if lm and lm.group(1).strip() and lm.group(1).strip() != lim:
+        warn = f"양식의 Limited({lm.group(1).strip()})와 실제 한도({lim})가 달라 실제 값으로 바꿈"
+    if not m:
+        return f"  U (  {used}  )   A (  {a}  )   Limited (  {lim}  )", warn
+    text = _U.sub(f"U (  {used}  )", cur, count=1)
+    text = _A.sub(f"A (  {a}  )", text, count=1)
+    text = _LIMIT.sub(f"Limited (  {lim}  )", text, count=1) if lm else text + f"   Limited (  {lim}  )"
+    return text, warn
+
+
+def _plan_capacity(cells: dict[str, str], rows: list[int], result: AnalysisResult, layout: Layout,
+                   updates: dict[str, str], warnings: list[str]) -> None:
+    from ..cm_sat.parsers.capacity import find
+    from ..cm_sat.summary import CAPACITY_KEYS
+
+    parsed = result.parsed.get("display capacity")
+    if parsed is None:
+        return
+    for f in _issues(result, "display capacity"):
+        warnings.append(f"[capacity] {f.target} {f.item}={f.value}: {f.reason}")
+    for row in rows:
+        desc = cells.get(f"{layout.desc_col}{row}", "").lower()
+        key = next((k for k in CAPACITY_KEYS if k[0] in desc), None)
+        if key is None:
+            warnings.append(f"[capacity] {layout.desc_col}{row} 설명('{desc.strip()}')에 맞는 용량 항목을 몰라 비워 둠")
+            continue
+        r = find(parsed.records, key[3], key[2])
+        if r is None or r["used"] is None:
+            warnings.append(f"[capacity] display capacity 출력에 '{key[3]}' 줄이 없어 {layout.status_col}{row} 비워 둠")
+            continue
+        coord = f"{layout.status_col}{row}"
+        text, warn = capacity_cell(cells.get(coord, ""), r["used"], r["available"], r["limit"])
+        if text:
+            updates[coord] = text
+        if warn:
+            warnings.append(f"[capacity] {coord} {warn}")
 
 
 def plan_updates(cells: dict[str, str], result: AnalysisResult, layout: Layout,
@@ -128,6 +188,9 @@ def plan_updates(cells: dict[str, str], result: AnalysisResult, layout: Layout,
     updates: dict[str, str] = {}
     warnings: list[str] = []
     for rule in ITEM_RULES:
+        if rule.key == "capacity":
+            _plan_capacity(cells, rows_by_rule.get(rule.key, []), result, layout, updates, warnings)
+            continue
         res = evaluate(result, rule, mark, g450_texts)
         if res is None:
             continue
