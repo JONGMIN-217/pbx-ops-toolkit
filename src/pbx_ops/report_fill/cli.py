@@ -1,4 +1,4 @@
-"""pbx-report-fill: SAT 출력 분석 결과로 정기점검 보고서 양식을 채운다.
+"""pbx-report-fill: SAT·G450 출력 분석 결과로 정기점검 보고서 양식을 채운다.
 
   pbx-report-fill --template 양식.xlsx -o 결과.xlsx --date 2026-12-09 \
       list_station.txt display_alarms.txt status_trunk.txt
@@ -13,14 +13,15 @@ import zipfile
 from pathlib import Path
 
 from ..cm_sat.analyzer import analyze_texts
+from ..g450 import show as g450_show
 from ..textio import read_text_any
 from .fill import MARKS, Layout, header_value_cells, plan_updates
 from .xlsx import read_cells, sheet_paths, write_copy
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="pbx-report-fill", description="SAT 출력으로 정기점검 보고서 양식을 채웁니다.")
-    p.add_argument("files", nargs="+", help="SAT 출력 텍스트 파일 (여러 개)")
+    p = argparse.ArgumentParser(prog="pbx-report-fill", description="SAT·G450 출력으로 정기점검 보고서 양식을 채웁니다.")
+    p.add_argument("files", nargs="+", help="SAT 출력·G450 show 출력 텍스트 파일 (여러 개)")
     p.add_argument("--template", required=True, help="점검 보고서 양식 xlsx (원본은 수정하지 않음)")
     p.add_argument("-o", "--output", help="결과 xlsx 경로 (기본: 양식이름_작성.xlsx)")
     p.add_argument("--sheet", default=Layout.sheet, help=f"채울 시트 이름 (기본 {Layout.sheet})")
@@ -40,9 +41,10 @@ def main(argv: list[str] | None = None) -> int:
         except OSError as e:
             print(f"파일을 읽을 수 없습니다: {f} ({e})", file=sys.stderr)
             return 1
-    result = analyze_texts(texts)
-    if not result.parsed:
-        print("인식한 SAT 출력이 없습니다.", file=sys.stderr)
+    g450_texts = [t for _, t in texts if g450_show.looks_like_g450(t)]
+    result = analyze_texts([(n, t) for n, t in texts if not g450_show.looks_like_g450(t)])
+    if not result.parsed and not g450_texts:
+        print("인식한 SAT·G450 출력이 없습니다.", file=sys.stderr)
         return 1
 
     layout = Layout(sheet=args.sheet)
@@ -57,7 +59,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"양식 파일을 열 수 없습니다: {e}", file=sys.stderr)
         return 1
 
-    updates, warnings = plan_updates(cells, result, layout, MARKS[args.mark], args.remark)
+    updates, warnings = plan_updates(cells, result, layout, MARKS[args.mark], args.remark, g450_texts)
     if args.date:
         for coord in header_value_cells(cells, "점검 일자"):
             if not cells.get(coord, "").strip():

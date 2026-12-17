@@ -15,6 +15,9 @@ from ..cm_sat.rules import alarm_summary
 from ..cm_sat.summary import detail
 
 
+G450_SOURCE = "g450"  # SAT 가 아닌 G450 CLI 출력(show system/mgc/faults)
+
+
 @dataclass
 class ItemRule:
     key: str
@@ -27,6 +30,10 @@ ITEM_RULES = [
     ItemRule("alarms", re.compile(r"display\s+alarms", re.I), "display alarms"),
     ItemRule("station", re.compile(r"status\s+station", re.I), "list station"),
     ItemRule("trunk", re.compile(r"list\s+trunk-group", re.I), "status trunk", "list trunk-group"),  # 시그널링 그룹 행(#test signaling-group)과 구분
+    # Media Gateway (G450) 연결 상태: '#list media-gateway, #test media-gateway N' 행
+    ItemRule("media_gw", re.compile(r"list\s+media-gateway", re.I), "status media-gateways"),
+    # Media Gateway (G450) 상태: '#show faults' 행 (양식에 'faluts' 로 오타가 있어도 찾음). G450 CLI 출력에서 판정
+    ItemRule("g450", re.compile(r"show\s+fa\w*ts", re.I), G450_SOURCE),
 ]
 
 
@@ -55,7 +62,21 @@ class ItemResult:
     warnings: list[str]  # 화면에만 보여 줄 확인 사항 (보고서에는 안 씀)
 
 
-def evaluate(result: AnalysisResult, rule: ItemRule, mark: str = "OK") -> ItemResult | None:
+def evaluate_g450(texts: list[str], mark: str = "OK") -> ItemResult | None:
+    """G450 출력(여러 대 가능) → '#show faults' 행. 한 대라도 확인필요면 칸을 비워 둔다."""
+    from ..g450 import show as g450_show
+
+    rows = [g450_show.item_summary(t) for t in texts]
+    if not rows:
+        return None
+    bad = [r for r in rows if r.issues]
+    warns = [f"{r.item}: {r.detail}" for r in bad]
+    remark = " / ".join(f"{r.item}: {r.detail}" for r in rows)
+    return ItemResult("g450", None if bad else mark, remark, warns)
+
+
+def evaluate(result: AnalysisResult, rule: ItemRule, mark: str = "OK",
+             g450_texts: list[str] | None = None) -> ItemResult | None:
     """항목 판정. 해당 명령 출력이 없으면 None (칸을 건드리지 않음).
 
     현장 기준 (2026-12-09 확인)
@@ -64,6 +85,8 @@ def evaluate(result: AnalysisResult, rule: ItemRule, mark: str = "OK") -> ItemRe
     - 그 외: 이상 없으면 표시(mark), 이상이 있으면 칸을 비워 두고 화면에 확인 사항 출력
     - '정상' 같은 글자 대신 OK 또는 체크 표시만 씀
     """
+    if rule.source == G450_SOURCE:
+        return evaluate_g450(list(g450_texts or []), mark)
     source = rule.source
     if source not in result.parsed and rule.alt_source in result.parsed:
         source = rule.alt_source  # 예: status trunk 없이 list trunk-group 만 넣은 경우
@@ -83,13 +106,16 @@ def evaluate(result: AnalysisResult, rule: ItemRule, mark: str = "OK") -> ItemRe
         issues += [f for f in result.findings if f.command == "교차 점검"]
     warns = [f"{f.target} {f.item}={f.value}: {f.reason}" for f in issues]
 
-    remark = detail(source, parsed.records, parsed.meta) if rule.key in ("station", "trunk") else ""
+    remark = detail(source, parsed.records, parsed.meta) if rule.key in ("station", "trunk", "media_gw") else ""
     return ItemResult(rule.key, None if issues else mark, remark, warns)
 
 
 def plan_updates(cells: dict[str, str], result: AnalysisResult, layout: Layout,
-                 mark: str = "OK", with_remark: bool = False) -> tuple[dict[str, str], list[str]]:
-    """바꿀 셀 목록과 화면용 확인 사항. 이미 값이 있는 칸은 건드리지 않는다."""
+                 mark: str = "OK", with_remark: bool = False,
+                 g450_texts: list[str] | None = None) -> tuple[dict[str, str], list[str]]:
+    """바꿀 셀 목록과 화면용 확인 사항. 이미 값이 있는 칸은 건드리지 않는다.
+
+    g450_texts: G450 CLI 출력(show system/mgc/faults) 텍스트들. '#show faults' 행 판정에 씀."""
     rows_by_rule: dict[str, list[int]] = {}
     for coord, val in cells.items():
         col = re.match(r"[A-Z]+", coord).group(0)
@@ -102,7 +128,7 @@ def plan_updates(cells: dict[str, str], result: AnalysisResult, layout: Layout,
     updates: dict[str, str] = {}
     warnings: list[str] = []
     for rule in ITEM_RULES:
-        res = evaluate(result, rule, mark)
+        res = evaluate(result, rule, mark, g450_texts)
         if res is None:
             continue
         rows = rows_by_rule.get(rule.key, [])

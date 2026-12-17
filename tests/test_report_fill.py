@@ -24,6 +24,8 @@ def template(tmp_path):
     for col, v in zip("CDEFGH", ["*", "Item", "Description", "Commend", "Status", "Remark"]):
         ws[f"{col}13"] = v
     rows = {
+        27: ("U", "Media Gateway (G450)", "Media Gateway 연결 상태확인", "#list media-gateway, #test media-gateway N"),
+        28: ("U", "Media Gateway (G450)", "Media Gateway 상태 확인", "#show faluts"),  # 실제 양식의 오타 그대로
         30: ("A", "Alarms", "Service Alarms", "#display alarms"),
         39: ("U", "PBX - Session Manager Link Status", "", "#test singnaling-group N, #status trunk-group N"),
         50: ("A", "Extension", "내선번호 상태 확인", "#status station"),
@@ -135,3 +137,35 @@ def test_trunk_row_uses_list_trunk_group_when_no_status_trunk():
     assert updates["G10"] == "OK"  # 멤버 0 그룹은 참고라 이상 아님
     assert updates["H10"].startswith("트렁크 그룹 11개")
     assert "G11" not in updates  # 알람 출력 없음 → 건드리지 않음
+
+
+G450 = ROOT / "samples" / "g450" / "real" / "show_system_mgc_faults.txt"
+
+
+def test_media_gateway_and_g450_rows(template, tmp_path, capsys):
+    out = tmp_path / "out.xlsx"
+    assert main(["--template", str(template), "-o", str(out), "--remark",
+                 str(REAL / "status_media_gateways.txt"), str(G450)]) == 0
+    ws = openpyxl.load_workbook(out)["점검내역"]
+    assert ws["G27"].value == "OK" and "게이트웨이 1대" in ws["H27"].value
+    assert ws["G28"].value == "OK" and "G450-002" in ws["H28"].value and "고장 없음" in ws["H28"].value
+    assert ws["G30"].value is None  # 알람 출력 없음 → 건드리지 않음
+
+
+def test_g450_only_input_is_accepted(template, tmp_path):
+    out = tmp_path / "out.xlsx"
+    assert main(["--template", str(template), "-o", str(out), str(G450)]) == 0
+    ws = openpyxl.load_workbook(out)["점검내역"]
+    assert ws["G28"].value == "OK" and ws["G27"].value is None
+
+
+def test_g450_fault_leaves_cell_blank():
+    from pbx_ops.cm_sat.analyzer import AnalysisResult
+    from pbx_ops.report_fill.fill import Layout, plan_updates
+
+    text = G450.read_text(encoding="utf-8")
+    bad = text.replace("No Fault Messages", "MAJOR: Media module 1 failure").replace("ALM LED is off", "ALM LED is on")
+    assert bad != text
+    updates, warns = plan_updates({"F28": "#show faults"}, AnalysisResult(), Layout(), g450_texts=[text, bad])
+    assert "G28" not in updates
+    assert any("활성 고장 1건" in w for w in warns) and any("G28 칸은 비워 둠" in w for w in warns)
