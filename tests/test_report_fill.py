@@ -169,3 +169,29 @@ def test_g450_fault_leaves_cell_blank():
     updates, warns = plan_updates({"F28": "#show faults"}, AnalysisResult(), Layout(), g450_texts=[text, bad])
     assert "G28" not in updates
     assert any("활성 고장 1건" in w for w in warns) and any("G28 칸은 비워 둠" in w for w in warns)
+
+
+def test_capacity_health_software_rows():
+    from pbx_ops.cm_sat.analyzer import analyze_texts
+    from pbx_ops.report_fill.fill import Layout, capacity_cell, plan_updates
+
+    names = ("display_capacity.txt", "status_health.txt", "list_configuration_software.txt")
+    result = analyze_texts([(n, (REAL / n).read_text(encoding="utf-8")) for n in names])
+    tpl = "  U (                 )   A (                  )   Limited (  {}  )"
+    cells = {
+        "E22": "Status Health", "F22": "#status health", "H22": " ",
+        "E35": "License Station ", "F35": "#display capacity", "G35": tpl.format("6000"),
+        "E36": "Ip Stations", "F36": "#display capacity", "G36": tpl.format("18000"),
+        "E37": "Logged-In ACD Agents", "F37": "#display capacity", "G37": tpl.format(" 42 "),
+        "F48": "#list configuration software long",
+    }
+    updates, warns = plan_updates(cells, result, Layout(), mark="OK", with_remark=True)
+    assert updates["G22"] == "OK" and updates["H22"] == "점유율 0%, busy-out 없음"
+    assert updates["G35"] == "  U (  22  )   A (  236  )   Limited (  258  )"
+    assert updates["G36"] == "  U (  5  )   A (  17995  )   Limited (  18000  )"
+    assert "U (  0  )" in updates["G37"]
+    assert updates["G48"] == "OK" and updates["H48"].startswith("R020x.02.0.229.0")
+    assert any("G35" in w and "6000" in w for w in warns) and not any("G36" in w for w in warns)
+    # 이미 숫자를 적은 칸은 그대로
+    assert capacity_cell("U ( 10 ) A ( 5 ) Limited ( 15 )", 1, 2, 3) == (None, None)
+    assert capacity_cell("", 1, 2, 3)[0] == "  U (  1  )   A (  2  )   Limited (  3  )"

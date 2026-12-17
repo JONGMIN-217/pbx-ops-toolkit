@@ -22,6 +22,8 @@ TITLES: dict[str, str] = {
     "REGISTERED IP STATIONS": "list registered-ip-stations",
     "TRUNK GROUPS": "list trunk-group",
     "GATEWAY STATUS": "status media-gateways",
+    "SYSTEM CAPACITY": "display capacity",
+    "SOFTWARE VERSION": "list configuration software",
 }
 
 # 명령 별칭 -> 명령 키 (SAT 는 약어 입력을 허용하므로 흔한 약어를 받는다)
@@ -37,6 +39,9 @@ COMMAND_ALIASES: dict[str, str] = {
     "list trunk-groups": "list trunk-group",
     "status media-gateways": "status media-gateways",
     "status media-gateway": "status media-gateways",
+    "display capacity": "display capacity",
+    "status health": "status health",
+    "list configuration": "list configuration software",  # list configuration software (long)
 }
 
 # CLI --type 용 짧은 이름
@@ -47,6 +52,9 @@ SHORT_TYPES: dict[str, str] = {
     "regip": "list registered-ip-stations",
     "trunkgroup": "list trunk-group",
     "mg": "status media-gateways",
+    "capacity": "display capacity",
+    "health": "status health",
+    "software": "list configuration software",
 }
 
 _PAGE_SUFFIX = re.compile(r"\s+Page\s+\d+(\s+of\s+\d+)?\s*$", re.I)
@@ -61,6 +69,9 @@ HEADER_SIGNATURES: list[tuple[re.Pattern, str]] = [
     (re.compile(r"^\s*Grp\s+No\.\s+Out Que"), "list trunk-group"),
     (re.compile(r"^\s*No\.\s+TAC\s+Group Type\s+Group Name"), "list trunk-group"),
     (re.compile(r"^\s*BUSY-OUT SUMMARY\s+H\.248 LINK SUMMARY"), "status media-gateways"),
+    (re.compile(r"^\s*AAR/ARS\s+-{5,}"), "display capacity"),  # 첫 페이지 (제목 줄 없음)
+    (re.compile(r"^\s*OCC:\s*\d+%"), "status health"),
+    (re.compile(r"^\s*Cab\s+EmTr\s+Maj\s+Min\s+Wrn"), "status health"),
 ]
 
 _NOISE = [
@@ -76,6 +87,11 @@ def clean_lines(text: str) -> list[str]:
     for raw in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
         line = raw.rstrip().expandtabs(8)
         if line.lstrip().startswith("#"):
+            continue
+        if "Voice System name:" in line and "BUSYOUT" in line:
+            # status health 둘째 줄: 시스템 이름은 버리고 로그인·busy-out 수는 남긴다
+            line = "    " + line[line.index("Logins:") if "Logins:" in line else line.index("BUSYOUT"):]
+            out.append(line)
             continue
         if any(p.search(line) for p in _NOISE):
             continue

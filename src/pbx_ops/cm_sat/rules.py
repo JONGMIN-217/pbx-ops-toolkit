@@ -223,3 +223,70 @@ def check_unregistered(stations: list[dict], registered: list[dict]) -> list[Fin
                                Severity.WARNING,
                                f"list station 에는 IP 단말({s['type']})로 있으나 등록 목록에 없음. 단말 전원·네트워크·로그인 확인"))
     return out
+
+
+# ---------------------------------------------------------------- display capacity
+CAPACITY_WARN_RATIO = 0.9  # 한도의 90% 이상 쓰면 확인필요 (증설·라이선스 검토)
+
+
+def capacity_ratio(r: dict) -> float | None:
+    """사용률 (0~1). '(%)' 항목은 Used 칸이 이미 % 값. 한도가 없거나 0 이면 None."""
+    if r.get("used") is None:
+        return None
+    if "(%)" in r["name"]:
+        return r["used"] / 100
+    if not r.get("limit"):
+        return None
+    return r["used"] / r["limit"]
+
+
+def check_capacity(records: list[dict]) -> list[Finding]:
+    out = []
+    for r in records:
+        ratio = capacity_ratio(r)
+        if ratio is not None and ratio >= CAPACITY_WARN_RATIO:
+            value = f"{r['used']}%" if "(%)" in r["name"] else f"{r['used']}/{r['limit']}"
+            out.append(Finding("display capacity", r["section"] or "용량", r["name"], value, Severity.NOTICE,
+                               f"한도의 {ratio:.0%} 사용. 라이선스·용량 증설 필요 여부 검토"))
+    return out
+
+
+# ---------------------------------------------------------------- status health
+OCC_WARN = 80  # 프로세서 점유율(%) 이 이 값 이상이면 확인필요
+
+
+def check_health(records: list[dict], meta: dict) -> list[Finding]:
+    out = []
+    for r in records:
+        if r.get("occ") is not None and r["occ"] >= OCC_WARN:
+            out.append(Finding("status health", "시스템", "점유율(OCC)", f"{r['occ']}%", Severity.NOTICE,
+                               f"프로세서 점유율 {OCC_WARN}% 이상. 트래픽·list measurements occupancy 확인"))
+        if r.get("overload_entry"):
+            out.append(Finding("status health", "시스템", "트래픽 과부하", r["overload_entry"], Severity.INFO,
+                               "최근 트래픽 과부하 구간 기록 있음 (참고)"))
+        for key, label in (("busy_trk", "트렁크"), ("busy_stn", "내선"), ("busy_oth", "기타")):
+            if r.get(key):
+                out.append(Finding("status health", "busy-out", label, str(r[key]), Severity.INFO,
+                                   f"busy-out 된 {label} {r[key]}개. 작업 중이 아니면 release 필요 여부 확인"))
+    for c in meta.get("cabinets", []):
+        if c["major"]:
+            out.append(Finding("status health", f"캐비닛 {c['cab']}", "MAJOR 알람", str(c["major"]), Severity.CRITICAL,
+                               "MAJOR 알람: 현장 조치 대상 (display alarms)"))
+    return out
+
+
+# ---------------------------------------------------------------- list configuration software
+def check_software(records: list[dict]) -> list[Finding]:
+    out = []
+    for r in records:
+        if r["version_memory"] and r["version_disk"] and r["version_memory"] != r["version_disk"]:
+            out.append(Finding("list configuration software", "소프트웨어", "버전", f"{r['version_memory']} / 디스크 {r['version_disk']}",
+                               Severity.WARNING, "메모리와 디스크 버전이 다름. 업그레이드 진행 중인지 확인"))
+        if r["trans_memory"] and r["trans_disk"] and r["trans_memory"] != r["trans_disk"]:
+            out.append(Finding("list configuration software", "번역(translation)", "저장 시각",
+                               f"메모리 {r['trans_memory']} / 디스크 {r['trans_disk']}", Severity.NOTICE,
+                               "메모리와 디스크 번역이 다름. save translation 필요 여부 확인"))
+        if r["second_copy"] and r["second_copy"].lower() != "good":
+            out.append(Finding("list configuration software", "번역(translation)", "디스크 두 번째 사본", r["second_copy"],
+                               Severity.NOTICE, "두 번째 사본이 good 아님. save translation 후 재확인"))
+    return out

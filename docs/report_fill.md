@@ -27,6 +27,17 @@ pbx-report-fill --template 양식.xlsx --dry-run *.txt    # 바꿀 칸만 확인
 | `list media-gateway` | status media-gateways | OK (busy-out·MINOR 알람은 참고) | 링크 down·MAJOR 면 비워 둠 + 화면 사유 |
 | `show faults` (양식 오타 `show faluts` 도 찾음) | G450 CLI 출력 (show system/mgc/faults, 여러 대 가능) | OK | 한 대라도 미등록·링크 down·활성 고장·ALM LED 켜짐이면 비워 둠 + 화면 사유 |
 
+| `status health` | status health | OK | 점유율 80% 이상이면 비워 둠 (busy-out·과부하 기록은 참고) |
+| `list configuration software` | list configuration software long | OK | 메모리·디스크 버전/번역 다름, 두 번째 사본 good 아님 → 비워 둠 |
+| `display capacity` (License 3행) | display capacity | Status 칸의 `U ( ) A ( ) Limited ( )` 에 사용·가용·한도 | 한도 90% 이상이면 값은 넣고 화면에 경고 |
+
+License 3행은 Commend 가 모두 `#display capacity` 라 **설명(E) 칸**으로 구분한다.
+- `License Station` → TOTAL LICENSED CAPACITY 의 `Station Capacity` (사용자 확인 2026-12-17)
+- `Ip Stations` → CONCURRENT USAGE COUNTS 의 `IP Stations`
+- `Logged-In ACD Agents` → `Logged-In ACD Agents`
+
+양식의 Limited 값(사이트별로 미리 적힌 숫자)과 실제 한도가 다르면 실제 값으로 바꾸고 화면에 알린다. U 칸에 이미 숫자가 있으면 건드리지 않는다.
+
 G450 출력은 SSH 화면 텍스트(프롬프트 `호스트(super)# show ...` 포함)를 그대로 넣으면 된다. 파일 내용으로 자동 구분한다.
 
 - `--remark`: Remark(H) 칸에 요약(내선 25개 (IP 18) 등)도 넣는다. 알람 칸은 항상 비운다.
@@ -41,5 +52,5 @@ openpyxl 로 저장하면 양식의 그림(wmf 로고)이 빠지는 문제가 �
 양식에는 고객사명이 들어 있으므로 레포에 넣지 않는다. 테스트는 같은 열 배치의 일반 양식을 코드로 만들어 쓴다.
 
 ## 다음 단계
-- `display capacity`(License), `list configuration software long`, `status health` 등 항목 추가 (실샘플 필요)
+- System Occupancy(CP/SM %) 행: `list measurements occupancy summary` 실샘플 필요
 - 표지 시트 날짜, CTI·녹취 시트

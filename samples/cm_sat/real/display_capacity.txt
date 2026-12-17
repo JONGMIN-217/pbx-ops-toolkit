@@ -1,0 +1,307 @@
+                    Voice System name: Current System Memory Configuration:  Large                                     
+                                                                      System    
+                                                      Used Available  Limit     
+                      AAR/ARS                        -----------------------    
+                                  AAR/ARS Patterns:     2    3998      4000     
+                            Inserted Digit Strings:     2    2998      3000     
+                          AAR/ARS Analysis Entries:   136   15864     16000     
+                        AAR/ARS Conversion Entries:     4   11996     12000     
+                             Toll Analysis Entries:   104    1896      2000     
+         Digit Nodes (contributes to Percent Full):    23   11977     12000     
+   Short Digit Nodes (contributes to Percent Full):   435   23565     24000     
+                                                                                
+              ABBREVIATED DIALING (AD)                                          
+                             AD Entries Per System:    25  249975    250000     
+                      AD Personal Lists Per System:     1   19999     20000     
+                                                                                
+    ADJUNCT SWITCH APPLICATION INTERFACE (ASAI)                                 
+                   Active Controlling Associations:     0   50000     50000     
+                             Notification Requests:     0   50000     50000     
+      Simultaneous Active Adjunct Controlled Calls:     0   16000     16000     
+                                                                                
+                                   SYSTEM CAPACITY                              
+                                                                                
+                                                                      System    
+                                                      Used Available  Limit     
+                                                     -----------------------    
+                                                                                
+                 ATTENDANT SERVICE                                              
+                               Attendant Positions:      0     414      414     
+                                      Queue Length:      0    4435     4435     
+                         Queue/Call Status Buttons:      0   47696    47764+    
+                                                                                
+                               Authorization Codes:      1   89999    90000     
+                                                                                
+                                                                                
+        BASIC CALL MANAGEMENT SYSTEM (BCMS)                                     
+                              BCMS Measured Agents:      0    3000     3000     
+                         BCMS Measured ACD Members:      0   40000    40000     
+                       BCMS Measured Splits/Skills:      0     600      600     
+                                BCMS Measured VDNs:      1     511      512     
+                                                                                
+                    '+'  Limit combined with Facility Busy Indicators           
+                                                                                
+                                   SYSTEM CAPACITY                              
+                                                                      System    
+                                                      Used Available  Limit     
+                    CALL COVERAGE                    -----------------------    
+                            Coverage Answer Groups:      7    1493     1500     
+                     Coverage Answer Group Members:     20   32980    33000     
+                                    Coverage Paths:     47    9952     9999     
+                                Call Pickup Groups:      5    4995     5000     
+                                      Call Records:      -       -    15424     
+                                                                                
+           CALL VECTORING/CALL PROMPTING                                        
+                    Total Vector Directory Numbers:     26   29974    30000     
+                Meet-me Conference VDNs per system:      0    1800     1800     
+    Maximum Number of Expanded Meet-me Conf. Ports:      0       0        0     
+                          Total Vectors Per System:     29    7971     8000     
+             Meet-me Conference vectors per system:      0     999      999     
+         BSR Application-Location Pairs Per System:      0    2560     2560     
+                          Background BSR Poll VDNs:      0       5        5     
+                  Vector Comment Steps (non-blank):      3   39997    40000     
+                             Policy Routing Tables:      1    7999     8000     
+                             Policy Routing Points:      3   23997    24000     
+                                                                                
+                                   SYSTEM CAPACITY                              
+                                                                      System    
+                                                      Used Available  Limit     
+                                                     -----------------------    
+                  DATA PARAMETERS                                               
+                          Administered Connections:      0     128      128     
+                      Alphanumeric Dialing Entries:      0    1250     1250     
+                                                                                
+                     DIAL PLAN                                                  
+                                        Extensions:     96   63904    64000     
+                          Miscellaneous Extensions:     81   32427    32508     
+                                                                                
+                         Calltype Analysis Entries:      1   15999    16000     
+                             UDP Extension Records:     36   79964    80000     
+                                   UDP Digit Nodes:      5   39995    40000     
+                             UDP Short Digit Nodes:     13  199987   200000     
+                                                                                
+                            Digital Data Endpoints:      0    7500     7500     
+                           Expansion Port Networks:      0      64       64     
+                          Facility Busy Indicators:     68   47696    47764+    
+                    '+'  Limit combined with Queue/Call Status Buttons          
+                                                                                
+                                   SYSTEM CAPACITY                              
+                                                                                
+                                                                      System    
+                                                      Used Available  Limit     
+                                                     -----------------------    
+      HUNT GROUPS, SPLITS, OR SKILLS                                            
+                              Groups/Splits/Skills:      8    7992     8000     
+                       Administered Logical Agents:      0   30000    30000     
+            Administered Logical Agent-Skill Pairs:      0  999999   999999     
+                              Logged-In ACD Agents:      0       3        3     
+                         Logged-In Advocate Agents:      0       3        3     
+                     Logged-In IP Softphone Agents:      0       3        3     
+                          Logged-In SIP EAS Agents:      0       3        3     
+                          Group Members Per System:      3  359997   360000     
+                          CMS Measured ACD Members:      0  360000   360000     
+                    Dynamic Queue Slots Per System:      0   15000    15000     
+                         Queue/Call Status Buttons:      0   47696    47764+    
+                        Intercom Groups Per System:      0    1024     1024     
+                      Modem Pool Groups Per System:      0      63       63     
+              Personal CO Line (PCOL) Trunk Groups:      0     200      200     
+                    '+'  Limit combined with Facility Busy Indicators           
+                                                                                
+                                   SYSTEM CAPACITY                              
+                                                                      System    
+                                                      Used Available  Limit     
+                                                     -----------------------    
+       RECORDED ANNOUNCEMENTS/MUSIC/AUDIO SOURCES                               
+                                Analog Queue Slots:      0    1000     1000     
+                   Administered Announcement Files:     36   11964    12000     
+                                 TN2501 VAL Boards:      0     128*     128     
+                        Media Gateway vVAL Sources:      1     249      250     
+               TN2602 Boards with 80 VoIP Channels:      0     128      128     
+              TN2602 Boards with 320 VoIP Channels:      0     128      128     
+                               Avaya Media Servers:      0     250      250     
+                                                                                
+                                                                                
+       TEMPORARY SIGNALING CONNECTIONS (TSC)                                    
+                                 Administered TSCs:      0     250      250     
+                                     NCA-TSC Calls:      0     999      999     
+                                                                                
+REMOTE MESSAGE WAITING LAMPS(aut-msg-wt and Message Lamp Ext for other stations)
+                   Automatic Message Waiting Count:      0    2050     2050     
+   '*'  Available VAL Boards limited by other inserted integ type annc boards   
+                                                                                
+                                   SYSTEM CAPACITY                              
+                                                                                
+                                                                      System    
+                                                      Used Available  Limit     
+                                                     -----------------------    
+                       TRUNKS                                                   
+                                 DS1 Circuit Packs:      3     996      999     
+                        DS1 With Echo Cancellation:      0     999      999     
+                          ICHT For ISDN/SIP Trunks:      0    9999     9999     
+                 ISDN CBC Service Selection Trunks:      0     200      200     
+                                      Trunk Groups:     11    1989     2000     
+                                       Trunk Ports:    407   39593    40000     
+          H.323 Trunks (included in 'Trunk ports'):    335   11665    12000     
+  Remote Office Trunks (included in 'Trunk ports'):      0   12000    12000     
+            SBS Trunks (included in 'Trunk ports'):      0    1000     1000     
+            SIP Trunks (included in 'Trunk ports'):     30   39970    40000     
+                   Ad-hoc Video Conferencing Ports:      0   24000    24000     
+                                                                                
+STATION BRIDGED APPEARANCES                                                     
+                 Bridged Call Appearance Resources:      0   80000    80000     
+     Call Appearances with >31 Bridged Appearances:      0    1250     1250     
+                                                                                
+                                   SYSTEM CAPACITY                              
+                                                                      System    
+                  VOICE TERMINALS                     Used Available  Limit     
+                                                   -----------------------      
+              Station Button Memory (units) (%):        0      100   23368000   
+               Team button / Monitored stations:        0     6833      6833    
+                   Customized Button Labels (%):        0      100     100000   
+                                Station Records:       25    40975     41000    
+        Station Records Used By TTI(Not Shared):        0                       
+            Station Records Used By TTI(Shared):        0                       
+               Stations (includes BRI stations):       25    -           -      
+                             Stations With Port:       21                       
+                          Stations Without Port:        4                       
+                                 Other Stations:        0      -         -      
+                                      TTI Ports:        0      -         -      
+                            Auto Moves Stations:        0     5000      5000    
+                     Administered IP SoftPhones:        6      252       258    
+                         Video Capable Stations:        0    41000     41000    
+                    Video Capable IP Softphones:        0      258       258    
+              ISDN BRI Endpoint And Trunk Ports:        0     7000      7000    
+                                                                                
+                                                                                
+                                SYSTEM CAPACITY                                 
+                                                                                
+                 TOTAL LICENSED CAPACITY                              License   
+                                                      Used Available  Limit     
+                                                     -----------------------    
+                           Station and Trunk Ports:     429   80571    81000    
+                                  Station Capacity:      22     236      258    
+                                      SBS Stations:       0     500      500    
+                                 Radio Controllers:       0       0        0    
+                                Wireless Terminals:       0       0        0    
+                                  XMOBILE Stations:       2   40998    41000    
+                                             EC500:       2                     
+                                         ISDN DECT:       0                     
+                                           IP DECT:       0                     
+                                               PHS:       0                     
+                         Off-PBX Telephone - EC500:       0     258      258    
+                         Off-PBX Telephone -   OPS:       1     257      258    
+                         Off-PBX Telephone - PBFMC:       0     258      258    
+                         Off-PBX Telephone - PVFMC:       0     258      258    
+                         Off-PBX Telephone - SCCAN:       0       0        0    
+                         Off-PBX Telephone -   EMX:       0     258      258    
+                                                                                
+                                SYSTEM CAPACITY                                 
+                                                                                
+                 TOTAL LICENSED CAPACITY                              License   
+                                                      Used Available  Limit     
+                                                     -----------------------    
+                     Survivable Processor Capacity:      0     313      313     
+                  Avaya Media Server Voip Channels:      0       0        0     
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                SYSTEM CAPACITY                                 
+                                                                                
+        CONCURRENT USAGE COUNTS                                                 
+                                               Currently              System    
+                                               Used        Available  Limit     
+                                               -----------------------------    
+                                IP Stations:         5      17995     18000     
+                   IP Stations in TTI State:         0          -         -     
+                      IP Attendant Consoles:         0        258       258     
+                     Remote Office Stations:         0      18000     18000     
+             Unauthenticated H.323 Stations:         0        100       100     
+            AES Server Licensed IP Stations:         0          -         -     
+                                                                                
+       IP PORT USAGE COUNTS                                                     
+                     Total IP Station Ports:        18      95396     95414     
+                                                                                
+       IP Station Ports Used By                                                 
+    Administered IP Stations and Attendants:        18          -         -     
+                 Registered Shared Stations:         0      36000     36000     
+      Unnamed Registrations (TTI ip phones):         0          -         -     
+                     H.323 Stations via TLS:         0      18000     18000     
+                                                                                
+                       OFF-PBX TELEPHONE MEMORY CAPACITY                        
+                                                                                
+                                                                                
+                                                                                
+                                 Application Memory     Mapping Memory          
+                                                                                
+          System Limit (units):     2367750                82000                
+                                                                                
+ Administered Applications (%):           0                    0                
+  Enterprise Mobility User (%):           0                    0                
+  Acquired Shared Mappings (%):           0                    0                
+     one-X server Mappings (%):           0                    0                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                  CURRENT USAGE COUNTS BY PRODUCT ID                            
+                                                                                
+                                 System                                   System
+ID         Rel    Used   Avail.  Limit   ID         Rel    Used   Avail.  Limit 
+--------------------------------------------------------------------------------
+AgentSC    *  :     0        3       3                 :                        
+IP_Phone   *  :     5    17995   18000                 :                        
+IP_ROMax   *  :     0    18000   18000                 :                        
+oneX_Comm  *  :     0    18000   18000                 :                        
+              :                                        :                        
+              :                                        :                        
+              :                                        :                        
+              :                                        :                        
+              :                                        :                        
+              :                                        :                        
+              :                                        :                        
+              :                                        :                        
+              :                                        :                        
+              :                                        :                        
+              :                                        :                        
+                                                                                
+                                                                                
+                                SYSTEM CAPACITY                                 
+                                                                                
+                                                                                
+  CURRENT SYSTEM INFORMATION                                                    
+                                                                                
+            Software Load: R020x.02.0.229.0                                     
+     Memory Configuration: Large                                                
+           Offer Category: A                                                    
+                                                                                
+  LAST TRANSLATION LOADED INFORMATION                                           
+                                                                                
+            Software Load: R020x.02.0.229.0                                     
+     Memory Configuration: G3x(large)                                           
+           Offer Category: A                                                    
+                 Platform: 28                                                   
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                

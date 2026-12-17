@@ -1,6 +1,6 @@
 """명령별 파서. 각 모듈은 parse(lines) -> ParseResult 를 제공한다."""
 
-from . import alarms, media_gw, regip, station, trunk, trunkgroup
+from . import alarms, capacity, health, media_gw, regip, software, station, trunk, trunkgroup
 
 PARSERS = {
     "list station": station.parse,
@@ -9,6 +9,9 @@ PARSERS = {
     "list registered-ip-stations": regip.parse,
     "list trunk-group": trunkgroup.parse,
     "status media-gateways": media_gw.parse,
+    "display capacity": capacity.parse,
+    "status health": health.parse,
+    "list configuration software": software.parse,
 }
 
 __all__ = ["PARSERS"]

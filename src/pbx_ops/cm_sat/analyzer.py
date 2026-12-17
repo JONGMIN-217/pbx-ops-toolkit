@@ -15,7 +15,10 @@ from .rules import (
     RuleOptions,
     alarm_summary,
     check_alarms,
+    check_capacity,
+    check_health,
     check_registered,
+    check_software,
     check_stations,
     check_media_gateways,
     check_trunk_groups,
@@ -25,7 +28,8 @@ from .rules import (
 
 
 ANALYZED_COMMANDS = ("list station", "status trunk", "display alarms", "list registered-ip-stations",
-                     "list trunk-group", "status media-gateways")
+                     "list trunk-group", "status media-gateways", "display capacity", "status health",
+                     "list configuration software")
 
 
 @dataclass
@@ -112,6 +116,12 @@ def judge(result: AnalysisResult, opts: RuleOptions) -> AnalysisResult:
         result.findings += check_trunk_groups(p["list trunk-group"].records)
     if "status media-gateways" in p:
         result.findings += check_media_gateways(p["status media-gateways"].records, p["status media-gateways"].meta)
+    if "display capacity" in p:
+        result.findings += check_capacity(p["display capacity"].records)
+    if "status health" in p:
+        result.findings += check_health(p["status health"].records, p["status health"].meta)
+    if "list configuration software" in p:
+        result.findings += check_software(p["list configuration software"].records)
     if "list registered-ip-stations" in p:
         result.findings += check_registered(p["list registered-ip-stations"].records, opts)
     if "list station" in p and "list registered-ip-stations" in p:
