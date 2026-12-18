@@ -13,6 +13,7 @@ from ..cm_sat.analyzer import AnalysisResult
 from ..cm_sat.models import Severity
 from ..cm_sat.rules import alarm_summary
 from ..cm_sat.summary import detail
+from .xlsx import col_index
 
 
 G450_SOURCE = "g450"  # SAT 가 아닌 G450 CLI 출력(show system/mgc/faults)
@@ -216,4 +217,42 @@ def header_value_cells(cells: dict[str, str], label: str) -> list[str]:
         if val.strip() == label:
             col = re.match(r"[A-Z]+", coord).group(0)
             out.append(f"{col}{int(coord[len(col):]) + 1}")
+    return out
+
+
+# ---------------------------------------------------------------- 표지 확인일자
+COVER_SHEET = "표지"
+COVER_LABEL = "확인일자"
+
+
+def excel_serial(value: str) -> int | None:
+    """'2026-12-17' / '2026.12.17' / '2026/12/17' → 엑셀 날짜 일련번호. 모르는 형식은 None."""
+    import datetime as dt
+
+    m = re.match(r"^\s*(\d{4})[-./](\d{1,2})[-./](\d{1,2})\.?\s*$", value or "")
+    if not m:
+        return None
+    try:
+        d = dt.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+    except ValueError:
+        return None
+    return (d - dt.date(1899, 12, 30)).days
+
+
+def cover_date_updates(raw: dict[str, tuple[str | None, str]], labels: dict[str, str], serial: int) -> dict[str, int]:
+    """표지 '확인일자' 줄에서 이미 날짜(숫자)가 들어 있는 칸만 새 날짜로 바꾼다.
+
+    양식에는 지난 점검 날짜가 남아 있다. 비어 있는 칸(고객 확인자가 직접 쓰는 칸 등)은 건드리지 않는다."""
+    out: dict[str, int] = {}
+    for coord, text in labels.items():
+        if text.replace(" ", "") != COVER_LABEL:
+            continue
+        col = re.match(r"[A-Z]+", coord).group(0)
+        row = coord[len(col):]
+        for c, (t, v) in raw.items():
+            m = re.match(r"([A-Z]+)(\d+)$", c)
+            if m.group(2) != row or col_index(m.group(1)) <= col_index(col):
+                continue
+            if t in (None, "n") and re.fullmatch(r"\d+(\.\d+)?", v):
+                out[c] = serial
     return out
