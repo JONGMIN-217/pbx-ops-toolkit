@@ -290,3 +290,13 @@ def check_software(records: list[dict]) -> list[Finding]:
             out.append(Finding("list configuration software", "번역(translation)", "디스크 두 번째 사본", r["second_copy"],
                                Severity.NOTICE, "두 번째 사본이 good 아님. save translation 후 재확인"))
     return out
+
+
+# ---------------------------------------------------------------- list measurements occupancy summary
+def check_occupancy(records: list[dict]) -> list[Finding]:
+    """시간대별 점유율이 OCC_WARN(%) 이상이면 확인필요 (status health 와 같은 기준)."""
+    from .parsers.occupancy import hour_label
+
+    return [Finding("list measurements occupancy summary", f"{hour_label(r['hour'])} 시간대", "점유율",
+                    f"{r['occupancy']:g}%", Severity.NOTICE,
+                    f"점유율 {OCC_WARN}% 이상. 피크 트래픽·장애 여부 확인") for r in records if r["occupancy"] >= OCC_WARN]

@@ -24,6 +24,7 @@ TITLES: dict[str, str] = {
     "GATEWAY STATUS": "status media-gateways",
     "SYSTEM CAPACITY": "display capacity",
     "SOFTWARE VERSION": "list configuration software",
+    "OCCUPANCY SUMMARY MEASUREMENTS": "list measurements occupancy summary",
 }
 
 # 명령 별칭 -> 명령 키 (SAT 는 약어 입력을 허용하므로 흔한 약어를 받는다)
@@ -42,6 +43,7 @@ COMMAND_ALIASES: dict[str, str] = {
     "display capacity": "display capacity",
     "status health": "status health",
     "list configuration": "list configuration software",  # list configuration software (long)
+    "list measurements": "list measurements occupancy summary",  # 지금은 occupancy summary 만 해석
 }
 
 # CLI --type 용 짧은 이름
@@ -55,6 +57,7 @@ SHORT_TYPES: dict[str, str] = {
     "capacity": "display capacity",
     "health": "status health",
     "software": "list configuration software",
+    "occupancy": "list measurements occupancy summary",
 }
 
 _PAGE_SUFFIX = re.compile(r"\s+Page\s+\d+(\s+of\s+\d+)?\s*$", re.I)
@@ -76,6 +79,7 @@ HEADER_SIGNATURES: list[tuple[re.Pattern, str]] = [
 
 _NOISE = [
     re.compile(r"Voice System name:", re.I),
+    re.compile(r"^\s*Switch Name:", re.I),  # measurements 화면 머리 (시스템 이름)
     re.compile(r"command successfully completed", re.I),
     re.compile(r"press\s+CANCEL\s+to\s+quit", re.I),
     re.compile(r"^\s*Page\s+\d+(\s+of\s+\d+)?\s*$", re.I),
