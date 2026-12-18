@@ -1,0 +1,21 @@
+# 가상 샘플: procps-ng 표준 형식으로 만든 CTI 서버 top / free / df 출력 (실장비 아님)
+[astra@cti01 ~]$ top -n 1 -b | head -5
+top - 10:12:31 up 41 days,  3:05,  1 user,  load average: 0.08, 0.05, 0.01
+Tasks: 187 total,   1 running, 186 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  2.3 us,  1.0 sy,  0.0 ni, 96.4 id,  0.2 wa,  0.0 hi,  0.1 si,  0.0 st
+MiB Mem :  15827.4 total,   9921.6 free,   3190.2 used,   2715.6 buff/cache
+MiB Swap:   8192.0 total,   8192.0 free,      0.0 used.  12301.1 avail Mem
+[astra@cti01 ~]$ free -h
+               total        used        free      shared  buff/cache   available
+Mem:            15Gi       3.1Gi       9.7Gi        21Mi       2.7Gi        12Gi
+Swap:          8.0Gi          0B       8.0Gi
+[astra@cti01 ~]$ df -h
+Filesystem           Size  Used Avail Use% Mounted on
+devtmpfs             7.8G     0  7.8G   0% /dev
+tmpfs                7.8G     0  7.8G   0% /dev/shm
+/dev/mapper/rl-root   50G   12G   39G  24% /
+/dev/sda1            960M  287M  674M  30% /boot
+/dev/mapper/rl-data  200G  118G   83G  59% /data
+/dev/mapper/rl-log    50G   21G   30G  42% /log
+tmpfs                1.6G     0  1.6G   0% /run/user/1000
+[astra@cti01 ~]$
