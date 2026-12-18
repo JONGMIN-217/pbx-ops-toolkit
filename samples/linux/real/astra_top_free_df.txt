@@ -1,0 +1,20 @@
+[cti@astra01 ~]$
+[cti@astra01 ~]$ top -n 1 -b | head -5
+top - 10:11:05 up 11 days,  2:14,  1 user,  load average: 0.00, 0.00, 0.00
+Tasks: 137 total,   1 running, 136 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  2.8 us,  5.6 sy,  0.0 ni, 91.7 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st
+MiB Mem :   3655.3 total,   1222.6 free,   1494.2 used,   1206.5 buff/cache
+MiB Swap:   4040.0 total,   4040.0 free,      0.0 used.   2161.1 avail Mem
+[cti@astra01 ~]$ free -h
+               total        used        free      shared  buff/cache   available
+Mem:           3.6Gi       1.5Gi       1.2Gi        12Mi       1.2Gi       2.1Gi
+Swap:          3.9Gi          0B       3.9Gi
+[cti@astra01 ~]$ df -h
+Filesystem      Size  Used Avail Use% Mounted on
+devtmpfs        4.0M     0  4.0M   0% /dev
+tmpfs           1.8G     0  1.8G   0% /dev/shm
+tmpfs           732M  8.7M  723M   2% /run
+/dev/vda2       388G   33G  336G   9% /
+/dev/vda1       960M  253M  708M  27% /boot
+tmpfs           366M     0  366M   0% /run/user/1000
+[cti@astra01 ~]$

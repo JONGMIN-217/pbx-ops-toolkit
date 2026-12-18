@@ -39,6 +39,8 @@ ITEM_RULES = [
     ItemRule("software", re.compile(r"list\s+configuration\s+software", re.I), "list configuration software"),
     # License 3행 (Commend 가 모두 '#display capacity', 설명 칸으로 구분). Status 칸의 U( ) A( ) Limited( ) 를 채운다
     ItemRule("capacity", re.compile(r"display\s+capacity", re.I), "display capacity"),
+    # System Occupancy 행: Status 칸 'CP (   % )  SM (   % )' 의 CP 에 피크 점유율
+    ItemRule("occupancy", re.compile(r"list\s+measurements\s+occupancy", re.I), "list measurements occupancy summary"),
 ]
 
 
@@ -171,6 +173,30 @@ def _plan_capacity(cells: dict[str, str], rows: list[int], result: AnalysisResul
             warnings.append(f"[capacity] {coord} {warn}")
 
 
+def _plan_occupancy(cells: dict[str, str], rows: list[int], result: AnalysisResult, layout: Layout,
+                    updates: dict[str, str], warnings: list[str]) -> None:
+    from ..cm_sat.parsers.occupancy import hour_label, peak
+
+    parsed = result.parsed.get("list measurements occupancy summary")
+    if parsed is None or not parsed.records:
+        return
+    for f in _issues(result, "list measurements occupancy summary"):
+        warnings.append(f"[occupancy] {f.target} {f.item}={f.value}: {f.reason}")
+    p = peak(parsed.records, parsed.meta)
+    value = f"CP (  {p['occupancy']:g}  % )"
+    for row in rows:
+        coord = f"{layout.status_col}{row}"
+        cur = cells.get(coord, "")
+        if not cur.strip():
+            updates[coord] = f" {value}"
+        elif re.search(r"CP\s*\(\s*%\s*\)", cur):
+            updates[coord] = re.sub(r"CP\s*\(\s*%\s*\)", value, cur, count=1)
+        else:
+            continue  # 이미 값이 있음
+        warnings.append(f"[occupancy] {coord} CP 에 피크 시간({hour_label(p['hour'])}) 점유율을 넣음. "
+                        "이 화면엔 SM 점유율이 따로 없어 SM 칸은 비워 둠")
+
+
 def plan_updates(cells: dict[str, str], result: AnalysisResult, layout: Layout,
                  mark: str = "OK", with_remark: bool = False,
                  g450_texts: list[str] | None = None) -> tuple[dict[str, str], list[str]]:
@@ -191,6 +217,9 @@ def plan_updates(cells: dict[str, str], result: AnalysisResult, layout: Layout,
     for rule in ITEM_RULES:
         if rule.key == "capacity":
             _plan_capacity(cells, rows_by_rule.get(rule.key, []), result, layout, updates, warnings)
+            continue
+        if rule.key == "occupancy":
+            _plan_occupancy(cells, rows_by_rule.get(rule.key, []), result, layout, updates, warnings)
             continue
         res = evaluate(result, rule, mark, g450_texts)
         if res is None:

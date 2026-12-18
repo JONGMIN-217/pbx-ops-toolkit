@@ -29,6 +29,7 @@ pbx-report-fill --template 양식.xlsx --dry-run *.txt    # 바꿀 칸만 확인
 
 | `status health` | status health | OK | 점유율 80% 이상이면 비워 둠 (busy-out·과부하 기록은 참고) |
 | `list configuration software` | list configuration software long | OK | 메모리·디스크 버전/번역 다름, 두 번째 사본 good 아님 → 비워 둠 |
+| `list measurements occupancy` (System Occupancy) | list measurements occupancy summary | Status 칸 `CP (  % )` 에 피크 시간 점유율. 이 화면엔 SM 값이 없어 SM 칸은 비움 | 80% 이상이면 값은 넣고 화면에 경고 |
 | `display capacity` (License 3행) | display capacity | Status 칸의 `U ( ) A ( ) Limited ( )` 에 사용·가용·한도 | 한도 90% 이상이면 값은 넣고 화면에 경고 |
 
 License 3행은 Commend 가 모두 `#display capacity` 라 **설명(E) 칸**으로 구분한다.
@@ -53,5 +54,5 @@ openpyxl 로 저장하면 양식의 그림(wmf 로고)이 빠지는 문제가 �
 양식에는 고객사명이 들어 있으므로 레포에 넣지 않는다. 테스트는 같은 열 배치의 일반 양식을 코드로 만들어 쓴다.
 
 ## 다음 단계
-- System Occupancy(CP/SM %) 행: `list measurements occupancy summary` 실샘플 필요
+- CTI·녹취 시트 (서버 자원 요약은 정기점검 탭에 있음, 시트 칸 채우기는 Master/Slave 구분 방법 확인 후)
 - CTI·녹취 시트

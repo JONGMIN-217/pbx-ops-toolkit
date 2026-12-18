@@ -25,6 +25,7 @@ ITEM_NAMES = {
     "display capacity": "용량·라이선스",
     "status health": "시스템 상태",
     "list configuration software": "소프트웨어 버전",
+    "list measurements occupancy summary": "시스템 점유율",
 }
 
 # display capacity 에서 보고서 License 행과 화면 요약에 쓰는 줄 (보고서 설명 칸 글자, section, 이름)
@@ -142,6 +143,12 @@ def detail(command: str, records: list[dict], meta: dict | None = None) -> str:
         if r["second_copy"]:
             text += f", 두 번째 사본 {r['second_copy']}"
         return text
+    if command == "list measurements occupancy summary":
+        from .parsers.occupancy import hour_label, peak
+
+        p = peak(records, meta or {})
+        low = min(r["occupancy"] for r in records)
+        return f"피크 {hour_label(p['hour'])} {p['occupancy']:g}% (최저 {low:g}%, {len(records)}개 시간대)"
     if command == "display holiday-table":
         used = sum(len(r.get("entries", [])) for r in records)
         return f"테이블 {len(records)}개, 입력 {used}줄"

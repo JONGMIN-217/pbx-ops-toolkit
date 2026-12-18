@@ -57,3 +57,10 @@ def test_gui_model_row():
 
     view = build_view([str(SAMPLE)])
     assert [i.item for i in view.items] == ["서버 자원 (cti01)"]
+
+
+def test_real_astra_sample():
+    real = SAMPLE.parent.parent / "real" / "astra_top_free_df.txt"
+    s = res.item_summary(real.read_text(encoding="utf-8"))
+    assert s.status == "OK" and s.item == "서버 자원 (astra01)"
+    assert s.detail == "CPU 사용 8.3% (IDLE 91.7%), 메모리 1.5Gi/3.6Gi, 디스크 / 9%, /boot 27%"
