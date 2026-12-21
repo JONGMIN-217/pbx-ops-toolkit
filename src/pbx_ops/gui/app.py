@@ -380,6 +380,8 @@ class InspectTab(ttk.Frame):
                                          "--mark", "check" if self.mark.get() == "✓" else "ok"]
         if self.date.get().strip():
             argv += ["--date", self.date.get().strip()]
+        if self.astra_ok.get().strip():
+            argv += ["--astra-zero-ok", self.astra_ok.get().strip()]
         code, text = run_cli(report_cli.main, argv)
         self.out.set(self.out.get() + "\n\n--- 보고서 ---\n" + text)
         if code == 0:

@@ -49,6 +49,14 @@ def sheet_paths(z: zipfile.ZipFile) -> dict[str, str]:
     return out
 
 
+def shared_string_xml(z: zipfile.ZipFile) -> list[str]:
+    """sharedStrings 의 <si> 안쪽 XML 그대로 (서식 run 유지용)."""
+    if "xl/sharedStrings.xml" not in z.namelist():
+        return []
+    data = z.read("xl/sharedStrings.xml").decode("utf-8")
+    return re.findall(r"<si>(.*?)</si>", data, re.S)
+
+
 def shared_strings(z: zipfile.ZipFile) -> list[str]:
     if "xl/sharedStrings.xml" not in z.namelist():
         return []
@@ -75,8 +83,14 @@ def read_cells(z: zipfile.ZipFile, sheet_path: str) -> dict[str, str]:
     return out
 
 
+class Rich(str):
+    """서식 있는 글자(run) XML 조각 그대로 쓰기. 예) Wingdings 체크박스 글자가 섞인 칸."""
+
+
 def _cell_xml(coord: str, text, style: str | None) -> str:
     s_attr = f' s="{style}"' if style else ""
+    if isinstance(text, Rich):
+        return f'<c r="{coord}"{s_attr} t="inlineStr"><is>{text}</is></c>'
     if isinstance(text, (int, float)) and not isinstance(text, bool):
         return f'<c r="{coord}"{s_attr}><v>{text}</v></c>'  # 숫자(날짜 일련번호 등): 셀 서식으로 표시
     return f'<c r="{coord}"{s_attr} t="inlineStr"><is><t xml:space="preserve">{escape(text)}</t></is></c>'
