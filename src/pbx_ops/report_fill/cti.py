@@ -3,7 +3,7 @@
 양식 시트(이름에 'CTI' 가 들어간 시트)의 Commend(F) 열 글자로 행을 찾는다.
   top -n 1           → CPU   ' IDLE  :  91.7 %, BUSY :  8.3 %'
   free -h            → 메모리 ' TOTAL :  3.6 G, USED :  1.5 G'
-  df -h              → 디스크 ' /     :  9 % ( 33 / 388 G)'  (/ 만 첫 칸에. 아래 /data·/log 칸은 양식 그대로)
+  df -h              → 디스크 ' /     :  9 % ( 33 / 388 G)'  (/ 만 디스크 칸 맨 아래 줄에. 위 /data·/log 칸은 양식 그대로)
   astractl.sh status X → 프로세스 X 정상 체크 (astramprc.sh 의 PID 로 판정)
   vipctl.sh            → HA: Master 는 Active 체크 + [ IP ], Slave 는 Standby 체크
 
@@ -151,8 +151,14 @@ def plan(cells: dict[str, str], rich: dict[str, str], inputs: list[CtiInput],
             root = next((d for d in disks if d["mount"] == "/"), None)
             if root is None:
                 warnings.append(f"[cti] df 출력에 / 가 없어 {m_cell} 비워 둠")
-            elif free(m_cell):
-                updates[m_cell] = f" {'/':<5} :  {root['use']} % ( {_gib(root['used'])} / {_gib(root['size'])} G)"
+            else:
+                last = r
+                while (f"{mcol}{last + 1}" in cells and "% (" in cells[f"{mcol}{last + 1}"]
+                       and not cmd_rows.get(last + 1, "").strip()):
+                    last += 1
+                c = f"{mcol}{last}"
+                if free(c):
+                    updates[c] = f" {'/':<5} :  {root['use']} % ( {_gib(root['used'])} / {_gib(root['size'])} G)"
         elif (m := _STATUS.search(cmd)):
             name = m.group(1).lower()
             proc = next((p for p in master.processes if p["name"].lower() == name), None)

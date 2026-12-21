@@ -53,7 +53,7 @@ astramprc.sh 출력과 CTI 서버의 `top -n 1 -b`, `free -h`, `df -h` 출력을
 |---|---|---|
 | `top -n 1` | `IDLE : 91.7 %, BUSY : 8.3 %` | - |
 | `free -h` | `TOTAL : 3.6 G, USED : 1.5 G` | - |
-| `df -h` | 첫 칸에 / 용량만 (`/ : 9 % ( 33 / 388 G)`), 아래 /data·/log 칸은 양식 그대로 (모든 솔루션 공통 기준) | - |
+| `df -h` | 디스크 칸 맨 아래 줄에 / 용량만 (`/ : 9 % ( 33 / 388 G)`), 위 /data·/log 칸은 양식 그대로 (모든 솔루션 공통 기준) | - |
 | `astractl.sh status X` | PID 가 있으면 정상 체크. 0 이고 사이트 설정 '0이어도 되는 프로세스'면 비움, 아니면 비우고 화면 경고 | Master 가 정상이면 정상 체크 |
 | `vipctl.sh` | Active 체크 + `[ IP ]` (astramprc.sh 의 vip, 없으면 address) | Standby 체크 |
 

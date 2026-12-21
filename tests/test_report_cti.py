@@ -25,6 +25,7 @@ def _cells():
              "F10": "top -n 1", "G10": " IDLE  :      %, BUSY :      %", "H10": " IDLE  :      %, BUSY :      %",
              "F11": "free -h", "G11": " TOTAL :      G, USED :      G",
              "F12": "df -h   (Use)", "G12": " /data :      % (   /   G)", "G13": " /log  :      % (   /   G)",
+             "G14": "       :      % (   /   G)",
              "F15": "[cd bin]\n./astractl.sh status alink", "G15": " ¨ 정상 ¨ 장애:", "H15": " ¨ 정상 ¨ 장애:",
              "F19": "[cd bin]\n./astractl.sh status database", "G19": " ¨ 정상 ¨ 장애:", "H19": " ¨ 정상 ¨ 장애:",
              "F21": "./vipctl.sh has", "G21": " ¨ Active [  ]", "H21": " ¨ Active [  ]", "G22": " ¨ Standby",
@@ -45,7 +46,8 @@ def test_plan_master_values_slave_checks():
     up, warns = cti.plan(cells, rich, ins, zero_ok="alink")
     assert up["G10"] == " IDLE  :  91.7 %, BUSY :  8.3 %" and "H10" not in up  # Slave 는 값 없음
     assert up["G11"] == " TOTAL :  3.6 G, USED :  1.5 G"
-    assert up["G12"] == " /     :  9 % ( 33 / 388 G)" and "G13" not in up  # 디스크는 / 만
+    assert up["G14"] == " /     :  9 % ( 33 / 388 G)"  # 디스크는 / 만, 맨 아래 칸
+    assert "G12" not in up and "G13" not in up  # /data·/log 칸은 양식 그대로
     assert "þ" in up["G19"] and "þ" in up["H19"] and up["G19"].count("þ") == 1  # 정상만 체크
     assert "G15" not in up and any("alink" in w and "쓰지 않는" in w for w in warns)
     assert "192.0.2.138" in up["G21"] and "þ" in up["G21"] and "H21" not in up
