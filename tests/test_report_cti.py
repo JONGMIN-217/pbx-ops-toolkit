@@ -45,7 +45,7 @@ def test_plan_master_values_slave_checks():
     up, warns = cti.plan(cells, rich, ins, zero_ok="alink")
     assert up["G10"] == " IDLE  :  91.7 %, BUSY :  8.3 %" and "H10" not in up  # Slave 는 값 없음
     assert up["G11"] == " TOTAL :  3.6 G, USED :  1.5 G"
-    assert up["G12"].startswith(" /     :  9 % ( 33 / 388 G)") and up["G13"].startswith(" /boot :  27 %")
+    assert up["G12"] == " /     :  9 % ( 33 / 388 G)" and "G13" not in up  # 디스크는 / 만
     assert "þ" in up["G19"] and "þ" in up["H19"] and up["G19"].count("þ") == 1  # 정상만 체크
     assert "G15" not in up and any("alink" in w and "쓰지 않는" in w for w in warns)
     assert "192.0.2.138" in up["G21"] and "þ" in up["G21"] and "H21" not in up

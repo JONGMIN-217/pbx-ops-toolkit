@@ -3,11 +3,12 @@
 양식 시트(이름에 'CTI' 가 들어간 시트)의 Commend(F) 열 글자로 행을 찾는다.
   top -n 1           → CPU   ' IDLE  :  91.7 %, BUSY :  8.3 %'
   free -h            → 메모리 ' TOTAL :  3.6 G, USED :  1.5 G'
-  df -h (+아래 줄들)  → 디스크 ' /     :  9 % ( 33 / 388 G)'  (양식의 /data·/log 자리에 서버에 있는 파티션을 차례로)
+  df -h              → 디스크 ' /     :  9 % ( 33 / 388 G)'  (/ 만 첫 칸에. 아래 /data·/log 칸은 양식 그대로)
   astractl.sh status X → 프로세스 X 정상 체크 (astramprc.sh 의 PID 로 판정)
   vipctl.sh            → HA: Master 는 Active 체크 + [ IP ], Slave 는 Standby 체크
 
 사용자 기준 (2026-12-21): Master 열에만 값·IP 를 넣고, Slave 열은 체크만 한다.
+디스크는 모든 솔루션 보고서에 / 용량만 적는다.
 체크박스는 양식의 Wingdings 글자(¨ 빈칸)를 þ(체크)로 바꾼다. 칸의 글꼴 run 은 그대로 둔다.
 """
 
@@ -147,18 +148,11 @@ def plan(cells: dict[str, str], rich: dict[str, str], inputs: list[CtiInput],
         elif low.startswith("free") and mem and free(m_cell):
             updates[m_cell] = f" TOTAL :  {_gib(mem['total'])} G, USED :  {_gib(mem['used'])} G"
         elif low.startswith("df") and disks:
-            slots = [r]
-            nxt = r + 1
-            while f"{mcol}{nxt}" in cells and "% (" in cells[f"{mcol}{nxt}"] and not cmd_rows.get(nxt, "").strip():
-                slots.append(nxt)
-                nxt += 1
-            for slot, d in zip(slots, disks):
-                c = f"{mcol}{slot}"
-                if free(c):
-                    updates[c] = f" {d['mount']:<5} :  {d['use']} % ( {_gib(d['used'])} / {_gib(d['size'])} G)"
-            if len(disks) > len(slots):
-                rest = ", ".join(f"{d['mount']} {d['use']}%" for d in disks[len(slots):])
-                warnings.append(f"[cti] 디스크 칸이 {len(slots)}줄뿐이라 나머지는 못 넣음: {rest}")
+            root = next((d for d in disks if d["mount"] == "/"), None)
+            if root is None:
+                warnings.append(f"[cti] df 출력에 / 가 없어 {m_cell} 비워 둠")
+            elif free(m_cell):
+                updates[m_cell] = f" {'/':<5} :  {root['use']} % ( {_gib(root['used'])} / {_gib(root['size'])} G)"
         elif (m := _STATUS.search(cmd)):
             name = m.group(1).lower()
             proc = next((p for p in master.processes if p["name"].lower() == name), None)
