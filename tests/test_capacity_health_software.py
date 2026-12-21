@@ -99,14 +99,10 @@ def test_occupancy_high_is_check():
     assert item_summaries(r)[0].status == "확인필요"
 
 
-def test_occupancy_report_row():
+def test_occupancy_report_row_not_filled():
+    """사용자 12-21: 점유율은 보고서에 채우지 않음 (정기점검 탭 요약만)."""
     from pbx_ops.report_fill.fill import Layout, plan_updates
 
     r = analyze_text(_read("list_measurements_occupancy_summary.txt"))
-    cells = {"F23": "#list measurements occupancy summary",
-             "G23": " CP (                  % )           SM (                    % )      "}
-    updates, warns = plan_updates(cells, r, Layout())
-    assert updates["G23"].startswith(" CP (  0.43  % )") and "SM (                    % )" in updates["G23"]
-    assert any("SM 칸은 비워 둠" in w for w in warns)
-    # 이미 적은 칸은 그대로
-    assert "G23" not in plan_updates({"F23": cells["F23"], "G23": "CP ( 1 % ) SM ( 2 % )"}, r, Layout())[0]
+    cells = {"F23": "#list measurements occupancy summary", "G23": " CP (      % )   SM (      % )"}
+    assert plan_updates(cells, r, Layout()) == ({}, [])

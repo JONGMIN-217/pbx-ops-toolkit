@@ -29,7 +29,6 @@ pbx-report-fill --template 양식.xlsx --dry-run *.txt    # 바꿀 칸만 확인
 
 | `status health` | status health | OK | 점유율 80% 이상이면 비워 둠 (busy-out·과부하 기록은 참고) |
 | `list configuration software` | list configuration software long | OK | 메모리·디스크 버전/번역 다름, 두 번째 사본 good 아님 → 비워 둠 |
-| `list measurements occupancy` (System Occupancy) | list measurements occupancy summary | Status 칸 `CP (  % )` 에 피크 시간 점유율. 이 화면엔 SM 값이 없어 SM 칸은 비움 | 80% 이상이면 값은 넣고 화면에 경고 |
 | `display capacity` (License 3행) | display capacity | Status 칸의 `U ( ) A ( ) Limited ( )` 에 사용·가용·한도 | 한도 90% 이상이면 값은 넣고 화면에 경고 |
 
 License 3행은 Commend 가 모두 `#display capacity` 라 **설명(E) 칸**으로 구분한다.
@@ -46,6 +45,21 @@ G450 출력은 SSH 화면 텍스트(프롬프트 `호스트(super)# show ...` �
 - 표지 시트 `확인일자` 줄: 지난 점검 날짜(숫자)가 들어 있는 칸만 `--date` 날짜로 바꾼다. 빈 칸(고객 확인자가 직접 쓰는 칸)은 그대로. 날짜는 `2026-12-17`·`2026.12.17`·`2026/12/17` 형식, 칸 서식(mm-dd-yy 등)은 양식 그대로
 - **이미 값이 있는 칸은 건드리지 않는다.** 해당 출력이 없는 항목도 비워 둔다.
 
+## CTI 시트 (이름에 CTI 가 들어간 시트)
+astramprc.sh 출력과 CTI 서버의 `top -n 1 -b`, `free -h`, `df -h` 출력을 넣으면 채운다 (한 파일이든 따로든, 프롬프트 호스트로 짝지음).
+사용자 기준(2026-12-21): **Master 열에만 값·IP, Slave 열은 체크만.** Master/Slave 는 astramprc.sh 의 `server` 값으로 구분.
+
+| Commend 열 | Master | Slave |
+|---|---|---|
+| `top -n 1` | `IDLE : 91.7 %, BUSY : 8.3 %` | - |
+| `free -h` | `TOTAL : 3.6 G, USED : 1.5 G` | - |
+| `df -h` (+아래 빈 줄) | 양식의 /data·/log 자리에 서버에 있는 파티션을 차례로 (`/ : 9 % ( 33 / 388 G)`) | - |
+| `astractl.sh status X` | PID 가 있으면 정상 체크. 0 이고 사이트 설정 '0이어도 되는 프로세스'면 비움, 아니면 비우고 화면 경고 | Master 가 정상이면 정상 체크 |
+| `vipctl.sh` | Active 체크 + `[ IP ]` (astramprc.sh 의 vip, 없으면 address) | Standby 체크 |
+
+체크박스는 양식의 Wingdings 글자(빈 네모 ¨ → 체크 þ)를 바꾸고 글꼴 서식은 그대로 둔다.
+System Occupancy 행은 채우지 않는다 (사용자 12-21: 점유율은 패스). 정기점검 탭 요약만 있다.
+
 ## 양식 보존
 openpyxl 로 저장하면 양식의 그림(wmf 로고)이 빠지는 문제가 있어, xlsx 안의 해당 시트 XML 셀만 고치고
 나머지 파일은 바이트 그대로 복사한다. 원본 양식은 수정하지 않는다(결과는 별도 파일).
@@ -54,5 +68,5 @@ openpyxl 로 저장하면 양식의 그림(wmf 로고)이 빠지는 문제가 �
 양식에는 고객사명이 들어 있으므로 레포에 넣지 않는다. 테스트는 같은 열 배치의 일반 양식을 코드로 만들어 쓴다.
 
 ## 다음 단계
-- CTI·녹취 시트 (서버 자원 요약은 정기점검 탭에 있음, 시트 칸 채우기는 Master/Slave 구분 방법 확인 후)
+- 녹취(VTM) 시트 (협력업체 시스템, 형식은 CTI 와 같다고 함)
 - CTI·녹취 시트
