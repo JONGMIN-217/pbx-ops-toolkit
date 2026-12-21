@@ -35,8 +35,8 @@ def _kind(cmd: str) -> str:
     return {"top": "top", "free": "free", "df": "df"}.get(word, word)
 
 
-def split_commands(text: str) -> tuple[str, dict[str, str]]:
-    """(호스트, {top|free|df: 출력}). 프롬프트가 없으면 내용으로 짐작."""
+def split_commands(text: str, keep: tuple[str, ...] | None = ("top", "free", "df")) -> tuple[str, dict[str, str]]:
+    """(호스트, {top|free|df: 출력}). 프롬프트가 없으면 내용으로 짐작. keep=None 이면 모든 명령(첫 단어 기준)."""
     host, current = "", ""
     parts: dict[str, list[str]] = {}
     for line in text.replace("\r", "").splitlines():
@@ -57,7 +57,7 @@ def split_commands(text: str) -> tuple[str, dict[str, str]]:
                        ("df", lambda t: any(_DF_HEAD.match(x) for x in t.splitlines()))):
         if key not in out and probe(loose):
             out[key] = loose
-    return host, {k: v for k, v in out.items() if k in ("top", "free", "df")}
+    return host, {k: v for k, v in out.items() if keep is None or k in keep}
 
 
 def looks_like(text: str) -> bool:
@@ -147,6 +147,10 @@ def item_summary(text: str):
     used = [c for c in ("top", "free", "df") if c in cmds]
     label = f"서버 자원 ({host})" if host else "서버 자원"
     detail = ", ".join(parts)
+    from .checks import summaries  # 녹취 서버: 재기동·DB·포트 요약도 상세에 (판정은 안 함)
+    info = summaries(split_commands(text, keep=None)[1])
+    if info:
+        detail += " / " + "; ".join(info.values())
     if problems:
         return ItemSummary("/".join(used), label, CHECK, len(used), len(problems), detail + " — " + ", ".join(problems))
     return ItemSummary("/".join(used), label, OK, len(used), 0, detail)

@@ -53,7 +53,7 @@
 ## 다음 할 일
 - ★ [G] SSH 수집기: v0.2 sunt 화면 방식 머지(PR #12), 실샘플 재생 테스트 PR #13. 다음: ① 사용자 실장비에서 1회 실행 확인 ② 셸 허용 목록: server·statapp·almdisplay·tlscertmanage -l + CA·ID(서버/애플리케이션) 인증서별 openssl 만료일 반영(PR #14). 백업: 웹 Backup Now(Full Backup, sftp, /var/home/ftp/pub) → 폴더의 xln_<호스트>_<HHMMSS>_<YYYYMMDD>.tar.gz 가 백업 파일(사용자 확인 12-11). 다음: `ls -l /var/home/ftp/pub/` 로 최근 백업 날짜를 항목별 요약·GUI 결과에 한 줄 ③ ✅ 수집 → 분석 → 보고서 한 번에 `collect --analyze --template` (PR #15, #14 위에 쌓음). 인증서·백업은 양식에 행이 있어도 웹으로 점검(사용자 12-11) → 보고서 칸 연결 안 함
 - ✅ [F] 다중 형식 파서 머지 완료 (PR #6). (12-10 23:27 실행: 실샘플 없이 열 이름 추측은 위험해 건너뜀) 남은 것: export data 다른 항목(trunk-group, route-pattern 등 사용자가 보여 준 목록) 파서, export data extra 열 활용 점검 항목
-0. [백로그2] 점검 보고서 채우기 v0.1 완료(PR #3). ✅ 점검 일자(--date), ✅ G450 두 행(#list media-gateway ← status media-gateways, #show faults ← G450 show 출력) (PR #36). ✅ display capacity(License 3행)·status health·list configuration software (PR #37). ✅ 표지 확인일자 (PR #38). System Occupancy 행은 채우지 않음(사용자 12-21 '패스', 탭 요약만). ✅ CTI 시트 (PR #41: Master 값·IP, Slave 체크만, 디스크는 / 만 맨 아래 칸에, /data·/log 칸은 양식 그대로 — 사용자 12-21). 다음: 녹취(VTM) 시트 (top/free/df 는 같은 형식, last reboot·ps·ss 출력 필요). 참고: '점검내역' 시트의 Commend 열(#display alarms 등) 텍스트로 행을 찾아 Status/Remark 칸만 채움. 양식 구조: 표지 / 점검내역(C:구분 D:Item E:Description F:Commend G:Status H:Remark) / CTI / 녹취 시트
+0. [백로그2] 점검 보고서 채우기 v0.1 완료(PR #3). ✅ 점검 일자(--date), ✅ G450 두 행(#list media-gateway ← status media-gateways, #show faults ← G450 show 출력) (PR #36). ✅ display capacity(License 3행)·status health·list configuration software (PR #37). ✅ 표지 확인일자 (PR #38). System Occupancy 행은 채우지 않음(사용자 12-21 '패스', 탭 요약만). ✅ CTI 시트 (PR #41: Master 값·IP, Slave 체크만, 디스크는 / 만 맨 아래 칸에, /data·/log 칸은 양식 그대로 — 사용자 12-21). ✅ 녹취(VTM) 시트 v0.1 (PR #42: top/free/df 는 CTI 와 같은 칸 형식, last·ps·ss 는 칸 비우고 확인 사항·탭 상세에 요약만, 가상 샘플). 다음: 재기동·DB·포트 칸 적는 방식 사용자 확인 → 반영. 참고: '점검내역' 시트의 Commend 열(#display alarms 등) 텍스트로 행을 찾아 Status/Remark 칸만 채움. 양식 구조: 표지 / 점검내역(C:구분 D:Item E:Description F:Commend G:Status H:Remark) / CTI / 녹취 시트
 1. ~~[후보A] holiday-table 생성기~~ 완료 (PR #2). 사용자 확인 필요: 설명 칸 글자 수·한글 가능 여부, 12/31~01/01 1줄 입력 가능 여부
 2. ~~[후보B] install_vm.py 자동 수정~~ v0.1 머지(PR #8), v0.2 사내 매뉴얼 교체 코드 반영. ✅ 실파일로 확인(12-16): get_network_ifaces 147행 교체, os import 있음, 재적용 방지
 3. ~~[백로그1→2] `--format json` + 점검 항목별 정상/이상 요약~~ 완료 (PR #16). ✅ collect --analyze 가 analysis.json 도 저장, 인증서도 항목별 요약에 한 줄 (PR #17)
@@ -93,6 +93,7 @@
 ## 실행 기록
 | 일시 (KST) | 백로그 | 내용 | PR |
 |---|---|---|---|
+| 2026-12-21 18:27 | 백로그2 | 녹취(VTM) 시트: top/free/df 칸(CTI 와 공통 함수 resource_updates 로 뺌, / 는 맨 아래 줄), last -F reboot·ps -ef\|grep sql·ss -nlpt 파서(linux/checks.py) → 칸은 비우고 확인 사항·정기점검 탭 '서버 자원' 상세에 요약. 녹취 출력은 last/ss/ps…sql 로 구분해 CTI 시트와 섞이지 않게. 가상 샘플(samples/linux/virtual/vtm_check.txt)만 | #42 |
 | 2026-12-21 10:30 | 사용자 답 | CTI 시트 채우기: astramprc.sh(server·vip/address·PID) + top/free/df 를 호스트로 짝지어 Master 열에 CPU·메모리·디스크 값·정상 체크·Active [IP], Slave 열은 정상·Standby 체크만. Wingdings 체크박스 서식 유지(rich text). 점유율 보고서 칸 채우기는 뺌(사용자 '패스') | #41 |
 | 2026-12-19 04:27 | - | 새 작업 없음: #40 미머지, 사용자 답 대기 | - |
 | 2026-12-18 23:27 | - | 새 작업 없음: #40 미머지, 사용자 답 대기 | - |

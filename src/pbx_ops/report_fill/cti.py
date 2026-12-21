@@ -93,6 +93,43 @@ def _with_ip(si_xml: str, ip: str) -> str:
     return re.sub(r"\[(\s*)\]", rep, si_xml, count=1)
 
 
+def _free(cells: dict[str, str], coord: str) -> bool:
+    return not re.search(r"\d", cells.get(coord, ""))  # 숫자가 아직 없는 틀 그대로인 칸
+
+
+def resource_updates(cells: dict[str, str], col: str, cmd_rows: dict[int, str], text: str,
+                     warnings: list[str], tag: str) -> dict[str, str]:
+    """top/free/df 출력으로 CPU·메모리·디스크 칸 (CTI·녹취 시트 공통).
+
+    디스크는 / 용량만, 디스크 칸 맨 아래 줄에 적는다 (위 /data·/log 칸은 양식 그대로, 사용자 12-21).
+    """
+    _, cmds = res.split_commands(text)
+    cpu = res.parse_top(cmds.get("top", ""))
+    mem = res.parse_free(cmds.get("free", ""))
+    disks = res.parse_df(cmds.get("df", ""))
+    out: dict[str, str] = {}
+    for r, cmd in cmd_rows.items():
+        low = cmd.strip().lower()
+        cell = f"{col}{r}"
+        if low.startswith("top") and cpu and _free(cells, cell):
+            out[cell] = f" IDLE  :  {cpu['idle']:g} %, BUSY :  {cpu['busy']:g} %"
+        elif low.startswith("free") and mem and _free(cells, cell):
+            out[cell] = f" TOTAL :  {_gib(mem['total'])} G, USED :  {_gib(mem['used'])} G"
+        elif low.startswith("df") and disks:
+            root = next((d for d in disks if d["mount"] == "/"), None)
+            if root is None:
+                warnings.append(f"[{tag}] df 출력에 / 가 없어 {cell} 비워 둠")
+                continue
+            last = r
+            while (f"{col}{last + 1}" in cells and "% (" in cells[f"{col}{last + 1}"]
+                   and not cmd_rows.get(last + 1, "").strip()):
+                last += 1
+            c = f"{col}{last}"
+            if _free(cells, c):
+                out[c] = f" {'/':<5} :  {root['use']} % ( {_gib(root['used'])} / {_gib(root['size'])} G)"
+    return out
+
+
 def plan(cells: dict[str, str], rich: dict[str, str], inputs: list[CtiInput],
          zero_ok=None) -> tuple[dict, list[str]]:
     """바꿀 칸, 화면용 확인 사항. rich: 칸 → 원래 서식 XML(shared string), 없으면 서식 없는 칸."""
@@ -117,9 +154,6 @@ def plan(cells: dict[str, str], rich: dict[str, str], inputs: list[CtiInput],
         return updates, warnings
     ok = mprc.parse_zero_ok(zero_ok)
 
-    def free(coord: str) -> bool:
-        return not re.search(r"\d", cells.get(coord, ""))  # 숫자가 아직 없는 틀 그대로인 칸
-
     def check(coord: str, word: str) -> None:
         src = rich.get(coord)
         new = _checked(src, word) if src else None
@@ -130,42 +164,19 @@ def plan(cells: dict[str, str], rich: dict[str, str], inputs: list[CtiInput],
 
     rows = sorted({int(c[1:]) for c in cells if c.startswith("F") and c[1:].isdigit()})
     cmd_rows = {r: cells.get(f"F{r}", "") for r in rows}
-    cpu = mem = None
-    disks: list[dict] = []
     if master.resource_text:
-        _, cmds = res.split_commands(master.resource_text)
-        cpu = res.parse_top(cmds.get("top", ""))
-        mem = res.parse_free(cmds.get("free", ""))
-        disks = res.parse_df(cmds.get("df", ""))
+        updates.update(resource_updates(cells, mcol, cmd_rows, master.resource_text, warnings, "cti"))
     else:
         warnings.append("[cti] Master 의 top/free/df 출력이 없어 CPU·메모리·디스크 칸은 비워 둠")
 
     for r, cmd in cmd_rows.items():
-        low = cmd.strip().lower()
         m_cell = f"{mcol}{r}"
-        if low.startswith("top") and cpu and free(m_cell):
-            updates[m_cell] = f" IDLE  :  {cpu['idle']:g} %, BUSY :  {cpu['busy']:g} %"
-        elif low.startswith("free") and mem and free(m_cell):
-            updates[m_cell] = f" TOTAL :  {_gib(mem['total'])} G, USED :  {_gib(mem['used'])} G"
-        elif low.startswith("df") and disks:
-            root = next((d for d in disks if d["mount"] == "/"), None)
-            if root is None:
-                warnings.append(f"[cti] df 출력에 / 가 없어 {m_cell} 비워 둠")
-            else:
-                last = r
-                while (f"{mcol}{last + 1}" in cells and "% (" in cells[f"{mcol}{last + 1}"]
-                       and not cmd_rows.get(last + 1, "").strip()):
-                    last += 1
-                c = f"{mcol}{last}"
-                if free(c):
-                    updates[c] = f" {'/':<5} :  {root['use']} % ( {_gib(root['used'])} / {_gib(root['size'])} G)"
-        elif (m := _STATUS.search(cmd)):
+        if (m := _STATUS.search(cmd)):
             name = m.group(1).lower()
             proc = next((p for p in master.processes if p["name"].lower() == name), None)
             if proc is None:
                 warnings.append(f"[cti] astramprc.sh 에 {name} 이 없어 {mcol}{r} 비워 둠")
-                continue
-            if proc["pid"]:
+            elif proc["pid"]:
                 check(m_cell, "정상")
                 if scol:
                     check(f"{scol}{r}", "정상")
@@ -173,7 +184,7 @@ def plan(cells: dict[str, str], rich: dict[str, str], inputs: list[CtiInput],
                 warnings.append(f"[cti] {name} 은 사이트에서 쓰지 않는 프로세스(0)라 비워 둠")
             else:
                 warnings.append(f"[cti] Master {name} 미기동(PID 0): {mcol}{r} 비워 둠, 현장 확인")
-        elif "vipctl" in low:
+        elif "vipctl" in cmd.lower():
             check(m_cell, "Active")
             if master.address and m_cell in updates:
                 updates[m_cell] = Rich(_with_ip(updates[m_cell], master.address))
