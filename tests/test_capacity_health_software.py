@@ -80,3 +80,33 @@ def test_summaries_ok_lines():
     assert rows["용량·라이선스"].detail.startswith("라이선스 스테이션 22/258, IP Stations 5/18000, ACD 에이전트 0/3")
     assert rows["시스템 상태"].detail == "점유율 0%, busy-out 없음"
     assert rows["소프트웨어 버전"].status == "OK"
+
+
+def test_occupancy_real():
+    r = analyze_text(_read("list_measurements_occupancy_summary.txt"))
+    p = r.parsed["list measurements occupancy summary"]
+    assert len(p.records) == 24 and p.meta["peak_hour"] == "600" and not p.unparsed
+    assert p.records[0] == {"hour": "1700", "occupancy": 0.4, "total_calls": 0, "tandem_calls": 0, "total_conn": 1,
+                            "intcom_atmpts": 1, "inc_atmpts": 0, "out_atmpts": 0, "pnet_atmpts": 0}
+    s = item_summaries(r)[0]
+    assert s.status == "OK" and s.detail == "피크 06:00 0.43% (최저 0.39%, 24개 시간대)"
+
+
+def test_occupancy_high_is_check():
+    text = _read("list_measurements_occupancy_summary.txt").replace("600                  0.43", "600                 85.10")
+    r = analyze_text(text)
+    assert [f.target for f in r.findings] == ["06:00 시간대"]
+    assert item_summaries(r)[0].status == "확인필요"
+
+
+def test_occupancy_report_row():
+    from pbx_ops.report_fill.fill import Layout, plan_updates
+
+    r = analyze_text(_read("list_measurements_occupancy_summary.txt"))
+    cells = {"F23": "#list measurements occupancy summary",
+             "G23": " CP (                  % )           SM (                    % )      "}
+    updates, warns = plan_updates(cells, r, Layout())
+    assert updates["G23"].startswith(" CP (  0.43  % )") and "SM (                    % )" in updates["G23"]
+    assert any("SM 칸은 비워 둠" in w for w in warns)
+    # 이미 적은 칸은 그대로
+    assert "G23" not in plan_updates({"F23": cells["F23"], "G23": "CP ( 1 % ) SM ( 2 % )"}, r, Layout())[0]

@@ -14,6 +14,7 @@ from ..cm_sat.models import Finding
 from ..cm_sat.summary import ItemSummary, item_summaries
 from ..collect import backup
 from ..g450 import show as g450_show
+from ..linux import resources as linux_res
 from ..astra import mprc as astra_mprc
 from ..aura import status as aura_status
 from ..textio import read_text_any
@@ -77,6 +78,8 @@ def build_view(paths: list[str], now: datetime | None = None,
             extra.append(astra_mprc.item_summary(text, astra_zero_ok))
         elif aura_status.looks_like(text):
             extra.append(aura_status.item_summary(text))
+        elif linux_res.looks_like(text):
+            extra.append(linux_res.item_summary(text))
         else:
             texts.append((Path(p).name, text))
     if not texts and not extra:
