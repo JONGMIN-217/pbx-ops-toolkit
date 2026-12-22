@@ -21,13 +21,18 @@ from . import cti as cti_fill
 from . import vtm as vtm_fill
 from ..textio import read_text_any
 from .fill import COVER_SHEET, MARKS, Layout, cover_date_updates, excel_serial, header_value_cells, plan_updates
-from .xlsx import read_cells, read_raw_cells, shared_string_xml, sheet_paths, write_copy
+from . import fields as fieldmod
+from .guard import TemplateChanged, guarded_write
+from .registry import RegistryError, TemplateStore
+from .xlsx import read_cells, read_raw_cells, shared_string_xml, sheet_paths
 
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="pbx-report-fill", description="SAT·G450 출력으로 정기점검 보고서 양식을 채웁니다.")
     p.add_argument("files", nargs="+", help="SAT 출력·G450 show 출력·CTI/녹취 서버 출력 텍스트 파일 (여러 개)")
-    p.add_argument("--template", required=True, help="점검 보고서 양식 xlsx (원본은 수정하지 않음)")
+    src = p.add_mutually_exclusive_group(required=True)
+    src.add_argument("--template", help="점검 보고서 양식 xlsx (원본은 수정하지 않음)")
+    src.add_argument("--site", help="미리 등록한 사이트 양식 사용 (pbx_ops.report_fill.templates 로 등록)")
     p.add_argument("-o", "--output", help="결과 xlsx 경로 (기본: 양식이름_작성.xlsx)")
     p.add_argument("--sheet", default=Layout.sheet, help=f"채울 시트 이름 (기본 {Layout.sheet})")
     p.add_argument("--date", help="'점검 일자' 머리글 아래 칸(비어 있을 때만)과 표지 '확인일자'(지난 날짜가 있는 칸)에 넣을 날짜. 예) 2026-12-17")
@@ -56,6 +61,12 @@ def main(argv: list[str] | None = None) -> int:
         print("인식한 SAT·G450·CTI·녹취 출력이 없습니다.", file=sys.stderr)
         return 1
 
+    if args.site:
+        try:
+            args.template = str(TemplateStore().checked_path(args.site))
+        except RegistryError as e:
+            print(str(e), file=sys.stderr)
+            return 1
     layout = Layout(sheet=args.sheet)
     try:
         with zipfile.ZipFile(args.template) as z:
@@ -121,16 +132,26 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     out = args.output or str(Path(args.template).with_name(Path(args.template).stem + "_작성.xlsx"))
+    if args.site and not args.output:
+        out = str(Path.cwd() / f"{args.site}_정기점검_{args.date or '작성'}.xlsx")
     if Path(out).resolve() == Path(args.template).resolve():
         print("결과 파일이 양식 파일과 같습니다. 다른 경로를 주세요.", file=sys.stderr)
         return 1
-    more = {}
+    by_sheet: dict[str, dict] = {layout.sheet: dict(updates)}
     if cover:
-        more[paths[COVER_SHEET]] = cover
+        by_sheet.setdefault(COVER_SHEET, {}).update(cover)
     if cti_updates:
-        more[cti_path] = cti_updates
+        by_sheet.setdefault(cti_sheet, {}).update(cti_updates)
     if vtm_updates:
-        more[vtm_path] = vtm_updates
-    write_copy(args.template, out, paths[layout.sheet], updates, more or None)
-    print(f"저장: {out} ({len(updates) + len(cover) + len(cti_updates) + len(vtm_updates)}칸)")
+        by_sheet.setdefault(vtm_sheet, {}).update(vtm_updates)
+    allowed = fieldmod.allowed(fieldmod.scan(args.template))
+    try:
+        dropped = guarded_write(args.template, out, by_sheet, allowed)
+    except TemplateChanged as e:
+        print(f"양식 보호: {e}. 결과 파일을 만들지 않았습니다.", file=sys.stderr)
+        return 1
+    if dropped:
+        print("입력 칸 목록에 없는 칸이라 쓰지 않음: " + ", ".join(dropped))
+    written = sum(len(v) for v in by_sheet.values()) - len(dropped)
+    print(f"저장: {out} ({written}칸)")
     return 0

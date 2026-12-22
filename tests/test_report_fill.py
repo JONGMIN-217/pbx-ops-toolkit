@@ -212,7 +212,9 @@ def test_cover_date_replaces_only_existing_dates(tmp_path):
     cover["G31"].number_format = "@"  # 고객이 직접 쓰는 빈 칸
     ws = wb.create_sheet("점검내역")
     ws["H9"], ws["G10"] = "점검 일자", "고객사명"
-    ws["F30"] = "#status health"
+    for col, v in zip("CDEFGH", ["*", "Item", "Description", "Commend", "Status", "Remark"]):
+        ws[f"{col}13"] = v
+    ws["C30"], ws["F30"] = "A", "#status health"
     tpl = tmp_path / "t.xlsx"
     wb.save(tpl)
     out = tmp_path / "o.xlsx"
