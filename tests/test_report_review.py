@@ -77,3 +77,23 @@ def test_only_fixed_choices(tpl):
         props[("점검내역", "G17")].select("정상입니다")  # 직접 입력 불가
     cpu = props[("녹취 점검서", "G10")]
     assert cpu.choices == [cpu.choice]  # 계산한 값 하나뿐
+
+
+def test_manual_cell_shows_raw_output_by_file_name(tpl, tmp_path):
+    from openpyxl import load_workbook
+
+    wb = load_workbook(tpl)
+    ws = wb["점검내역"]
+    ws["C31"], ws["D31"], ws["F31"] = "A", "Error", "#display errors"
+    ws["C44"], ws["D44"], ws["F44"] = "A", "NTP", "#chronyc sources -v"
+    wb.save(tpl)
+    texts = [("display_errors.txt", "                ERROR REPORT\nError Type  Aux Data\n  (가상 화면)\n"),
+             ("shell_chronyc_sources_v.txt", "MS Name/IP address  Stratum Poll\n^* ntp.example  2  6\n")]
+    plan = planner.plan_report(str(tpl), texts + [("status_health.txt", (REAL / "status_health.txt").read_text(encoding="utf-8"))])
+    props = {(p.sheet, p.coord): p for p in review.build(plan, fields.scan(str(tpl)))}
+    err, ntp = props[("점검내역", "G31")], props[("점검내역", "G44")]
+    assert err.category == review.MANUAL and err.has_output and err.choice is None  # 판정·자동 승인 없음
+    assert any("display_errors.txt" in e for e in err.evidence) and any("ERROR REPORT" in e for e in err.evidence)
+    assert ntp.has_output and any("ntp.example" in e for e in ntp.evidence)
+    assert review.commend_commands("#test singnaling-group N, #status trunk-group N") == [
+        "test singnaling-group", "status trunk-group"]

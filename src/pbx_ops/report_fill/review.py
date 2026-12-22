@@ -42,6 +42,7 @@ class Proposal:
     approved: bool = False
     evidence: list[str] = field(default_factory=list)
     values: dict[str, object] = field(default_factory=dict)  # 보일 값 → 실제로 쓸 값
+    has_output: bool = False  # 수동 칸인데 같은 이름의 출력 파일이 있음 (근거에 원본)
 
     def select(self, choice: str | None) -> None:
         if choice is not None and choice not in self.choices:
@@ -72,6 +73,44 @@ def _check_words(text: str) -> list[str]:
 
 def _coord_re(coord: str) -> re.Pattern:
     return re.compile(r"(?<![A-Z0-9])%s(?![0-9])" % coord)
+
+
+_CMD_IN_CELL = re.compile(r"#\s*([A-Za-z][\w-]*(?:\s+[\w-]+)*)")
+RAW_LINES = 15
+
+
+def file_stem(command: str) -> str:
+    """'display errors' → 'display_errors' (자동 수집 파일 이름 규칙과 같음)."""
+    return re.sub(r"[^A-Za-z0-9]+", "_", command.strip()).strip("_").lower()
+
+
+def commend_commands(text: str) -> list[str]:
+    """'#test singnaling-group N, #status trunk-group N' → ['test singnaling-group', 'status trunk-group']."""
+    out = []
+    for m in _CMD_IN_CELL.finditer(text or ""):
+        words = [w for w in m.group(1).split() if not re.fullmatch(r"N|\d+|all|primary|-", w, re.I)]
+        if len(words) >= 2:
+            out.append(" ".join(words))
+    return out
+
+
+def raw_evidence(commands: list[str], texts: list[tuple[str, str]]) -> list[str]:
+    """명령 이름과 같은 파일(접두어 일치)의 원본 앞부분."""
+    from ..cm_sat.preprocess import clean_lines
+
+    out: list[str] = []
+    for cmd in commands:
+        stem = file_stem(cmd)
+        for name, text in texts:
+            base = re.sub(r"\.(txt|log)$", "", name.lower())
+            base = base[len("shell_"):] if base.startswith("shell_") else base  # 자동 수집 셸 명령 파일
+            if base == stem or base.startswith(stem + "_"):
+                lines = [ln for ln in clean_lines(text) if ln.strip()]
+                out.append(f"── 원본 출력 {name} (자동 판정 없음, 직접 확인) ──")
+                out += lines[:RAW_LINES]
+                if len(lines) > RAW_LINES:
+                    out.append(f"… ({len(lines) - RAW_LINES}줄 더)")
+    return out
 
 
 def _main_evidence(plan: ReportPlan) -> dict[int, tuple[list[str], bool, bool]]:
@@ -157,6 +196,12 @@ def build(plan: ReportPlan, fields: list[Field], mark: str = "OK") -> list[Propo
                         p.evidence.append(f"넣을 값: {_shown(planned)}")
             elif p.evidence:
                 p.category = CHECK
+        if p.category == MANUAL and f.sheet == plan.layout.sheet and f.kind == "status":
+            cmd_cell = plan.cells[f.sheet].get(f"{plan.layout.command_col}{re.sub(r'[A-Z]', '', f.coord)}", "")
+            raw = raw_evidence(commend_commands(cmd_cell), plan.texts)
+            if raw:
+                p.evidence = raw + p.evidence
+                p.has_output = True
         if p.category == MANUAL and not p.evidence:
             p.evidence = ["자동 수집 출력이 없는 칸: 현장에서 확인 후 직접 골라 승인"]
         out.append(p)

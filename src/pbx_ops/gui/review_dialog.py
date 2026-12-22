@@ -15,7 +15,7 @@ from ..report_fill.guard import TemplateChanged
 EMPTY = "(비움)"
 FILTERS = {"전체": None, "확인필요": review.CHECK, "자동": review.AUTO, "수동": review.MANUAL, "승인한 칸": "approved"}
 COLS = ("승인", "구분", "시트", "칸", "항목", "넣을 값")
-WIDTHS = (44, 70, 90, 50, 300, 300)
+WIDTHS = (44, 90, 90, 50, 300, 280)
 
 
 class ReviewDialog(tk.Toplevel):
@@ -91,7 +91,8 @@ class ReviewDialog(tk.Toplevel):
         return [i for i, p in enumerate(self.props) if p.category == f]
 
     def _row(self, p: review.Proposal) -> tuple:
-        return ("☑" if p.approved else "☐", review.CATEGORY_KO[p.category], p.sheet, p.coord, p.label,
+        kind = review.CATEGORY_KO[p.category] + ("(출력)" if p.has_output else "")
+        return ("☑" if p.approved else "☐", kind, p.sheet, p.coord, p.label,
                 p.choice if p.choice is not None else EMPTY)
 
     def refresh(self) -> None:

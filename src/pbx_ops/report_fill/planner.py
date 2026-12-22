@@ -35,6 +35,7 @@ class ReportPlan:
     vtm_texts: list[str] = field(default_factory=list)
     cells: dict[str, dict[str, str]] = field(default_factory=dict)  # 시트 이름 → 양식 칸 글자
     rich: dict[str, dict[str, str]] = field(default_factory=dict)  # 시트 이름 → 칸 → 서식 XML(shared string)
+    texts: list[tuple[str, str]] = field(default_factory=list)  # (파일 이름, 내용) 원본 그대로
     cti_sheet: str | None = None
     vtm_sheet: str | None = None
 
@@ -57,7 +58,8 @@ def plan_report(template: str, texts: list[tuple[str, str]], mark: str = "OK", w
     result = analyze_texts(sat)
     if not result.parsed and not g450 and not cti and not vtm:
         raise PlanError("인식한 SAT·G450·CTI·녹취 출력이 없습니다.")
-    plan = ReportPlan(template, Layout(sheet=sheet), result=result, g450_texts=g450, cti_texts=cti, vtm_texts=vtm)
+    plan = ReportPlan(template, Layout(sheet=sheet), result=result, g450_texts=g450, cti_texts=cti, vtm_texts=vtm,
+                      texts=list(texts))
     try:
         with zipfile.ZipFile(template) as z:
             paths = sheet_paths(z)
