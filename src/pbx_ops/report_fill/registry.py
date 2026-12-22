@@ -115,6 +115,26 @@ class TemplateStore:
             raise RegistryError(f"'{site}' 양식이 등록 뒤에 바뀌었습니다. 쓰지 않습니다 (다시 등록해 주세요)")
         return reg.path
 
+    def has(self, site: str) -> bool:
+        try:
+            return (self._dir(site) / "meta.json").exists()
+        except RegistryError:
+            return False
+
+    def rename(self, old: str, new: str) -> None:
+        """사이트 이름이 바뀌면 등록 양식도 옮긴다 (지문 확인 후 새 이름으로 다시 등록)."""
+        if old == new or not self.has(old):
+            return
+        src = self.checked_path(old)
+        original = self.get(old).original_name
+        reg = self.register(new, src, replace=True)
+        meta_path = self._dir(new) / "meta.json"
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        meta["original_name"] = original
+        meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+        self.remove(old)
+        return reg
+
     def remove(self, site: str) -> None:
         d = self._dir(site)
         for p in d.glob("*"):

@@ -101,3 +101,11 @@ def test_cli_site_option(tpl, tmp_path, monkeypatch, capsys):
     assert main(["--site", "사이트B", "-o", str(out), str(REAL / "status_health.txt")]) == 0
     assert out.exists()
     assert main(["--site", "없는사이트", "-o", str(out), str(REAL / "status_health.txt")]) == 1
+
+
+def test_registry_rename(tpl, tmp_path):
+    store = TemplateStore(tmp_path / "store")
+    store.register("구이름", tpl)
+    store.rename("구이름", "새이름")
+    assert store.has("새이름") and not store.has("구이름")
+    assert store.get("새이름").original_name == "양식.xlsx" and store.checked_path("새이름")
