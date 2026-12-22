@@ -18,6 +18,7 @@ from ..astra import mprc as astra_mprc
 from ..g450 import show as g450_show
 from ..linux import resources as linux_res
 from . import cti as cti_fill
+from . import vtm as vtm_fill
 from ..textio import read_text_any
 from .fill import COVER_SHEET, MARKS, Layout, cover_date_updates, excel_serial, header_value_cells, plan_updates
 from .xlsx import read_cells, read_raw_cells, shared_string_xml, sheet_paths, write_copy
@@ -25,7 +26,7 @@ from .xlsx import read_cells, read_raw_cells, shared_string_xml, sheet_paths, wr
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="pbx-report-fill", description="SAT·G450 출력으로 정기점검 보고서 양식을 채웁니다.")
-    p.add_argument("files", nargs="+", help="SAT 출력·G450 show 출력 텍스트 파일 (여러 개)")
+    p.add_argument("files", nargs="+", help="SAT 출력·G450 show 출력·CTI/녹취 서버 출력 텍스트 파일 (여러 개)")
     p.add_argument("--template", required=True, help="점검 보고서 양식 xlsx (원본은 수정하지 않음)")
     p.add_argument("-o", "--output", help="결과 xlsx 경로 (기본: 양식이름_작성.xlsx)")
     p.add_argument("--sheet", default=Layout.sheet, help=f"채울 시트 이름 (기본 {Layout.sheet})")
@@ -47,10 +48,12 @@ def main(argv: list[str] | None = None) -> int:
             print(f"파일을 읽을 수 없습니다: {f} ({e})", file=sys.stderr)
             return 1
     g450_texts = [t for _, t in texts if g450_show.looks_like_g450(t)]
-    cti_texts = [t for _, t in texts if astra_mprc.looks_like(t) or linux_res.looks_like(t)]
-    result = analyze_texts([(n, t) for n, t in texts if not g450_show.looks_like_g450(t) and t not in cti_texts])
-    if not result.parsed and not g450_texts and not cti_texts:
-        print("인식한 SAT·G450·CTI 출력이 없습니다.", file=sys.stderr)
+    vtm_texts = [t for _, t in texts if not astra_mprc.looks_like(t) and vtm_fill.looks_like(t)]
+    cti_texts = [t for _, t in texts if t not in vtm_texts and (astra_mprc.looks_like(t) or linux_res.looks_like(t))]
+    result = analyze_texts([(n, t) for n, t in texts
+                            if not g450_show.looks_like_g450(t) and t not in cti_texts and t not in vtm_texts])
+    if not result.parsed and not g450_texts and not cti_texts and not vtm_texts:
+        print("인식한 SAT·G450·CTI·녹취 출력이 없습니다.", file=sys.stderr)
         return 1
 
     layout = Layout(sheet=args.sheet)
@@ -71,6 +74,14 @@ def main(argv: list[str] | None = None) -> int:
                                                           cti_fill.collect_inputs(cti_texts), args.astra_zero_ok)
             elif cti_texts:
                 cti_warnings.append("[cti] 양식에 CTI 시트가 없어 CTI 출력은 보고서에 넣지 않음")
+            vtm_updates, vtm_path = {}, None
+            vtm_sheet = next((n for n in paths if vtm_fill.is_sheet(n)), None)
+            if vtm_texts and vtm_sheet:
+                vtm_path = paths[vtm_sheet]
+                vtm_updates, vtm_warnings = vtm_fill.plan(read_cells(z, vtm_path), vtm_texts)
+                cti_warnings += vtm_warnings
+            elif vtm_texts:
+                cti_warnings.append("[녹취] 양식에 녹취 시트가 없어 녹취 서버 출력은 보고서에 넣지 않음")
             cover = {}
             if args.date and COVER_SHEET in paths:
                 serial = excel_serial(args.date)
@@ -98,7 +109,9 @@ def main(argv: list[str] | None = None) -> int:
         v = cti_updates[coord]
         shown = re.sub(r"<[^>]+>", "", v).replace(cti_fill.CHECKED_BOX, "[V]").replace(cti_fill.EMPTY_BOX, "[ ]")
         print(f"{cti_sheet}!{coord}: {shown.strip()}")
-    if not updates and not cover and not cti_updates:
+    for coord in sorted(vtm_updates, key=lambda c: (int(c[1:]), c)):
+        print(f"{vtm_sheet}!{coord}: {vtm_updates[coord].strip()}")
+    if not updates and not cover and not cti_updates and not vtm_updates:
         print("채울 칸이 없습니다 (Commend 열에 해당 명령이 없거나 이미 값이 있음).")
     if warnings:
         print("\n확인 사항 (보고서에는 쓰지 않음)")
@@ -116,6 +129,8 @@ def main(argv: list[str] | None = None) -> int:
         more[paths[COVER_SHEET]] = cover
     if cti_updates:
         more[cti_path] = cti_updates
+    if vtm_updates:
+        more[vtm_path] = vtm_updates
     write_copy(args.template, out, paths[layout.sheet], updates, more or None)
-    print(f"저장: {out} ({len(updates) + len(cover) + len(cti_updates)}칸)")
+    print(f"저장: {out} ({len(updates) + len(cover) + len(cti_updates) + len(vtm_updates)}칸)")
     return 0

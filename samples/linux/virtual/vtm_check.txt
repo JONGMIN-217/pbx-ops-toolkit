@@ -1,0 +1,33 @@
+# 가상 샘플: 표준 리눅스 명령 형식으로 만든 녹취(VTM) 서버 점검 출력 (실장비 아님, 협력업체 시스템이라 사내 실샘플 없음)
+[user@vtm01 ~]$ top -n 1 -b | head -5
+top - 14:02:11 up 49 days, 10:49,  1 user,  load average: 0.21, 0.18, 0.15
+Tasks: 203 total,   1 running, 202 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  4.1 us,  1.6 sy,  0.0 ni, 93.8 id,  0.4 wa,  0.0 hi,  0.1 si,  0.0 st
+MiB Mem :  31899.2 total,  18210.4 free,   7020.6 used,   6668.2 buff/cache
+MiB Swap:   8192.0 total,   8192.0 free,      0.0 used.  24102.3 avail Mem
+[user@vtm01 ~]$ free -h
+               total        used        free      shared  buff/cache   available
+Mem:            31Gi       6.9Gi        17Gi        44Mi       6.5Gi        23Gi
+Swap:          8.0Gi          0B       8.0Gi
+[user@vtm01 ~]$ df -h
+Filesystem           Size  Used Avail Use% Mounted on
+devtmpfs              16G     0   16G   0% /dev
+tmpfs                 16G     0   16G   0% /dev/shm
+/dev/mapper/rl-root  100G   21G   80G  21% /
+/dev/sda1           1014M  301M  714M  30% /boot
+/dev/mapper/rl-data  1.8T  1.1T  700G  62% /data
+tmpfs                3.2G     0  3.2G   0% /run/user/1000
+[user@vtm01 ~]$ last -F reboot | head -5
+reboot   system boot  4.18.0-513.5.1.e Tue Nov  3 03:12:45 2026   still running
+reboot   system boot  4.18.0-513.5.1.e Sun Aug 16 02:40:10 2026 - Tue Nov  3 03:10:02 2026 (78+00:29)
+
+wtmp begins Sun Aug 16 02:39:51 2026
+[user@vtm01 ~]$ ps -ef | grep -i sql
+mysql       1402       1  0 Nov03 ?        01:12:09 /usr/sbin/mysqld --basedir=/usr --datadir=/data/mysql
+user      231877  231850  0 14:02 pts/0    00:00:00 grep --color=auto -i sql
+[user@vtm01 ~]$ ss -nlpt
+State    Recv-Q   Send-Q     Local Address:Port      Peer Address:Port  Process
+LISTEN   0        128              0.0.0.0:22             0.0.0.0:*      users:(("sshd",pid=1101,fd=3))
+LISTEN   0        80                     *:3306                 *:*      users:(("mysqld",pid=1402,fd=21))
+LISTEN   0        100                    *:8080                 *:*      users:(("java",pid=2210,fd=45))
+LISTEN   0        128                 [::]:22                [::]:*      users:(("sshd",pid=1101,fd=4))
