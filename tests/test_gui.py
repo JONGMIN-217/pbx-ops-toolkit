@@ -178,3 +178,39 @@ def test_app_without_tkdnd_library(monkeypatch):
         assert app_mod.enable_drop(a.root, lambda files: None) is False
     finally:
         a.root.destroy()
+
+
+def test_review_dialog_register_and_approve(tmp_path, monkeypatch):
+    openpyxl = pytest.importorskip("openpyxl")
+    from pbx_ops.report_fill.registry import TemplateStore
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "점검내역"
+    for col, v in zip("CDEFGH", ["*", "Item", "Description", "Commend", "Status", "Remark"]):
+        ws[f"{col}13"] = v
+    ws["C22"], ws["D22"], ws["F22"] = "A", "Health", "#status health"
+    ws["C17"], ws["D17"], ws["F17"] = "A", "FAN", "NA"
+    tpl = tmp_path / "t.xlsx"
+    wb.save(tpl)
+    app = _app()
+    try:
+        app.templates = TemplateStore(tmp_path / "store")
+        app.inspect.site.set("사이트1")
+        app.inspect.template.set(str(tpl))
+        app.inspect.register_template()
+        assert "등록 양식 사용" in app.inspect.tpl_note.cget("text")
+        app.inspect.add_files([str(ROOT / "samples/cm_sat/real/status_health.txt")])
+        out = tmp_path / "out.xlsx"
+        monkeypatch.setattr("pbx_ops.gui.review_dialog.filedialog.asksaveasfilename", lambda **k: str(out))
+        monkeypatch.setattr("pbx_ops.gui.review_dialog.messagebox.showinfo", lambda *a, **k: None)
+        monkeypatch.setattr("pbx_ops.gui.app.messagebox.askyesno", lambda *a, **k: False)
+        app.inspect.fill_report()
+        dlg = app.inspect.review
+        dlg.approve_auto()
+        dlg.save()
+        got = openpyxl.load_workbook(out)["점검내역"]
+        assert got["G22"].value == "OK" and got["G17"].value is None  # 수동 칸은 승인 안 하면 비움
+        dlg.destroy()
+    finally:
+        app.root.destroy()

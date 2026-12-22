@@ -53,8 +53,9 @@
 ## 다음 할 일
 - ★★ [방향 전환 2026-12-22 사용자] 점검 문서 입력을 '작업자 승인' 방식으로: 프로그램이 상세(재기동 이력·알람 등)를 보여 주고, 작업자가 승인하면 OK 등 정해진 답을 문서에 넣음. 점검 문서는 사이트별 등록, 등록 양식은 절대 수정 불가, 정해진 결과 입력만.
   1. ✅ 양식 등록소·입력 칸 목록·양식 보호 (PR #43, CLI 만)
-  2. 승인 화면 (정기점검 탭): 칸마다 제안 값 + 근거 상세 + 승인 체크, 승인한 칸만 guarded_write. 정상 항목 일괄 승인, 확인필요는 개별 승인(제안). 직접 입력 허용 범위는 사용자 답 대기
-  3. 화면에서 양식 등록 (사이트 설정과 연결: 양식·점검 주기·Astra 0 허용)
+  2. ✅ 승인 화면 (PR #44): 칸마다 제안 값 + 근거 + 승인, 승인한 칸만 guarded_write. 정상 항목 일괄 승인, 확인필요·수동은 개별. 값은 정해진 것만(사용자 12-22 결정: OK/✓·양식 체크 항목·계산 값, 직접 입력 없음, Remark 제외). 정기점검 탭 [사이트에 등록] 으로 양식 등록
+  3. 사이트 설정 창에서 양식 등록·교체·삭제 + 점검 주기·Astra 0 허용 한곳에 (지금은 정기점검 탭 버튼)
+  4. 수동 칸 줄이기: 자동 수집 명령이 있는 항목(display errors, list history, test license 등)부터 근거·자동 판정 추가
 - ★ [G] SSH 수집기: v0.2 sunt 화면 방식 머지(PR #12), 실샘플 재생 테스트 PR #13. 다음: ① 사용자 실장비에서 1회 실행 확인 ② 셸 허용 목록: server·statapp·almdisplay·tlscertmanage -l + CA·ID(서버/애플리케이션) 인증서별 openssl 만료일 반영(PR #14). 백업: 웹 Backup Now(Full Backup, sftp, /var/home/ftp/pub) → 폴더의 xln_<호스트>_<HHMMSS>_<YYYYMMDD>.tar.gz 가 백업 파일(사용자 확인 12-11). 다음: `ls -l /var/home/ftp/pub/` 로 최근 백업 날짜를 항목별 요약·GUI 결과에 한 줄 ③ ✅ 수집 → 분석 → 보고서 한 번에 `collect --analyze --template` (PR #15, #14 위에 쌓음). 인증서·백업은 양식에 행이 있어도 웹으로 점검(사용자 12-11) → 보고서 칸 연결 안 함
 - ✅ [F] 다중 형식 파서 머지 완료 (PR #6). (12-10 23:27 실행: 실샘플 없이 열 이름 추측은 위험해 건너뜀) 남은 것: export data 다른 항목(trunk-group, route-pattern 등 사용자가 보여 준 목록) 파서, export data extra 열 활용 점검 항목
 0. [백로그2] 점검 보고서 채우기 v0.1 완료(PR #3). ✅ 점검 일자(--date), ✅ G450 두 행(#list media-gateway ← status media-gateways, #show faults ← G450 show 출력) (PR #36). ✅ display capacity(License 3행)·status health·list configuration software (PR #37). ✅ 표지 확인일자 (PR #38). System Occupancy 행은 채우지 않음(사용자 12-21 '패스', 탭 요약만). ✅ CTI 시트 (PR #41: Master 값·IP, Slave 체크만, 디스크는 / 만 맨 아래 칸에, /data·/log 칸은 양식 그대로 — 사용자 12-21). ✅ 녹취(VTM) 시트 v0.1 (PR #42: top/free/df 는 CTI 와 같은 칸 형식, last·ps·ss 는 칸 비우고 확인 사항·탭 상세에 요약만, 가상 샘플). 다음: 재기동·DB·포트 칸 적는 방식 사용자 확인 → 반영. 참고: '점검내역' 시트의 Commend 열(#display alarms 등) 텍스트로 행을 찾아 Status/Remark 칸만 채움. 양식 구조: 표지 / 점검내역(C:구분 D:Item E:Description F:Commend G:Status H:Remark) / CTI / 녹취 시트
@@ -97,6 +98,7 @@
 ## 실행 기록
 | 일시 (KST) | 백로그 | 내용 | PR |
 |---|---|---|---|
+| 2026-12-22 13:10 | 사용자 지시 | 방향 전환 2단계: 승인 화면. planner.py(CLI·화면 공통 계획), review.py(칸별 제안: 자동/확인필요/수동, 근거, 정해진 값만), gui/review_dialog.py(표·근거·값 고르기·승인·일괄 승인·저장). 녹취 재기동은 항상 확인필요, DB·포트는 떠 있으면 OK 제안. 정기점검 탭 [보고서 입력 승인…], [사이트에 등록] | #44 |
 | 2026-12-22 12:00 | 사용자 지시 | 방향 전환 1단계: 사이트별 양식 등록(registry.py, 읽기 전용 사본+SHA-256, 바뀐 양식 거부), 입력 가능한 칸 목록(fields.py: status/value/check/remark/date), 양식 보호(guard.py: 목록 밖 칸 버림 + 쓴 뒤 양식과 비교, 다르면 결과 삭제). report_fill `--site`, 등록 CLI(templates.py). #42 위에 쌓음 | #43 |
 | 2026-12-21 18:27 | 백로그2 | 녹취(VTM) 시트: top/free/df 칸(CTI 와 공통 함수 resource_updates 로 뺌, / 는 맨 아래 줄), last -F reboot·ps -ef\|grep sql·ss -nlpt 파서(linux/checks.py) → 칸은 비우고 확인 사항·정기점검 탭 '서버 자원' 상세에 요약. 녹취 출력은 last/ss/ps…sql 로 구분해 CTI 시트와 섞이지 않게. 가상 샘플(samples/linux/virtual/vtm_check.txt)만 | #42 |
 | 2026-12-21 10:30 | 사용자 답 | CTI 시트 채우기: astramprc.sh(server·vip/address·PID) + top/free/df 를 호스트로 짝지어 Master 열에 CPU·메모리·디스크 값·정상 체크·Active [IP], Slave 열은 정상·Standby 체크만. Wingdings 체크박스 서식 유지(rich text). 점유율 보고서 칸 채우기는 뺌(사용자 '패스') | #41 |

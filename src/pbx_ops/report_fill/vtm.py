@@ -56,3 +56,37 @@ def plan(cells: dict[str, str], texts: list[str]) -> tuple[dict, list[str]]:
         if word in info:
             warnings.append(f"[녹취] {col}{r} {_LABEL[word]} 칸은 비워 둠 (참고: {info[word]})")
     return updates, warnings
+
+
+def suggest(cells: dict[str, str], texts: list[str]) -> dict[str, tuple[str | None, list[str], bool]]:
+    """승인 화면용: 재기동·DB·포트 칸 → (제안 값, 근거, 사람 판단 필요).
+
+    재기동은 '비정상' 여부를 출력만으로 알 수 없어 항상 작업자 확인. DB·포트는 떠 있으면 OK 제안."""
+    out: dict[str, tuple[str | None, list[str], bool]] = {}
+    if not texts:
+        return out
+    head = next((c for c, v in cells.items() if v.strip().lower() == "master"), None)
+    if head is None:
+        return out
+    col = re.match(r"[A-Z]+", head).group(0)
+    _, cmds = res.split_commands(texts[0], keep=None)
+    for c, cmd in cells.items():
+        if not c.startswith("F") or not cmd.strip():
+            continue
+        word = cmd.strip().split()[0].lower()
+        coord = f"{col}{c[1:]}"
+        if word == "last" and "last" in cmds:
+            boots = checks.parse_last_reboot(cmds["last"])
+            ev = [f"재기동 {b['start']:%Y-%m-%d %H:%M}" + (" (지금 동작 중)" if b["running"] else "") for b in boots]
+            out[coord] = ("OK", ev or ["재기동 기록 없음(또는 형식 모름)"] + ["비정상 재기동인지 작업자가 판단"], True)
+            if boots:
+                out[coord][1].append("비정상 재기동인지 작업자가 판단")
+        elif word == "ps" and "ps" in cmds:
+            procs = checks.parse_ps_grep(cmds["ps"])
+            ev = [f"{p['name']} (PID {p['pid']}, {p['user']})" for p in procs] or ["sql 프로세스 없음"]
+            out[coord] = ("OK" if procs else None, ev, not procs)
+        elif word == "ss" and "ss" in cmds:
+            ports = checks.parse_ss_listen(cmds["ss"])
+            ev = [f"LISTEN {p['port']} {p['process']}".strip() for p in ports] or ["LISTEN 포트 없음"]
+            out[coord] = ("OK" if ports else None, ev, not ports)
+    return out

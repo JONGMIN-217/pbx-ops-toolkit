@@ -10,22 +10,15 @@ from __future__ import annotations
 import argparse
 import re
 import sys
-import zipfile
 from pathlib import Path
 
-from ..cm_sat.analyzer import analyze_texts
-from ..astra import mprc as astra_mprc
-from ..g450 import show as g450_show
-from ..linux import resources as linux_res
-from . import cti as cti_fill
-from . import vtm as vtm_fill
 from ..textio import read_text_any
-from .fill import COVER_SHEET, MARKS, Layout, cover_date_updates, excel_serial, header_value_cells, plan_updates
+from . import cti as cti_fill
 from . import fields as fieldmod
+from .fill import COVER_SHEET, MARKS, Layout
 from .guard import TemplateChanged, guarded_write
+from .planner import PlanError, plan_report
 from .registry import RegistryError, TemplateStore
-from .xlsx import read_cells, read_raw_cells, shared_string_xml, sheet_paths
-
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="pbx-report-fill", description="SAT·G450 출력으로 정기점검 보고서 양식을 채웁니다.")
@@ -52,65 +45,26 @@ def main(argv: list[str] | None = None) -> int:
         except OSError as e:
             print(f"파일을 읽을 수 없습니다: {f} ({e})", file=sys.stderr)
             return 1
-    g450_texts = [t for _, t in texts if g450_show.looks_like_g450(t)]
-    vtm_texts = [t for _, t in texts if not astra_mprc.looks_like(t) and vtm_fill.looks_like(t)]
-    cti_texts = [t for _, t in texts if t not in vtm_texts and (astra_mprc.looks_like(t) or linux_res.looks_like(t))]
-    result = analyze_texts([(n, t) for n, t in texts
-                            if not g450_show.looks_like_g450(t) and t not in cti_texts and t not in vtm_texts])
-    if not result.parsed and not g450_texts and not cti_texts and not vtm_texts:
-        print("인식한 SAT·G450·CTI·녹취 출력이 없습니다.", file=sys.stderr)
-        return 1
-
     if args.site:
         try:
             args.template = str(TemplateStore().checked_path(args.site))
         except RegistryError as e:
             print(str(e), file=sys.stderr)
             return 1
-    layout = Layout(sheet=args.sheet)
     try:
-        with zipfile.ZipFile(args.template) as z:
-            paths = sheet_paths(z)
-            if layout.sheet not in paths:
-                print(f"시트 '{layout.sheet}' 가 없습니다. 있는 시트: {', '.join(paths)}", file=sys.stderr)
-                return 1
-            cells = read_cells(z, paths[layout.sheet])
-            cti_updates, cti_warnings, cti_path = {}, [], None
-            cti_sheet = next((n for n in paths if "CTI" in n.upper()), None)
-            if cti_texts and cti_sheet:
-                cti_path = paths[cti_sheet]
-                sst = shared_string_xml(z)
-                rich = {c: sst[int(v)] for c, (t, v) in read_raw_cells(z, cti_path).items() if t == "s" and v}
-                cti_updates, cti_warnings = cti_fill.plan(read_cells(z, cti_path), rich,
-                                                          cti_fill.collect_inputs(cti_texts), args.astra_zero_ok)
-            elif cti_texts:
-                cti_warnings.append("[cti] 양식에 CTI 시트가 없어 CTI 출력은 보고서에 넣지 않음")
-            vtm_updates, vtm_path = {}, None
-            vtm_sheet = next((n for n in paths if vtm_fill.is_sheet(n)), None)
-            if vtm_texts and vtm_sheet:
-                vtm_path = paths[vtm_sheet]
-                vtm_updates, vtm_warnings = vtm_fill.plan(read_cells(z, vtm_path), vtm_texts)
-                cti_warnings += vtm_warnings
-            elif vtm_texts:
-                cti_warnings.append("[녹취] 양식에 녹취 시트가 없어 녹취 서버 출력은 보고서에 넣지 않음")
-            cover = {}
-            if args.date and COVER_SHEET in paths:
-                serial = excel_serial(args.date)
-                if serial is None:
-                    print(f"표지 확인일자: 날짜 형식을 몰라 건너뜀 ({args.date}, 예: 2026-12-17)")
-                else:
-                    cover = cover_date_updates(read_raw_cells(z, paths[COVER_SHEET]),
-                                               read_cells(z, paths[COVER_SHEET]), serial)
-    except (OSError, zipfile.BadZipFile, KeyError) as e:
-        print(f"양식 파일을 열 수 없습니다: {e}", file=sys.stderr)
+        plan = plan_report(args.template, texts, MARKS[args.mark], args.remark, args.date,
+                           args.astra_zero_ok, args.sheet)
+    except PlanError as e:
+        print(str(e), file=sys.stderr)
         return 1
-
-    updates, warnings = plan_updates(cells, result, layout, MARKS[args.mark], args.remark, g450_texts)
-    warnings += cti_warnings
-    if args.date:
-        for coord in header_value_cells(cells, "점검 일자"):
-            if not cells.get(coord, "").strip():
-                updates[coord] = args.date
+    for n in plan.notes:
+        print(n)
+    warnings = plan.warnings
+    updates = plan.by_sheet.get(plan.layout.sheet, {})
+    cover = plan.by_sheet.get(COVER_SHEET, {})
+    cti_sheet, vtm_sheet = plan.cti_sheet, plan.vtm_sheet
+    cti_updates = plan.by_sheet.get(cti_sheet, {}) if cti_sheet else {}
+    vtm_updates = plan.by_sheet.get(vtm_sheet, {}) if vtm_sheet else {}
 
     for coord, text in sorted(updates.items(), key=lambda kv: (int("".join(c for c in kv[0] if c.isdigit())), kv[0])):
         print(f"{coord}: {text}")
@@ -137,13 +91,7 @@ def main(argv: list[str] | None = None) -> int:
     if Path(out).resolve() == Path(args.template).resolve():
         print("결과 파일이 양식 파일과 같습니다. 다른 경로를 주세요.", file=sys.stderr)
         return 1
-    by_sheet: dict[str, dict] = {layout.sheet: dict(updates)}
-    if cover:
-        by_sheet.setdefault(COVER_SHEET, {}).update(cover)
-    if cti_updates:
-        by_sheet.setdefault(cti_sheet, {}).update(cti_updates)
-    if vtm_updates:
-        by_sheet.setdefault(vtm_sheet, {}).update(vtm_updates)
+    by_sheet = plan.by_sheet
     allowed = fieldmod.allowed(fieldmod.scan(args.template))
     try:
         dropped = guarded_write(args.template, out, by_sheet, allowed)

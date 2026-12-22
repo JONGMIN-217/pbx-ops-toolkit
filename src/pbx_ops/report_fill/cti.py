@@ -181,7 +181,7 @@ def plan(cells: dict[str, str], rich: dict[str, str], inputs: list[CtiInput],
                 if scol:
                     check(f"{scol}{r}", "정상")
             elif name in ok:
-                warnings.append(f"[cti] {name} 은 사이트에서 쓰지 않는 프로세스(0)라 비워 둠")
+                warnings.append(f"[cti] {name} 은 사이트에서 쓰지 않는 프로세스(0)라 {mcol}{r} 비워 둠")
             else:
                 warnings.append(f"[cti] Master {name} 미기동(PID 0): {mcol}{r} 비워 둠, 현장 확인")
         elif "vipctl" in cmd.lower():
