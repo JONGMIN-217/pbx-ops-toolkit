@@ -1,0 +1,22 @@
+# 사내 CM 실출력 (2026-12-23, ASA export screen capture). 정상 화면 (사용자 확인)
+                    Voice System name:
+Port        Mtce Name   Alt. Name        Test No.  Result           Error Code
+
+            LIC-ERR                      1484      PASS
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

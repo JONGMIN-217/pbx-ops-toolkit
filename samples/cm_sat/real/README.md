@@ -21,6 +21,7 @@
 | display_capacity.txt | `display capacity` (2026-12-17) | 14페이지. 첫 페이지 제목 없음(`AAR/ARS -----`), 이후 `SYSTEM CAPACITY` 반복, 제목 줄 뒤에 `License`/`Used Available Limit` 붙음, 한도 뒤 `+`·`*`, 제품 ID 표. 마스킹 없음(시스템 이름 칸 비어 있음) |
 | status_health.txt | `status health` (2026-12-17) | 1페이지. 첫 줄 `OCC: 0%`, 둘째 줄 Voice System name 오른쪽에 Logins·BUSYOUT, 캐비닛 줄 없음(가상 서버+G450). 마스킹 없음 |
 | list_measurements_occupancy_summary.txt | `list measurements occupancy summary` (2026-12-18) | 3페이지, 24시간대. 점유율 한 칸(합계, Static/CallP/SM 구분 없음), `Peak Hour For Occupancy`. 첫 줄 `Date:`, 이후 페이지 `Switch Name:` 머리(비어 있음). 마스킹 없음 |
+| test_license.txt | `test license` (2026-12-23) | TEST RESULTS 화면, 명령 줄·제목 없이 열 머리글부터, Port 칸 빈 `LIC-ERR 1484 PASS`. 정상 화면(사용자 확인). 마스킹 없음 |
 | list_configuration_software.txt | `list configuration software long` (2026-12-17) | SOFTWARE VERSION / TRANSLATION DATE 블록, Disk Second Copy. 마스킹 없음 |
 
 ## 형식별 폴더 (같은 사내 테스트 CM, 2026-12-09)

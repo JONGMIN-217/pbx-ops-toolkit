@@ -39,6 +39,11 @@ ITEM_RULES = [
     ItemRule("software", re.compile(r"list\s+configuration\s+software", re.I), "list configuration software"),
     # License 3행 (Commend 가 모두 '#display capacity', 설명 칸으로 구분). Status 칸의 U( ) A( ) Limited( ) 를 채운다
     ItemRule("capacity", re.compile(r"display\s+capacity", re.I), "display capacity"),
+    # '#test license' 행: test 결과 화면의 LIC-ERR 시험이 PASS 면 OK (정상 화면 사용자 12-23)
+    ItemRule("license", re.compile(r"test\s+license", re.I), "test results"),
+    # '#display errors'·'#list history' 행: 알람에 이상(미해결 MAJOR)이 없으면 OK (사용자 12-23)
+    ItemRule("errors", re.compile(r"display\s+errors", re.I), "display alarms"),
+    ItemRule("history", re.compile(r"list\s+history", re.I), "display alarms"),
     # System Occupancy 행은 채우지 않음 (사용자 12-21: 점유율은 패스). 정기점검 탭 요약만
 ]
 
@@ -107,6 +112,25 @@ def evaluate(result: AnalysisResult, rule: ItemRule, mark: str = "OK",
         active = [r for r in parsed.records if r["active"]]
         remark = f"미해결 {len(active)}건: {alarm_summary(parsed.records)}" if active else ""
         return ItemResult(rule.key, mark, remark, warns)
+
+    if rule.key in ("errors", "history"):
+        major = [r for r in parsed.records if r["active"] and r["type"] == "MAJOR"]
+        if major:
+            warns = [f"미해결 MAJOR 알람 {len(major)}건이 있어 비워 둠 (알람 기준, 사용자 12-23)"]
+            return ItemResult(rule.key, None, "", warns)
+        return ItemResult(rule.key, mark, "알람 이상 없음 → OK (display alarms 기준, 사용자 12-23)", [])
+
+    if rule.key == "license":
+        from ..cm_sat.parsers.testresults import license_records
+
+        lic = license_records(parsed.records)
+        if not lic:
+            return ItemResult(rule.key, None, "", ["test 결과에 LIC-ERR(test license) 줄이 없어 비워 둠"])
+        bad = [r for r in lic if r["result"].upper() != "PASS"]
+        text = ", ".join(f"{r['mtce']} {r['test_no']} {r['result']}" for r in lic)
+        if bad:
+            return ItemResult(rule.key, None, text, [f"test license 결과 PASS 아님: {text}"])
+        return ItemResult(rule.key, mark, text, [])
 
     issues = _issues(result, source)
     if rule.key == "station":
@@ -202,7 +226,7 @@ def plan_updates(cells: dict[str, str], result: AnalysisResult, layout: Layout,
             warnings.append(f"[{rule.key}] 이상 항목이 있어 {', '.join(layout.status_col + str(r) for r in rows)} 칸은 비워 둠")
         for row in rows:
             pairs = [(layout.status_col, res.status)]
-            if with_remark and res.remark and rule.key != "alarms":
+            if with_remark and res.remark and rule.key not in ("alarms", "errors", "history"):
                 pairs.append((layout.remark_col, res.remark))
             for col, text in pairs:
                 coord = f"{col}{row}"

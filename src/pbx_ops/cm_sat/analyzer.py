@@ -24,13 +24,12 @@ from .rules import (
     check_occupancy,
     check_trunk_groups,
     check_trunks,
-    check_unregistered,
-)
+    check_unregistered, check_test_results)
 
 
 ANALYZED_COMMANDS = ("list station", "status trunk", "display alarms", "list registered-ip-stations",
                      "list trunk-group", "status media-gateways", "display capacity", "status health",
-                     "list configuration software", "list measurements occupancy summary")
+                     "list configuration software", "list measurements occupancy summary", "test results")
 
 
 @dataclass
@@ -125,6 +124,8 @@ def judge(result: AnalysisResult, opts: RuleOptions) -> AnalysisResult:
         result.findings += check_software(p["list configuration software"].records)
     if "list measurements occupancy summary" in p:
         result.findings += check_occupancy(p["list measurements occupancy summary"].records)
+    if "test results" in p:
+        result.findings += check_test_results(p["test results"].records)
     if "list registered-ip-stations" in p:
         result.findings += check_registered(p["list registered-ip-stations"].records, opts)
     if "list station" in p and "list registered-ip-stations" in p:

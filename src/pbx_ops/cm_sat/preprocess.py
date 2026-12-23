@@ -25,6 +25,7 @@ TITLES: dict[str, str] = {
     "SYSTEM CAPACITY": "display capacity",
     "SOFTWARE VERSION": "list configuration software",
     "OCCUPANCY SUMMARY MEASUREMENTS": "list measurements occupancy summary",
+    "TEST RESULTS": "test results",
 }
 
 # 명령 별칭 -> 명령 키 (SAT 는 약어 입력을 허용하므로 흔한 약어를 받는다)
@@ -44,6 +45,7 @@ COMMAND_ALIASES: dict[str, str] = {
     "status health": "status health",
     "list configuration": "list configuration software",  # list configuration software (long)
     "list measurements": "list measurements occupancy summary",  # 지금은 occupancy summary 만 해석
+    "test license": "test results",
 }
 
 # CLI --type 용 짧은 이름
@@ -58,10 +60,11 @@ SHORT_TYPES: dict[str, str] = {
     "health": "status health",
     "software": "list configuration software",
     "occupancy": "list measurements occupancy summary",
+    "test": "test results",
 }
 
 _PAGE_SUFFIX = re.compile(r"\s+Page\s+\d+(\s+of\s+\d+)?\s*$", re.I)
-_CMD_ECHO = re.compile(r"^\s*(?:command:\s*)?(list|status|display)\s+([\w-]+)\s*(.*)$", re.I)
+_CMD_ECHO = re.compile(r"^\s*(?:command:\s*)?(list|status|display|test)\s+([\w-]+)\s*(.*)$", re.I)
 # 제목 없이 열 머리글만 있는 경우(리포트 내보내기 첫 페이지 등) 머리글로 명령 판별
 HEADER_SIGNATURES: list[tuple[re.Pattern, str]] = [
     (re.compile(r"^\s*Ext/\s+Port/\s+Name/"), "list station"),
@@ -75,6 +78,7 @@ HEADER_SIGNATURES: list[tuple[re.Pattern, str]] = [
     (re.compile(r"^\s*AAR/ARS\s+-{5,}"), "display capacity"),  # 첫 페이지 (제목 줄 없음)
     (re.compile(r"^\s*OCC:\s*\d+%"), "status health"),
     (re.compile(r"^\s*Cab\s+EmTr\s+Maj\s+Min\s+Wrn"), "status health"),
+    (re.compile(r"^\s*Port\s+Mtce Name\s+Alt\. Name\s+Test No\.", re.I), "test results"),  # test license 등
 ]
 
 _NOISE = [

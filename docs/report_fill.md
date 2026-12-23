@@ -29,6 +29,8 @@ pbx-report-fill --template 양식.xlsx --dry-run *.txt    # 바꿀 칸만 확인
 
 | `status health` | status health | OK | 점유율 80% 이상이면 비워 둠 (busy-out·과부하 기록은 참고) |
 | `list configuration software` | list configuration software long | OK | 메모리·디스크 버전/번역 다름, 두 번째 사본 good 아님 → 비워 둠 |
+| `test license` | test 결과 화면 (TEST RESULTS, `LIC-ERR 1484 PASS`) | OK | PASS 아니면 비워 둠 + 화면 사유 |
+| `display errors`, `list history` | display alarms (사용자 기준 12-23: 알람에 이상 없으면 OK) | OK | 미해결 MAJOR 알람이 있으면 비워 둠 |
 | `display capacity` (License 3행) | display capacity | Status 칸의 `U ( ) A ( ) Limited ( )` 에 사용·가용·한도 | 한도 90% 이상이면 값은 넣고 화면에 경고 |
 
 License 3행은 Commend 가 모두 `#display capacity` 라 **설명(E) 칸**으로 구분한다.
