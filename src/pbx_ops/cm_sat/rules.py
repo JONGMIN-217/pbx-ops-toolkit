@@ -292,6 +292,18 @@ def check_software(records: list[dict]) -> list[Finding]:
     return out
 
 
+# ---------------------------------------------------------------- test results (test license 등)
+def check_test_results(records: list[dict]) -> list[Finding]:
+    """PASS 가 아닌 시험은 확인필요 (정상 화면: LIC-ERR 1484 PASS, 사용자 12-23)."""
+    out = []
+    for r in records:
+        if r["result"].upper() != "PASS":
+            code = f", Error Code {r['error_code']}" if r["error_code"] else ""
+            out.append(Finding("test results", r["mtce"], f"Test {r['test_no']}", f"{r['result']}{code}",
+                               Severity.WARNING, "시험 결과가 PASS 아님. 현장 확인"))
+    return out
+
+
 # ---------------------------------------------------------------- list measurements occupancy summary
 def check_occupancy(records: list[dict]) -> list[Finding]:
     """시간대별 점유율이 OCC_WARN(%) 이상이면 확인필요 (status health 와 같은 기준)."""
