@@ -68,6 +68,8 @@ def test_cli_writes_cti_sheet(tmp_path):
     ws = wb.create_sheet("CTI_v1")
     for c, v in _cells()[0].items():
         ws[c] = v
+    for r in (10, 11, 12, 15, 19, 21):
+        ws[f"C{r}"] = "A"  # 항목 행 표시 (입력 칸 목록은 이 행만)
     tpl = tmp_path / "t.xlsx"
     wb.save(tpl)
     f = tmp_path / "cti.txt"

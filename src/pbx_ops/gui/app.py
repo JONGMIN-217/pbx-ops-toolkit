@@ -26,12 +26,18 @@ from .. import __version__
 from ..cm_sat import cli as sat_cli
 from ..holiday import builtin as holiday_builtin
 from ..holiday import cli as holiday_cli
-from ..report_fill import cli as report_cli
+from ..report_fill import cli as report_cli  # noqa: F401  (exe 에 CLI 포함)
+from ..report_fill import fields as report_fields
+from ..report_fill import planner as report_planner
+from ..report_fill import review as report_review
+from ..report_fill.registry import RegistryError, TemplateStore
+from ..textio import read_text_any
 from ..collect import sites
 from ..deploycheck import core as deploy
 from ..vmpatch import cli as vmpatch_cli
 from ..collect import backup
 from .model import COLUMNS, InspectionView, build_view
+from .review_dialog import ReviewDialog
 
 CYCLE_LABELS = {k: v[0] for k, v in backup.CYCLES.items()}  # monthly → 매월
 NO_SITE = "(선택 안 함)"
@@ -280,7 +286,11 @@ class InspectTab(ttk.Frame):
         self.template = tk.StringVar()
         self.date = tk.StringVar(value=_dt.date.today().isoformat())
         self.mark = tk.StringVar(value="OK")
-        path_row(self, "점검 보고서 양식", self.template, [("엑셀", "*.xlsx")]).pack(fill="x")
+        trow = path_row(self, "점검 보고서 양식", self.template, [("엑셀", "*.xlsx")])
+        trow.pack(fill="x")
+        ttk.Button(trow, text="사이트에 등록", command=self.register_template).pack(side="left")
+        self.tpl_note = ttk.Label(self, text="", foreground="#1a5fb4")
+        self.tpl_note.pack(anchor="w")
         opt = ttk.Frame(self)
         opt.pack(fill="x", pady=4)
         ttk.Label(opt, text="점검 일자", width=16).pack(side="left")
@@ -295,7 +305,7 @@ class InspectTab(ttk.Frame):
         cyc.bind("<<ComboboxSelected>>", lambda _e: self.analyze())
         btns = ttk.Frame(self)
         btns.pack(fill="x")
-        ttk.Button(btns, text="보고서 채워서 저장", command=self.fill_report).pack(side="left")
+        ttk.Button(btns, text="보고서 입력 승인…", command=self.fill_report).pack(side="left")
         ttk.Button(btns, text="결과 표 엑셀(csv) 저장", command=self.save_csv).pack(side="left", padx=6)
         ttk.Button(btns, text="결과 전체 복사", command=self.copy_all).pack(side="left")
 
@@ -313,7 +323,43 @@ class InspectTab(ttk.Frame):
                 return
             self.cycle.set(CYCLE_LABELS.get(cfg.cycle, self.cycle.get()))
             self.astra_ok.set(", ".join(cfg.astra_zero_ok))
+        self._show_registered()
         self.analyze()
+
+    # ---------------------------------------------------------------- 사이트 양식 (등록 양식은 수정 불가)
+    def _registered(self):
+        name = self.site.get()
+        if not name or name == NO_SITE:
+            return None
+        try:
+            return self.app.templates.get(name)
+        except RegistryError:
+            return None
+
+    def _show_registered(self) -> None:
+        reg = self._registered()
+        self.tpl_note.configure(text=f"등록 양식 사용: {reg.original_name} (등록 {reg.registered_at[:10]}, 입력 칸 {reg.field_count}개)"
+                                if reg else "")
+
+    def register_template(self) -> None:
+        name = self.site.get()
+        tpl = self.template.get().strip()
+        if not name or name == NO_SITE:
+            messagebox.showinfo("양식 등록", "먼저 사이트를 고르세요 (자동 수집 탭에서 사이트 추가).")
+            return
+        if not tpl or not os.path.isfile(tpl):
+            messagebox.showinfo("양식 등록", "등록할 점검 보고서 양식(xlsx)을 골라 주세요.")
+            return
+        replace = self._registered() is not None
+        if replace and not messagebox.askyesno("양식 등록", f"'{name}' 에 등록한 양식이 있습니다. 바꿀까요?"):
+            return
+        try:
+            reg = self.app.templates.register(name, tpl, replace=replace)
+        except RegistryError as e:
+            messagebox.showerror("양식 등록", str(e))
+            return
+        self._show_registered()
+        self.app.status(f"'{name}' 양식 등록: 입력 칸 {reg.field_count}개 (등록 양식은 고치지 않음)")
 
     def copy_all(self) -> None:
         """항목별 요약 + 이상 표 전체(글자)를 클립보드로."""
@@ -363,33 +409,50 @@ class InspectTab(ttk.Frame):
             code, text = run_cli(sat_cli.main, list(self.files.files) + ["--format", "csv", "-o", path])
             self.app.status(text.strip().splitlines()[-1] if text.strip() else f"종료코드 {code}")
 
+    def report_template(self) -> str | None:
+        """등록 양식(지문 확인) 우선, 없으면 고른 파일."""
+        if self._registered() is not None:
+            try:
+                return str(self.app.templates.checked_path(self.site.get()))
+            except RegistryError as e:
+                messagebox.showerror("정기점검", str(e))
+                return None
+        tpl = self.template.get().strip()
+        if not tpl or not os.path.isfile(tpl):
+            messagebox.showinfo("정기점검", "점검 보고서 양식(xlsx)을 고르거나, 사이트에 양식을 등록해 주세요.")
+            return None
+        return tpl
+
+    def build_review(self, tpl: str):
+        texts = [(Path(f).name, read_text_any(f)) for f in self.files.files]
+        mark = "✓" if self.mark.get() == "✓" else "OK"
+        plan = report_planner.plan_report(tpl, texts, mark, False, self.date.get().strip() or None,
+                                          self.astra_ok.get().strip())
+        found = report_fields.scan(tpl)
+        return plan, report_review.build(plan, found, mark), report_fields.allowed(found)
+
     def fill_report(self) -> None:
         if not self.files.files:
             messagebox.showinfo("정기점검", "먼저 출력 파일을 넣어 주세요.")
             return
-        tpl = self.template.get().strip()
-        if not tpl or not os.path.isfile(tpl):
-            messagebox.showinfo("정기점검", "점검 보고서 양식(xlsx)을 골라 주세요.")
+        tpl = self.report_template()
+        if tpl is None:
             return
-        default = Path(tpl).stem + "_작성.xlsx"
-        out = filedialog.asksaveasfilename(initialdir=str(Path(tpl).parent), initialfile=default,
-                                           defaultextension=".xlsx", filetypes=[("엑셀", "*.xlsx")])
-        if not out:
+        try:
+            plan, props, allowed = self.build_review(tpl)
+        except (report_planner.PlanError, OSError) as e:
+            messagebox.showerror("정기점검", str(e))
             return
-        argv = list(self.files.files) + ["--template", tpl, "-o", out,
-                                         "--mark", "check" if self.mark.get() == "✓" else "ok"]
-        if self.date.get().strip():
-            argv += ["--date", self.date.get().strip()]
-        if self.astra_ok.get().strip():
-            argv += ["--astra-zero-ok", self.astra_ok.get().strip()]
-        code, text = run_cli(report_cli.main, argv)
-        self.out.set(self.out.get() + "\n\n--- 보고서 ---\n" + text)
-        if code == 0:
-            self.app.status(f"보고서 저장: {out}")
+        site = self.site.get() if self.site.get() != NO_SITE else Path(tpl).stem
+        default = f"{site}_정기점검_{self.date.get().strip() or '작성'}.xlsx"
+
+        def done(out: str, n: int) -> None:
+            self.out.set(self.out.get() + f"\n\n--- 보고서 ---\n승인한 {n}칸을 넣어 저장: {out}")
+            self.app.status(f"보고서 저장: {out} ({n}칸)")
             if messagebox.askyesno("정기점검", "보고서를 저장했습니다. 열까요?"):
                 open_path(out)
-        else:
-            messagebox.showerror("정기점검", f"보고서 작성 실패 (종료코드 {code}). 아래 결과 칸을 확인하세요.")
+
+        self.review = ReviewDialog(self, tpl, props, allowed, default, on_done=done)
 
 
 # ---------------------------------------------------------------- 탭 2: holiday-table
@@ -473,11 +536,15 @@ class SiteDialog(tk.Toplevel):
     FIELDS = (("name", "사이트 이름 (영문·숫자·-_)"), ("host", "CM 주소(IP)"), ("username", "계정"),
               ("port", "SAT 포트"), ("shell_port", "셸 포트"))
 
-    def __init__(self, master, form: "sites.SiteForm", on_save):
+    def __init__(self, master, form: "sites.SiteForm", on_save, templates: TemplateStore | None = None,
+                 old_name: str | None = None):
         super().__init__(master)
         self.title("사이트 설정")
         self.transient(master.winfo_toplevel())
         self.on_save = on_save
+        self.templates, self.old_name = templates, old_name
+        self.tpl_file: str | None = None  # 저장할 때 등록할 양식 파일
+        self.tpl_remove = False
         self.vars: dict[str, tk.StringVar] = {}
         box = ttk.Frame(self, padding=10)
         box.pack(fill="both", expand=True)
@@ -496,6 +563,16 @@ class SiteDialog(tk.Toplevel):
         self.astra_ok = tk.StringVar(value=form.astra_zero_ok)
         ttk.Entry(box, textvariable=self.astra_ok, width=32).grid(row=r, column=1, sticky="we", pady=2)
         r += 1
+        if templates is not None:
+            ttk.Label(box, text="점검 문서 양식").grid(row=r, column=0, sticky="w", pady=2)
+            trow = ttk.Frame(box)
+            trow.grid(row=r, column=1, sticky="we", pady=2)
+            self.tpl_note = ttk.Label(trow, text="", foreground="#1a5fb4")
+            self.tpl_note.pack(side="left")
+            ttk.Button(trow, text="등록 해제", command=self.unregister).pack(side="right")
+            ttk.Button(trow, text="양식 파일 선택…", command=self.pick_template).pack(side="right", padx=4)
+            self._tpl_text()
+            r += 1
         ttk.Label(box, text="SAT 명령 (한 줄에 하나)").grid(row=r, column=0, sticky="nw", pady=(8, 2))
         self.sat = tk.Text(box, height=6, width=40)
         self.sat.insert("1.0", "\n".join(form.sat_commands))
@@ -523,8 +600,52 @@ class SiteDialog(tk.Toplevel):
                               lines(self.sat), lines(self.shell), backup.normalize_cycle(self.cycle.get()),
                               self.astra_ok.get())
 
+    # ---- 점검 문서 양식 (등록 양식은 고치지 않음, 저장 버튼을 눌러야 반영)
+    def _tpl_text(self) -> None:
+        if self.tpl_remove:
+            text = "저장하면 등록을 해제합니다"
+        elif self.tpl_file:
+            text = f"저장하면 등록: {Path(self.tpl_file).name}"
+        elif self.old_name and self.templates.has(self.old_name):
+            reg = self.templates.get(self.old_name)
+            text = f"{reg.original_name} (등록 {reg.registered_at[:10]}, 입력 칸 {reg.field_count}개)"
+        else:
+            text = "등록한 양식 없음"
+        self.tpl_note.configure(text=text)
+
+    def pick_template(self) -> None:
+        p = filedialog.askopenfilename(parent=self, filetypes=[("엑셀", "*.xlsx")])
+        if p:
+            self.tpl_file, self.tpl_remove = p, False
+            self._tpl_text()
+
+    def unregister(self) -> None:
+        self.tpl_file, self.tpl_remove = None, True
+        self._tpl_text()
+
+    def apply_template(self, name: str) -> str | None:
+        """사이트 저장 뒤 양식 등록·해제·이름 따라 옮기기. 실패하면 오류 문구."""
+        if self.templates is None:
+            return None
+        try:
+            if self.old_name and self.old_name != name and self.templates.has(self.old_name):
+                if self.tpl_remove or self.tpl_file:
+                    self.templates.remove(self.old_name)
+                else:
+                    self.templates.rename(self.old_name, name)
+            if self.tpl_remove and self.templates.has(name):
+                self.templates.remove(name)
+            if self.tpl_file:
+                self.templates.register(name, self.tpl_file, replace=True)
+        except RegistryError as e:
+            return f"양식: {e}"
+        return None
+
     def save(self) -> None:
-        err = self.on_save(self.form())
+        form = self.form()
+        err = self.on_save(form)
+        if not err:
+            err = self.apply_template(form.name.strip())
         if err:
             self.error.configure(text=err)
         else:
@@ -609,7 +730,7 @@ class CollectTab(ttk.Frame):
             self.site_note.configure(text=f"직접 고른 설정 파일: {p}")
 
     def add_site(self) -> None:
-        SiteDialog(self, sites.SiteForm(), on_save=self._save_site)
+        self.dialog = SiteDialog(self, sites.SiteForm(), on_save=self._save_site, templates=self.app.templates)
 
     def edit_site(self) -> None:
         name = self.site.get()
@@ -621,7 +742,8 @@ class CollectTab(ttk.Frame):
         except Exception as e:
             messagebox.showerror("자동 수집", f"설정을 읽을 수 없습니다: {e}")
             return
-        SiteDialog(self, form, on_save=lambda f: self._save_site(f, old_name=name))
+        self.dialog = SiteDialog(self, form, on_save=lambda f: self._save_site(f, old_name=name),
+                                 templates=self.app.templates, old_name=name)
 
     def _save_site(self, form: "sites.SiteForm", old_name: str | None = None) -> str | None:
         """저장 성공이면 None, 실패면 화면에 보여 줄 오류 문구."""
@@ -635,8 +757,12 @@ class CollectTab(ttk.Frame):
 
     def delete_site(self) -> None:
         name = self.site.get()
-        if name and messagebox.askyesno("자동 수집", f"사이트 '{name}' 설정을 지울까요?"):
+        has_tpl = bool(name) and self.app.templates.has(name)
+        extra = "\n등록한 점검 문서 양식도 함께 지웁니다." if has_tpl else ""
+        if name and messagebox.askyesno("자동 수집", f"사이트 '{name}' 설정을 지울까요?{extra}"):
             sites.delete(name, self.sites_dir)
+            if has_tpl:
+                self.app.templates.remove(name)
             self.site.set("")
             self.refresh_sites()
 
@@ -868,6 +994,7 @@ class App:
         style = ttk.Style(self.root)
         if "vista" in style.theme_names():
             style.theme_use("vista")
+        self.templates = TemplateStore()  # 사이트별 점검 문서 양식 (%APPDATA%\\pbx-ops\\templates)
         self.nb = ttk.Notebook(self.root)
         self.nb.pack(fill="both", expand=True, padx=6, pady=6)
         self.inspect = InspectTab(self.nb, self)

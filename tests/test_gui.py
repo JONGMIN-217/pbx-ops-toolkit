@@ -178,3 +178,84 @@ def test_app_without_tkdnd_library(monkeypatch):
         assert app_mod.enable_drop(a.root, lambda files: None) is False
     finally:
         a.root.destroy()
+
+
+def test_review_dialog_register_and_approve(tmp_path, monkeypatch):
+    openpyxl = pytest.importorskip("openpyxl")
+    from pbx_ops.report_fill.registry import TemplateStore
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "점검내역"
+    for col, v in zip("CDEFGH", ["*", "Item", "Description", "Commend", "Status", "Remark"]):
+        ws[f"{col}13"] = v
+    ws["C22"], ws["D22"], ws["F22"] = "A", "Health", "#status health"
+    ws["C17"], ws["D17"], ws["F17"] = "A", "FAN", "NA"
+    tpl = tmp_path / "t.xlsx"
+    wb.save(tpl)
+    app = _app()
+    try:
+        app.templates = TemplateStore(tmp_path / "store")
+        app.inspect.site.set("사이트1")
+        app.inspect.template.set(str(tpl))
+        app.inspect.register_template()
+        assert "등록 양식 사용" in app.inspect.tpl_note.cget("text")
+        app.inspect.add_files([str(ROOT / "samples/cm_sat/real/status_health.txt")])
+        out = tmp_path / "out.xlsx"
+        monkeypatch.setattr("pbx_ops.gui.review_dialog.filedialog.asksaveasfilename", lambda **k: str(out))
+        monkeypatch.setattr("pbx_ops.gui.review_dialog.messagebox.showinfo", lambda *a, **k: None)
+        monkeypatch.setattr("pbx_ops.gui.app.messagebox.askyesno", lambda *a, **k: False)
+        app.inspect.fill_report()
+        dlg = app.inspect.review
+        dlg.approve_auto()
+        dlg.save()
+        got = openpyxl.load_workbook(out)["점검내역"]
+        assert got["G22"].value == "OK" and got["G17"].value is None  # 수동 칸은 승인 안 하면 비움
+        dlg.destroy()
+    finally:
+        app.root.destroy()
+
+
+def test_site_dialog_template_register_rename_delete(tmp_path, monkeypatch):
+    openpyxl = pytest.importorskip("openpyxl")
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "점검내역"
+    for col, v in zip("CDEFGH", ["*", "Item", "Description", "Commend", "Status", "Remark"]):
+        ws[f"{col}13"] = v
+    ws["C22"], ws["F22"] = "A", "#status health"
+    tpl = tmp_path / "양식.xlsx"
+    wb.save(tpl)
+    app = _app()
+    try:
+        from pbx_ops.collect import sites
+        from pbx_ops.gui.app import SiteDialog
+
+        tab = app.collect
+        monkeypatch.setattr("pbx_ops.gui.app.filedialog.askopenfilename", lambda **k: str(tpl))
+        dlg = SiteDialog(tab, sites.SiteForm(name="lab-1", host="192.0.2.10", username="u"),
+                         on_save=tab._save_site, templates=app.templates)
+        assert dlg.tpl_note.cget("text") == "등록한 양식 없음"
+        dlg.pick_template()
+        dlg.save()
+        assert app.templates.has("lab-1") and app.templates.get("lab-1").original_name == "양식.xlsx"
+        # 이름을 바꾸면 양식도 따라감
+        form = sites.SiteForm.from_config(sites.load("lab-1", tab.sites_dir))
+        dlg2 = SiteDialog(tab, form, on_save=lambda f: tab._save_site(f, old_name="lab-1"),
+                          templates=app.templates, old_name="lab-1")
+        assert "양식.xlsx" in dlg2.tpl_note.cget("text")
+        dlg2.vars["name"].set("lab-9")
+        dlg2.save()
+        assert app.templates.has("lab-9") and not app.templates.has("lab-1")
+        assert app.templates.get("lab-9").original_name == "양식.xlsx"
+        # 정기점검 탭에서 그 사이트를 고르면 등록 양식 사용
+        app.inspect.pick_site("lab-9")
+        assert "등록 양식 사용" in app.inspect.tpl_note.cget("text")
+        # 사이트 삭제 시 양식도
+        monkeypatch.setattr("pbx_ops.gui.app.messagebox.askyesno", lambda *a, **k: True)
+        tab.site.set("lab-9")
+        tab.delete_site()
+        assert not app.templates.has("lab-9")
+    finally:
+        app.root.destroy()

@@ -60,6 +60,9 @@ def test_cli_fills_vtm_sheet_not_cti(tmp_path):
     ws = wb.create_sheet("녹취 점검서")
     for c, v in _cells().items():
         ws[c] = v
+    for r in (10, 11, 12, 15, 16, 17):
+        ws[f"C{r}"] = "A"
+    cti_ws["C10"] = "A"
     tpl = tmp_path / "t.xlsx"
     wb.save(tpl)
     f = tmp_path / "vtm.txt"
