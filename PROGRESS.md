@@ -88,7 +88,7 @@
 - 2026-12-16: `status trunk 96`(255멤버 전부 OOS/FE-idle), `astramprc.sh`(사내 테스트, 0 인 프로세스 많음. 사이트마다 CTI 기능별로 다름), install_vm.py 원본(Avaya 기밀 → 레포에 넣지 않음, vmpatch 로 함수 교체·재적용 방지 확인만)
 - 2026-12-15: G450 `show system`·`show mgc`·`show faults` (다른 G450, 한 파일에 이어 붙음). 장비명·시리얼·MAC·IP 마스킹, 사용자 승인 → samples/g450/real/show_system_mgc_faults.txt
 - 2026-12-14: `list trunk-group`, `status media-gateways` (screen capture), G450 `show system` (SSH 화면 텍스트). 사내 테스트 트렁크라 내용 확인 불필요(사용자). 마스킹본 project-files samples-review/2026-12-14/, 사용자가 확인 생략 → 커밋 가능. 백업 확인필요 기준(매월 3개월/분기 6개월)
-- 2026-12-09: `list station`, `display alarms` (screen capture), 같은 명령 + `display holiday-table 1` 의 export fields / export data, export data 항목 목록, 점검 보고서 양식(코엑스 기준)
+- 2026-12-09: `list station`, `display alarms` (screen capture), 같은 명령 + `display holiday-table 1` 의 export fields / export data, export data 항목 목록, 점검 보고서 양식(한 사이트 기준)
 - 2026-12-11: 백업 파일 형식(xln_*.tar.gz, 그대로 사용), `list registered-ip-stations`, `status trunk 80` (screen capture, 전부 in-service, 마스킹본 samples/cm_sat/real 에 커밋), 백업 폴더 `ls -l /var/home/ftp/pub` (웹 Backup Now 화면 경로)
 - 2026-12-10: sunt 화면 스크린샷, sunt PuTTY 로그(SSH 5022, list station 4페이지·logoff), 사내 CM deploy 매뉴얼의 install_vm.py 수정 코드, 셸 점검 명령 출력·tlscertmanage·인증서 폴더/ID 파일 목록·openssl 출력
 - 더 필요 없음: ossi 터미널 화면(사내 CM 에 없음), 현장에서 고친 install_vm.py 전/후(매뉴얼로 대체)
