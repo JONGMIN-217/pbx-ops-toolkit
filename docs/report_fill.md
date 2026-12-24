@@ -31,6 +31,7 @@ pbx-report-fill --template 양식.xlsx --dry-run *.txt    # 바꿀 칸만 확인
 | `list configuration software` | list configuration software long | OK | 메모리·디스크 버전/번역 다름, 두 번째 사본 good 아님 → 비워 둠 |
 | `test license` | test 결과 화면 (TEST RESULTS, `LIC-ERR 1484 PASS`) | OK | PASS 아니면 비워 둠 + 화면 사유 |
 | `display errors`, `list history` | display alarms (사용자 기준 12-23: 알람에 이상 없으면 OK) | OK | 미해결 MAJOR 알람이 있으면 비워 둠 |
+| `chronyc sources` (NTP 행) | chronyc sources -v (CM·파일 서버 셸) | 동기화 중(`*`)인 서버가 있으면 OK | 없거나 최근 응답이 없으면 비워 둠 + 화면 사유 |
 | `display capacity` (License 3행) | display capacity | Status 칸의 `U ( ) A ( ) Limited ( )` 에 사용·가용·한도 | 한도 90% 이상이면 값은 넣고 화면에 경고 |
 
 License 3행은 Commend 가 모두 `#display capacity` 라 **설명(E) 칸**으로 구분한다.
@@ -39,6 +40,9 @@ License 3행은 Commend 가 모두 `#display capacity` 라 **설명(E) 칸**으�
 - `Logged-In ACD Agents` → `Logged-In ACD Agents`
 
 양식의 Limited 값(사이트별로 미리 적힌 숫자)과 실제 한도가 다르면 실제 값으로 바꾸고 화면에 알린다. U 칸에 이미 숫자가 있으면 건드리지 않는다.
+
+NTP 행은 CM 행과 파일 서버 행이 따로 있다. 파일 이름에 `파일서버` 또는 `file_server` 가 있으면 파일 서버 행, 없으면 CM 행에 넣는다.
+파일 서버 출력은 반드시 이 이름으로 저장한다. 형식은 chrony 공식 문서 기준이며 실샘플로는 아직 확인하지 않았다.
 
 G450 출력은 SSH 화면 텍스트(프롬프트 `호스트(super)# show ...` 포함)를 그대로 넣으면 된다. 파일 내용으로 자동 구분한다.
 
@@ -106,6 +110,9 @@ python -m pbx_ops.report_fill --site 사이트이름 --date 2026-12-22 출력파
 - 수동 칸이라도 Commend 의 명령과 이름이 같은 출력 파일이 있으면(자동 수집 파일 이름 규칙: `display errors` → `display_errors.txt`,
   셸 명령은 `shell_` 접두어 허용) 그 원본 앞부분 15줄을 근거로 보여 준다. 판정·자동 승인은 하지 않는다 (구분 칸 '수동(출력)').
   ASA 로 직접 저장할 때도 파일 이름을 명령 이름으로 하면 같은 효과.
+- `test …` 명령 행(SM·AES·CTI·CDR Link 등): 출력 파일 이름을 명령 이름으로 저장하면(`test_aes_link_1.txt`) 시험 결과를 읽어,
+  모두 PASS 면 OK 를 골라 둔 '확인필요'로 보여 준다. PASS 아님·읽지 못한 줄이 있으면 빈칸. 일괄 승인·CLI 자동 채우기에는 넣지 않는다.
+  화면 형식은 test license 실출력 기준이고, 다른 test 명령은 실샘플로 아직 확인하지 않았다.
 - [정상 항목 모두 승인] 은 '자동' 칸만 승인한다. 확인필요·수동 칸은 하나씩 고르고 승인.
 - 사이트를 고르고 [사이트에 등록] 을 누르면 그 양식이 등록되고, 이후 그 사이트는 등록 양식(지문 확인)을 쓴다.
 - 자동 수집 탭의 사이트 추가·수정 창에도 '점검 문서 양식' 줄이 있다: [양식 파일 선택…] / [등록 해제] → [저장] 때 반영.
