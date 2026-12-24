@@ -1,0 +1,74 @@
+"""`chronyc sources -v` 출력 읽기: NTP 동기화 상태 (점검내역 'NTP Sync Status' 행).
+
+chrony 공식 문서(chronyc 매뉴얼, sources)의 형식 기준. 사내 실샘플 확인 전(가상 샘플만).
+  MS Name/IP address         Stratum Poll Reach LastRx Last sample
+  ===============================================================================
+  ^* ntp1.example.net              2   6   377    23   -923us[ -924us] +/-   43ms
+M: ^ 서버, = 피어, # 직접 연결 시계
+S: * 지금 동기화 중, + 함께 사용, - 사용 가능, x 시각이 다른 서버와 다름, ~ 변동 큼, ? 사용 불가(응답 없음 등)
+
+판정: '*' 소스가 있고 응답(Reach)이 0 이 아니면 OK. 아니면 확인필요. 나머지 소스의 x·~·? 는 요약에 참고로만 적는다.
+"""
+
+from __future__ import annotations
+
+import re
+from collections import Counter
+
+COMMAND = "chronyc sources"
+
+_HEADER = re.compile(r"^\s*MS\s+Name/IP address\s+Stratum\s+Poll\s+Reach", re.I | re.M)
+_ROW = re.compile(r"^\s*(?P<mode>[\^=#])(?P<state>[*+\-x~?])\s+(?P<name>\S+)\s+(?P<stratum>\d+)\s+(?P<poll>-?\d+)\s+"
+                  r"(?P<reach>[0-7]{1,3})\s+(?P<last>\S+)\s+(?P<sample>\S.*?)\s*$")
+_ROW_START = re.compile(r"^\s*[\^=#][*+\-x~?]\s+\S", re.M)
+_NO_DAEMON = re.compile(r"^\s*506 Cannot talk to daemon", re.I | re.M)
+_FILE_SERVER = re.compile(r"file[\s_-]*server|파일[\s_-]*서버", re.I)
+_NOTES = {"?": "사용 불가", "x": "시각 불일치", "~": "변동 큼"}
+
+
+def parse(text: str) -> list[dict]:
+    rows = []
+    for line in text.splitlines():
+        if m := _ROW.match(line):
+            r = m.groupdict()
+            rows.append({"mode": r["mode"], "state": r["state"], "name": r["name"], "stratum": int(r["stratum"]),
+                         "reach": int(r["reach"], 8), "sample": " ".join(r["sample"].split())})
+    return rows
+
+
+def looks_like(text: str) -> bool:
+    """머리글이 있고, 소스 줄을 모두 읽을 수 있는 출력. 형식이 다르면 판정하지 않는다."""
+    if _NO_DAEMON.search(text):
+        return True
+    return bool(_HEADER.search(text)) and len(_ROW_START.findall(text)) == len(parse(text))
+
+
+def is_file_server(label: str) -> bool:
+    """파일 이름이나 양식 항목 글자가 파일 서버를 가리키는지."""
+    return bool(_FILE_SERVER.search(label))
+
+
+def judge(text: str) -> tuple[bool, str]:
+    """(동기화 여부, 한 줄 요약)."""
+    if _NO_DAEMON.search(text):
+        return False, "chronyd 가 응답하지 않음 (506 Cannot talk to daemon)"
+    rows = parse(text)
+    if not rows:
+        return False, "등록된 NTP 서버 없음"
+    selected = next((r for r in rows if r["state"] == "*"), None)
+    counts = Counter(_NOTES[r["state"]] for r in rows if r["state"] in _NOTES)
+    notes = "".join(f", {k} {v}개" for k, v in counts.items())
+    total = f"NTP 서버 {len(rows)}개{notes}"
+    if selected is None:
+        return False, f"동기화된 NTP 서버 없음 ({total})"
+    if selected["reach"] == 0:
+        return False, f"{selected['name']} 최근 응답 없음 (Reach 0, {total})"
+    return True, f"{selected['name']} 와 동기화 (Stratum {selected['stratum']}, {selected['sample']}, {total})"
+
+
+def item_summary(text: str, name: str = ""):
+    from ..cm_sat.summary import CHECK, OK, ItemSummary
+
+    ok, detail = judge(text)
+    item = "NTP 동기화 (파일 서버)" if is_file_server(name) else "NTP 동기화"
+    return ItemSummary(COMMAND, item, OK if ok else CHECK, len(parse(text)), 0 if ok else 1, detail)

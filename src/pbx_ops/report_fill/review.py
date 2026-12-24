@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from . import cti as cti_fill
 from . import vtm as vtm_fill
 from .fields import Field, STATUS_CHOICES
-from .fill import ITEM_RULES, MARKS, evaluate
+from .fill import ITEM_RULES, MARKS, evaluate, rule_rows
 from .guard import guarded_write
 from .planner import ReportPlan
 from .xlsx import Rich
@@ -116,16 +116,14 @@ def raw_evidence(commands: list[str], texts: list[tuple[str, str]]) -> list[str]
 def _main_evidence(plan: ReportPlan) -> dict[int, tuple[list[str], bool, bool]]:
     """점검내역 행 → (근거, 데이터 있음, 이상 있음)."""
     cells = plan.cells[plan.layout.sheet]
-    cmd_col = plan.layout.command_col
     out: dict[int, tuple[list[str], bool, bool]] = {}
     for rule in ITEM_RULES:
-        rows = [int(c[len(cmd_col):]) for c, v in cells.items()
-                if re.match(r"%s\d+$" % cmd_col, c) and rule.command_pattern.search(v)]
+        rows = rule_rows(cells, rule, plan.layout)
         if not rows:
             continue
         if rule.key == "capacity":
             continue  # 값 칸: 칸 주소가 들어간 확인 사항으로 근거를 붙임
-        res = evaluate(plan.result, rule, "OK", plan.g450_texts) if plan.result is not None else None
+        res = evaluate(plan.result, rule, "OK", plan.g450_texts, plan.ntp_texts) if plan.result is not None else None
         if res is None:
             continue
         ev = list(res.warnings) + ([res.remark] if res.remark else [])
@@ -198,7 +196,7 @@ def build(plan: ReportPlan, fields: list[Field], mark: str = "OK") -> list[Propo
                 p.category = CHECK
         if p.category == MANUAL and f.sheet == plan.layout.sheet and f.kind == "status":
             cmd_cell = plan.cells[f.sheet].get(f"{plan.layout.command_col}{re.sub(r'[A-Z]', '', f.coord)}", "")
-            raw = raw_evidence(commend_commands(cmd_cell), plan.texts)
+            raw = raw_evidence(commend_commands(cmd_cell), [t for t in plan.texts if t not in plan.ntp_texts])
             if raw:
                 p.evidence = raw + p.evidence
                 p.has_output = True
