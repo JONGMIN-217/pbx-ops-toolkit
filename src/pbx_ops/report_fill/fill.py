@@ -156,7 +156,7 @@ def evaluate(result: AnalysisResult, rule: ItemRule, mark: str = "OK",
 
         lic = license_records(parsed.records)
         if not lic:
-            return ItemResult(rule.key, None, "", ["test 결과에 LIC-ERR(test license) 줄이 없어 비워 둠"])
+            return None  # 다른 test 명령(test aes link 등) 결과만 있음
         bad = [r for r in lic if r["result"].upper() != "PASS"]
         text = ", ".join(f"{r['mtce']} {r['test_no']} {r['result']}" for r in lic)
         if bad:
