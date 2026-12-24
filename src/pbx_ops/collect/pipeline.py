@@ -15,6 +15,7 @@ from pathlib import Path
 
 from ..cm_sat.analyzer import analyze_texts
 from ..cm_sat.report import to_json, to_markdown
+from ..linux import chrony
 from ..textio import read_text_any
 from . import backup as backup_mod
 from . import certs as certs_mod
@@ -59,6 +60,13 @@ def backup_items(res: CollectResult, now: datetime, cycle: str = backup_mod.DEFA
     return out
 
 
+def ntp_files(res: CollectResult) -> list[Path]:
+    """수집한 셸 결과 중 읽을 수 있는 chronyc sources 출력."""
+    paths = [res.out_dir / f for r in res.results if r.kind == "shell" and r.ok and r.command.startswith(chrony.COMMAND)
+             for f in r.files]
+    return [p for p in paths if p.exists() and chrony.looks_like(p.read_text(encoding="utf-8"))]
+
+
 def run(res: CollectResult, analyze: bool = False, template: str | None = None,
         report_out: str | None = None, mark: str = "ok",
         cycle: str = backup_mod.DEFAULT_CYCLE) -> PipelineResult:
@@ -67,6 +75,8 @@ def run(res: CollectResult, analyze: bool = False, template: str | None = None,
     now = res.when or datetime.now()
     extra = [certs_mod.item_summary(res.certs, now)] if res.certs else []
     extra += backup_items(res, now, cycle)
+    ntp = ntp_files(res)
+    extra += [chrony.item_summary(p.read_text(encoding="utf-8"), p.name) for p in ntp]
     if not files and not (analyze and extra):
         if analyze or template:
             out.ok = False
@@ -94,7 +104,7 @@ def run(res: CollectResult, analyze: bool = False, template: str | None = None,
         argv = ["--template", template, "-o", str(dest), "--mark", mark]
         if res.when:
             argv += ["--date", res.when.strftime("%Y-%m-%d")]
-        code, text = _run(report_cli.main, argv + files)
+        code, text = _run(report_cli.main, argv + files + [str(p) for p in ntp])
         if code == 0 and dest.exists():
             out.report = dest
             filled = [ln for ln in text.splitlines() if _CELL.match(ln)]

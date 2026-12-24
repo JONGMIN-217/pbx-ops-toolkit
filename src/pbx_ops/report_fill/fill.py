@@ -13,10 +13,12 @@ from ..cm_sat.analyzer import AnalysisResult
 from ..cm_sat.models import Severity
 from ..cm_sat.rules import alarm_summary
 from ..cm_sat.summary import detail
+from ..linux import chrony
 from .xlsx import col_index
 
 
 G450_SOURCE = "g450"  # SAT 가 아닌 G450 CLI 출력(show system/mgc/faults)
+NTP_SOURCE = "chronyc"  # 셸 출력(chronyc sources -v)
 
 
 @dataclass
@@ -44,6 +46,9 @@ ITEM_RULES = [
     # '#display errors'·'#list history' 행: 알람에 이상(미해결 MAJOR)이 없으면 OK (사용자 12-23)
     ItemRule("errors", re.compile(r"display\s+errors", re.I), "display alarms"),
     ItemRule("history", re.compile(r"list\s+history", re.I), "display alarms"),
+    # '#chronyc sources -v' 는 CM 행과 파일 서버 행이 있어 항목 글자로 구분 (rule_rows)
+    ItemRule("ntp", re.compile(r"chronyc\s+sources", re.I), NTP_SOURCE),
+    ItemRule("ntp_file", re.compile(r"chronyc\s+sources", re.I), NTP_SOURCE),
     # System Occupancy 행은 채우지 않음 (사용자 12-21: 점유율은 패스). 정기점검 탭 요약만
 ]
 
@@ -53,10 +58,23 @@ class Layout:
     """시트 열 배치. 기본값은 정기점검 양식(점검내역 시트) 기준."""
 
     sheet: str = "점검내역"
+    item_col: str = "D"
     desc_col: str = "E"
     command_col: str = "F"
     status_col: str = "G"
     remark_col: str = "H"
+
+
+def rule_rows(cells: dict[str, str], rule: ItemRule, layout: Layout) -> list[int]:
+    """Commend 열 글자가 규칙과 맞는 행. NTP 는 항목·설명 칸으로 CM 행과 파일 서버 행을 나눈다."""
+    rows = [int(c[len(layout.command_col):]) for c, v in cells.items()
+            if re.fullmatch(layout.command_col + r"\d+", c) and rule.command_pattern.search(v)]
+    if rule.source == NTP_SOURCE:
+        def file_row(r: int) -> bool:
+            return chrony.is_file_server(cells.get(f"{layout.item_col}{r}", "") + " " + cells.get(f"{layout.desc_col}{r}", ""))
+
+        rows = [r for r in rows if file_row(r) == (rule.key == "ntp_file")]
+    return rows
 
 
 def _issues(result: AnalysisResult, command: str) -> list:
@@ -87,8 +105,19 @@ def evaluate_g450(texts: list[str], mark: str = "OK") -> ItemResult | None:
     return ItemResult("g450", None if bad else mark, remark, warns)
 
 
+def evaluate_ntp(key: str, texts: list[tuple[str, str]], mark: str = "OK") -> ItemResult | None:
+    """chronyc 출력 → NTP 행. 파일 이름에 file_server(파일서버)가 있으면 파일 서버, 아니면 CM 출력으로 본다."""
+    found = [(n, *chrony.judge(t)) for n, t in texts if chrony.is_file_server(n) == (key == "ntp_file")]
+    if not found:
+        return None
+    warns = [f"{n}: {d}" for n, ok, d in found if not ok]
+    remark = " / ".join(f"{n}: {d}" for n, ok, d in found if ok)
+    return ItemResult(key, None if warns else mark, remark, warns)
+
+
 def evaluate(result: AnalysisResult, rule: ItemRule, mark: str = "OK",
-             g450_texts: list[str] | None = None) -> ItemResult | None:
+             g450_texts: list[str] | None = None,
+             ntp_texts: list[tuple[str, str]] | None = None) -> ItemResult | None:
     """항목 판정. 해당 명령 출력이 없으면 None (칸을 건드리지 않음).
 
     현장 기준 (2026-12-09 확인)
@@ -99,6 +128,8 @@ def evaluate(result: AnalysisResult, rule: ItemRule, mark: str = "OK",
     """
     if rule.source == G450_SOURCE:
         return evaluate_g450(list(g450_texts or []), mark)
+    if rule.source == NTP_SOURCE:
+        return evaluate_ntp(rule.key, list(ntp_texts or []), mark)
     source = rule.source
     if source not in result.parsed and rule.alt_source in result.parsed:
         source = rule.alt_source  # 예: status trunk 없이 list trunk-group 만 넣은 경우
@@ -198,26 +229,20 @@ def _plan_capacity(cells: dict[str, str], rows: list[int], result: AnalysisResul
 
 def plan_updates(cells: dict[str, str], result: AnalysisResult, layout: Layout,
                  mark: str = "OK", with_remark: bool = False,
-                 g450_texts: list[str] | None = None) -> tuple[dict[str, str], list[str]]:
+                 g450_texts: list[str] | None = None,
+                 ntp_texts: list[tuple[str, str]] | None = None) -> tuple[dict[str, str], list[str]]:
     """바꿀 셀 목록과 화면용 확인 사항. 이미 값이 있는 칸은 건드리지 않는다.
 
-    g450_texts: G450 CLI 출력(show system/mgc/faults) 텍스트들. '#show faults' 행 판정에 씀."""
-    rows_by_rule: dict[str, list[int]] = {}
-    for coord, val in cells.items():
-        col = re.match(r"[A-Z]+", coord).group(0)
-        if col != layout.command_col:
-            continue
-        row = int(coord[len(col):])
-        for rule in ITEM_RULES:
-            if rule.command_pattern.search(val):
-                rows_by_rule.setdefault(rule.key, []).append(row)
+    g450_texts: G450 CLI 출력(show system/mgc/faults) 텍스트들. '#show faults' 행 판정에 씀.
+    ntp_texts: chronyc 출력 (파일 이름, 내용)들. NTP 행 판정에 씀."""
+    rows_by_rule = {rule.key: rule_rows(cells, rule, layout) for rule in ITEM_RULES}
     updates: dict[str, str] = {}
     warnings: list[str] = []
     for rule in ITEM_RULES:
         if rule.key == "capacity":
             _plan_capacity(cells, rows_by_rule.get(rule.key, []), result, layout, updates, warnings)
             continue
-        res = evaluate(result, rule, mark, g450_texts)
+        res = evaluate(result, rule, mark, g450_texts, ntp_texts)
         if res is None:
             continue
         rows = rows_by_rule.get(rule.key, [])

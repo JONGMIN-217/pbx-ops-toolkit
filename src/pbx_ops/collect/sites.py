@@ -18,7 +18,7 @@ from .config import ConfigError, SiteConfig, load_config, parse_config
 DEFAULT_SAT = ["list station", "display alarms", "list registered-ip-stations", "list trunk-group",
                "status media-gateways", "display holiday-table 1", "display capacity", "status health",
                "list configuration software long"]
-DEFAULT_SHELL = ["server", "statapp", "almdisplay", "tlscertmanage -l", "df -h", "ls -l /var/home/ftp/pub/"]
+DEFAULT_SHELL = ["server", "statapp", "almdisplay", "tlscertmanage -l", "df -h", "chronyc sources -v", "ls -l /var/home/ftp/pub/"]
 
 
 def default_dir() -> Path:
