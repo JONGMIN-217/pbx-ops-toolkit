@@ -7,6 +7,7 @@ from pbx_ops.collect.config import parse_config
 from pbx_ops.collect.runner import collect
 from pbx_ops.collect.transport import FakeTransport, ScriptedChannel
 
+TLS = "sudo -n /opt/ecs/sys/tlscertmanage -l"  # CM 별칭의 실제 경로
 # 사내 CM 의 tlscertmanage -l 출력 형식 (2026-12-10, 경로·issuer 만 있음)
 LIST_OUT = """
 The following CA certificates are installed in /etc/aaa/CA:
@@ -86,7 +87,7 @@ def test_id_dirs_and_ls_parse():
 def test_collect_runs_openssl_per_cert(tmp_path):
     cfg = parse_config("[site]\nname = lab\nhost = 192.0.2.10\nusername = inspector\n"
                        "[shell]\ncommands =\n    tlscertmanage -l\n")
-    shell = {"tlscertmanage -l": LIST_OUT}
+    shell = {TLS: LIST_OUT}
     shell.update({certs.ls_command(d): out for d, out in ID_LS.items()})
     ids = ["/etc/opt/ecs/certs/cm/ID/server.crt", "/etc/opt/ecs/certs/web443/ID/web.crt",
            "/etc/opt/ecs/certs/web443/ID/serverchain.crt"]
@@ -109,8 +110,28 @@ def test_real_cm_openssl_output():
     assert c.subject == "CN = System Manager CA, OU = MGMT, O = AVAYA"
 
 
+def test_unread_id_folder_is_not_ok(tmp_path):
+    """서버 인증서 폴더를 못 읽으면 나머지가 정상이어도 OK 가 아니다."""
+    now = datetime(2026, 12, 10)
+    cfg = parse_config("[site]\nname = lab\nhost = 192.0.2.10\nusername = inspector\n"
+                       "[shell]\ncommands =\n    tlscertmanage -l\n")
+    shell = _cert_shell(["Jan 1 00:00:00 2030"] * 7)
+    d = "/etc/opt/ecs/certs/web443/ID/"
+    denied = f"\n[stderr]\nls: cannot open directory '{d}': Permission denied\n"
+    for i, out in enumerate((denied, None)):
+        shell[certs.ls_command(d)] = out
+        if out is None:
+            del shell[certs.ls_command(d)]
+        res = collect(cfg, FakeTransport(ScriptedChannel("", {}), shell), tmp_path / str(i), now=now, log=lambda m: None)
+        item = certs.item_summary(res.certs, now)
+        assert item.status == "확인필요" and "읽기 실패 1개" in item.detail
+        again, _ = certs.parse_summary((res.out_dir / "cert_dates.txt").read_text(encoding="utf-8"))
+        assert any(c.path == d and c.error for c in again)
+    assert certs.item_summary([], now).status == "확인필요"
+
+
 def _cert_shell(dates):
-    shell = {"tlscertmanage -l": LIST_OUT}
+    shell = {TLS: LIST_OUT}
     shell.update({certs.ls_command(d): out for d, out in ID_LS.items()})
     ids = ["/etc/opt/ecs/certs/cm/ID/server.crt", "/etc/opt/ecs/certs/web443/ID/web.crt",
            "/etc/opt/ecs/certs/web443/ID/serverchain.crt"]

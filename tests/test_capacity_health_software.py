@@ -44,7 +44,7 @@ def test_health_parse_real():
     r = analyze_text(_read("status_health.txt"))
     p = r.parsed["status health"]
     assert p.records == [{"occ": 0, "logins": 1, "busy_trk": 0, "busy_stn": 0, "busy_oth": 0,
-                          "overload_entry": "", "overload_exit": ""}]
+                          "overload_entry": "", "overload_exit": "", "major": 0}]
     assert not p.unparsed and not r.findings
 
 

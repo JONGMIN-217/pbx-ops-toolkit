@@ -274,6 +274,9 @@ OCC_WARN = 80  # 프로세서 점유율(%) 이 이 값 이상이면 확인필요
 def check_health(records: list[dict], meta: dict) -> list[Finding]:
     out = []
     for r in records:
+        if r.get("major"):
+            out.append(Finding("status health", "시스템", "MAJOR 알람", str(r["major"]), Severity.CRITICAL,
+                               "MAJOR 알람: 현장 조치 대상 (display alarms)"))
         if r.get("occ") is not None and r["occ"] >= OCC_WARN:
             out.append(Finding("status health", "시스템", "점유율(OCC)", f"{r['occ']}%", Severity.NOTICE,
                                f"프로세서 점유율 {OCC_WARN}% 이상. 트래픽·list measurements occupancy 확인"))

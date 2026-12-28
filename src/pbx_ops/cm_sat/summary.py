@@ -132,6 +132,8 @@ def detail(command: str, records: list[dict], meta: dict | None = None) -> str:
     if command == "status health":
         r = records[0]
         text = f"점유율 {r['occ']}%" if r.get("occ") is not None else "점유율 -"
+        if r.get("major"):
+            text += f", MAJOR 알람 {r['major']}건 (현장 조치)"
         busy = [f"{label} {r[k]}" for k, label in (("busy_trk", "트렁크"), ("busy_stn", "내선"), ("busy_oth", "기타")) if r.get(k)]
         text += (", busy-out " + "·".join(busy) + " (참고)") if busy else ", busy-out 없음"
         cabs = (meta or {}).get("cabinets", [])
@@ -186,6 +188,9 @@ def item_summaries(result: AnalysisResult, extra: list[ItemSummary] | tuple = ()
         status = CHECK if issues else OK
         if command == "status trunk" and coverage(parsed.meta.get("groups", [])):
             status = CHECK  # 확인하지 않은 그룹이 있음 (문구는 detail 에)
+        missing = sum(1 for f in result.findings if f.command == "교차 점검" and f.value == "미등록")
+        if command == "list station" and missing:
+            text += f" — 미등록 IP 단말 {missing}개"
         if command == "list station" and any(f.value == "확인 안 됨" for f in result.findings):
             text += " — IP 단말 등록 여부 확인 안 됨 (list registered-ip-stations 없음)"
         if parsed.unparsed:

@@ -132,5 +132,6 @@ python -m pbx_ops.report_fill --site 사이트이름 --date 2026-12-22 출력파
 - 명령 실패, 빈 결과, 해석 못 한 줄이 있는 결과, 필요한 명령이 빠진 결과(G450 은 `show system`·`show mgc`·`show faults` 모두, AES·SM 은 `statapp`)는 **확인필요**. 점검 문서 칸은 비워 둠
 - 내선은 `list registered-ip-stations` 가 있어야 OK (IP 단말 등록 확인). 트렁크는 모든 그룹의 `status trunk` 가 있어야 OK
 - 미해결 MAJOR 알람이 있으면 알람 칸도 비워 둠. 해결 후 다시 수집
-- 정상 기준이 없는 명령(`list trunk-group`, `display holiday-table`, CM `server`·`statapp`·`almdisplay` 등)은 **판정 안 함**. 표에 한 줄로 나오고, 고르면 원문을 보여 줌
+- 정상 기준이 없는 명령(`list trunk-group`, `display holiday-table`, `uptime` 등)은 **판정 안 함**. 표에 한 줄로 나오고, 고르면 원문을 보여 줌
+- CM `server`(두 서버 하드웨어·프로세스 okay, 이중화 링크 up, MAJOR 없음), `statapp`(모두 UP, 역할 일치), `almdisplay`(MAJOR 없음)는 모두 읽혔을 때만 OK
 - 녹취 재기동·포트 칸은 값을 고르지 않고 근거만 보여 줌

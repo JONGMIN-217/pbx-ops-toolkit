@@ -24,7 +24,7 @@ _COUNTS = re.compile(r"(Major|Minor|Warning|Trunks|Stations|Links Down|Links Up|
 _META_KEYS = {"Major": "major", "Minor": "minor", "Warning": "warning", "Trunks": "busy_trunks",
               "Stations": "busy_stations", "Links Down": "links_down", "Links Up": "links_up",
               "# Logins": "logins"}
-_SKIP = re.compile(r"^\s*(BUSY-OUT SUMMARY|GATEWAY STATUS|Alarms\s+Alarms|MG\s+Mj\s+Mn)")
+_SKIP = re.compile(r"^\s*((ALARM SUMMARY\s+)?BUSY-OUT SUMMARY|GATEWAY STATUS|Alarms\s+Alarms|MG\s+Mj\s+Mn)")
 
 
 def parse(lines: list[str]) -> ParseResult:

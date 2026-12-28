@@ -99,6 +99,9 @@ def failed(output: str) -> str:
 
 _MARK = "__PBX_OPS__"
 _CM_PATH = 'PATH="$PATH:/opt/ecs/bin:/opt/ecs/sbin:/usr/sbin:/sbin"'
+# CM 에 별칭으로 등록된 명령 (사내 CM 확인 2026-12-28). 별칭은 화면 없는 접속에서 풀리지 않아 실제 경로로 실행한다.
+# -n: 비밀번호를 물어야 하면 기다리지 않고 실패한다.
+_ALIASES = {"tlscertmanage -l": "sudo -n /opt/ecs/sys/tlscertmanage -l"}
 _NO_COMMAND = re.compile(r"command not found|: not found\s*$", re.I | re.M)
 
 
@@ -113,12 +116,19 @@ def exec_command(transport: Transport, cmd: str, timeout: float) -> str:
 
     화면 없이 명령만 보내는 접속은 로그인 설정을 읽지 않아 server·statapp 의 경로가 안 잡힐 수 있다.
     그때만 CM 명령 폴더를 경로에 더해서, 그래도 없으면 로그인 셸로 다시 실행한다."""
+    if cmd in _ALIASES:
+        output = transport.exec(_ALIASES[cmd], timeout)
+        if output.split("[stderr]", 1)[0].strip():
+            return output
+        reason = next((ln.strip() for ln in output.splitlines() if ln.strip() and ln.strip() != "[stderr]"), "출력 없음")
+        raise CollectError(f"이 계정으로 실행하지 못함 ({reason})")
     output = transport.exec(cmd, timeout)
     missing = no_command(output)
     if not missing:
         return output
     body = f"{_CM_PATH}; echo {_MARK}; {cmd} 2>&1"  # 표시 앞의 로그인 배너와 오류 출력은 버린다
-    for retry in (body, f"TERM=vt100 timeout {max(int(timeout), 1)} bash -lc {shlex.quote(body)} </dev/null"):
+    login = f"TERM=vt100 timeout {max(int(timeout), 1)} bash -lc {shlex.quote(body)} </dev/null"
+    for retry in (body, login):
         got = transport.exec(retry, timeout)
         if _MARK not in got:
             continue

@@ -12,7 +12,8 @@ def test_build_view_rows_and_detail():
     assert [r[:3] for r in v.rows()] == [("내선", "list station", "확인필요"),
                                          ("IP 단말 등록", "list registered-ip-stations", "OK")]
     d = v.detail_text(0)
-    assert d.count("미등록") == 13 and "내선 5009" in d
+    summary, findings = d.split("미등록 IP 단말 13개", 1)
+    assert "미등록" not in summary and findings.count("미등록") == 13 and "내선 5009" in findings
     assert "이상 내역 없음" in v.detail_text(1)
     assert v.detail_text(9) == ""
     assert v.summary_line() == "항목 2개 중 확인필요 1개"

@@ -51,6 +51,12 @@ def ls_cert_files(directory: str, ls_output: str) -> list[str]:
     return [directory + name for name in _LS_FILE.findall(ls_output) if name not in SKIP_ID_FILES]
 
 
+def ls_error(ls_output: str) -> str:
+    """폴더를 읽지 못했다는 메시지 (없으면 빈칸). 폴더가 없는 저장소는 인증서가 없는 것이라 오류가 아니다."""
+    return next((ln.strip() for ln in ls_output.splitlines()
+                 if ln.startswith("ls:") and "No such file" not in ln), "")
+
+
 def date_command(path: str) -> str:
     return f"openssl x509 -noout -subject -enddate -in {path}"
 
@@ -141,6 +147,6 @@ def item_summary(certs: list[CertDate], now: datetime, warn_days: int = 90):
         parts.append(f"{warn_days}일 이내 {len(near)}개")
     if failed:
         parts.append(f"읽기 실패 {len(failed)}개")
-    issues = len(near) + len(failed)
+    issues = len(near) + len(failed) + (not certs)  # 읽은 인증서가 없으면 OK 가 아님
     return ItemSummary(LIST_COMMAND + " + openssl", "인증서", CHECK if issues else OK, len(certs), issues,
                        ", ".join(parts))
