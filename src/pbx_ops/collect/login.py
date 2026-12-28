@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 
-from .transport import Channel, CollectError
+from .transport import Channel, CollectError, Stopped
 
 PIN_PROMPT = re.compile(r"^\W*pin\s*:", re.I | re.M)
 _ESC = re.compile(r"\x1b(?:\[[0-9;?]*[@-~]|.)")
@@ -23,6 +23,8 @@ def wait_terminal_prompt(ch: Channel, terminal: re.Pattern, timeout: float, pin:
     """터미널 타입 질문까지 받은 내용. PIN 을 물으면 pin 을 보낸다."""
     try:
         buf = ch.read_until(lambda b: bool(terminal.search(b)) or _asks_pin(b), timeout)
+    except Stopped:
+        raise
     except CollectError as e:
         raise CollectError(f"터미널 타입 질문 대기: {e}") from e
     if terminal.search(buf):
@@ -32,6 +34,8 @@ def wait_terminal_prompt(ch: Channel, terminal: re.Pattern, timeout: float, pin:
     ch.send(pin + "\r")
     try:
         after = ch.read_until(lambda b: bool(terminal.search(b)) or _asks_pin(b), timeout)
+    except Stopped:
+        raise
     except CollectError as e:
         raise CollectError("PIN 입력 뒤 응답이 없거나 접속이 끊겼습니다. PIN 을 확인하세요: "
                            + str(e).replace(pin, "****")) from None

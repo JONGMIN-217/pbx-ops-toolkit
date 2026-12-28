@@ -1,5 +1,6 @@
 """paramiko 실제 경로 테스트: 로컬 가상 SSH 서버(가짜 CM)에 접속. paramiko 없으면 건너뜀."""
 
+import errno
 import socket
 import threading
 from datetime import datetime
@@ -202,3 +203,71 @@ def test_collect_sunt_over_real_ssh(fake_cm, tmp_path, monkeypatch):
     assert not res.failed, res.failed
     text = (res.out_dir / "list_station.txt").read_text(encoding="utf-8")
     assert "STATIONS" in text and "User 06" in text and text.count("Ext/") == 2
+
+
+def _closed_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def test_refused_port_is_tried_once(monkeypatch):
+    from pbx_ops.collect import transport as tr
+
+    calls, real = [], tr.open_socket
+    monkeypatch.setattr(tr, "open_socket", lambda *a: calls.append(a) or real(*a))
+    port = _closed_port()
+    t = ParamikoTransport("127.0.0.1", USER, PW, port, port, "accept-new", None, 5)
+    for _ in range(3):
+        with pytest.raises(CollectError, match="접속 거부"):
+            t.exec("df -h", 5)
+    assert len(calls) == 1
+
+
+def test_login_failure_is_not_repeated_on_other_port(fake_cm, monkeypatch):
+    from pbx_ops.collect import transport as tr
+
+    t = ParamikoTransport("127.0.0.1", USER, "wrong", fake_cm, fake_cm + 1, "accept-new", None, 5)
+    with pytest.raises(CollectError, match="로그인 실패"):
+        t.open_channel()
+    monkeypatch.setattr(tr, "open_socket", lambda *a: pytest.fail("다시 접속함"))
+    with pytest.raises(CollectError, match="로그인 실패"):
+        t.exec("df -h", 5)
+
+
+def test_timeout_message_points_to_address():
+    from pbx_ops.collect.transport import connect_reason
+
+    e = OSError(10060, "x")
+    assert "장비 주소부터 확인" in connect_reason(5022, e) and "5022" in connect_reason(5022, e)
+    assert "장비 주소부터 확인" in connect_reason(22, TimeoutError("timed out"))
+
+
+def test_stop_while_waiting_for_login():
+    """TCP 는 열리지만 SSH 응답이 없는 장비: 중지하면 바로 끝난다."""
+    import time
+
+    from pbx_ops.collect.transport import Stopped
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        s.listen(1)
+        stop = threading.Event()
+        t = ParamikoTransport("127.0.0.1", USER, PW, 1, s.getsockname()[1], "accept-new", None, 10, stop=stop)
+        threading.Timer(0.3, stop.set).start()
+        begin = time.monotonic()
+        with pytest.raises(Stopped):
+            t.exec("df -h", 10)
+        assert time.monotonic() - begin < 4
+
+
+def test_stop_while_connecting(monkeypatch):
+    from pbx_ops.collect import transport as tr
+
+    monkeypatch.setattr(tr.select, "select", lambda *a: ([], [], []))  # 응답 없는 주소
+    monkeypatch.setattr(tr.socket.socket, "connect_ex", lambda self, addr: errno.EINPROGRESS, raising=False)
+    left = iter([False, False, True])
+    with pytest.raises(tr.Stopped):
+        tr.open_socket("127.0.0.1", 9, 5, lambda: next(left))
+    with pytest.raises(TimeoutError):
+        tr.open_socket("127.0.0.1", 9, 0.05, lambda: False)

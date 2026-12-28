@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 from . import pipeline, trunks
+from .devices import Device, resolve_passwords
 from .config import ConfigError, load_config
 from .runner import collect, plan
 from .transport import CollectError, ParamikoTransport
@@ -26,12 +27,12 @@ def _confirm(msg: str) -> bool:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="pbx-ops collect", description="CM 조회 명령 자동 수집 (조회 명령만 허용)")
+    p = argparse.ArgumentParser(prog="pbx-ops collect", description="CM·G450·AES·SM·CTI·녹취 조회 명령 자동 수집 (조회 명령만 허용)")
     p.add_argument("--check-ssh", action="store_true", help="SSH 모듈(paramiko) 포함 여부만 확인")
     p.add_argument("--config", help="사이트 설정 파일(.ini). 점검 PC 에만 보관")
     p.add_argument("--out", default="out", help="저장 폴더 (기본 out → out/<사이트>/<날짜_시각>/)")
     p.add_argument("--dry-run", action="store_true", help="접속하지 않고 실행할 명령만 출력")
-    p.add_argument("--password-env", metavar="VAR", help="비밀번호를 읽을 환경변수 이름 (없으면 입력 받음)")
+    p.add_argument("--password-env", metavar="VAR", help="비밀번호를 읽을 환경변수 이름 (없으면 입력 받음). CM 외 장비는 VAR_<장비 이름>")
     p.add_argument("--pin-env", metavar="VAR", help="SAT PIN 을 읽을 환경변수 이름 (PIN 을 묻는 계정만)")
     p.add_argument("--known-hosts", help="호스트 키 저장 파일 (기본: 설정 파일 옆 known_hosts)")
     p.add_argument("--analyze", action="store_true", help="수집 후 SAT 결과를 분석해 저장 폴더에 analysis.md 저장")
@@ -88,6 +89,17 @@ def main(argv: list[str] | None = None) -> int:
         if cfg.sat_commands and not pin:
             pin = getpass.getpass("SAT PIN (묻지 않는 계정이면 Enter): ")
 
+    given = {}
+    for d in cfg.devices:
+        if args.password_env:
+            given[d.name] = os.environ.get(f"{args.password_env}_{d.name}", "")
+        else:
+            given[d.name] = getpass.getpass(f"{d.label} ({d.username}) 비밀번호 (같은 계정의 앞 장비와 같으면 Enter): ")
+    passwords, missing = resolve_passwords(cfg.username, password, cfg.devices, given)
+    if missing:
+        print("비밀번호가 없습니다: " + ", ".join(d.label for d in missing), file=sys.stderr)
+        return 2
+
     known = args.known_hosts or str(Path(args.config).resolve().parent / "known_hosts")
     try:
         transport = ParamikoTransport(cfg.host, cfg.username, password, cfg.port, cfg.shell_port,
@@ -98,14 +110,19 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         password = ""
 
-    res = collect(cfg, transport, args.out, pin=pin)
+    def connect(d: Device) -> ParamikoTransport:
+        return ParamikoTransport(d.host, d.username, passwords[d.name], d.port, d.port,
+                                 cfg.host_key, known, cfg.timeout, _confirm)
+
+    res = collect(cfg, transport, args.out, pin=pin, connect=connect)
     ok = len(res.results) - len(res.failed)
     print(f"\n저장: {res.out_dir}  (성공 {ok} / 실패 {len(res.failed)})")
-    for r in res.failed:
-        print(f"  실패 [{r.kind}] {r.command}: {r.error}")
+    for line in res.failure_lines():
+        print(f"  {line}")
     post_ok = True
     if args.analyze or args.template:
-        post = pipeline.run(res, args.analyze, args.template, args.report_out, args.mark, cfg.cycle)
+        post = pipeline.run(res, args.analyze, args.template, args.report_out, args.mark, cfg.cycle,
+                            cfg.astra_zero_ok)
         for m in post.messages:
             print(m)
         post_ok = post.ok

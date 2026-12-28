@@ -279,7 +279,10 @@ def test_pin_is_passed_and_cleared(tmp_path, monkeypatch):
     try:
         tab, got = app.collect, []
         monkeypatch.setattr(tab, "_worker", lambda *a: got.append(a))
-        tab.config.set("x.ini")
+        from pbx_ops.collect import sites
+
+        sites.save(sites.SiteForm(name="lab-1", host="192.0.2.10", username="u"), tab.sites_dir)
+        tab.refresh_sites("lab-1")
         tab.password.set("pw-test")
         tab.pin.set("739154")
         tab.start()
@@ -289,5 +292,119 @@ def test_pin_is_passed_and_cleared(tmp_path, monkeypatch):
             app.root.after(10)
         assert got[0][1] == "pw-test" and got[0][3] == "739154"
         assert tab.password.get() == "" and tab.pin.get() == ""
+    finally:
+        app.root.destroy()
+
+
+def _saved_run(root, site, stamp="20261228_0940", stopped=False):
+    """자동 수집이 남긴 것과 같은 폴더 (G450 성공 + AES 실패)."""
+    import json
+
+    d = root / site / stamp
+    d.mkdir(parents=True)
+    (d / "g450_gw1.txt").write_text((ROOT / "samples/g450/real/show_system_mgc_faults.txt").read_text(encoding="utf-8"),
+                                    encoding="utf-8")
+    (d / "manifest.json").write_text(json.dumps({
+        "site": site, "collected_at": f"{stamp[:4]}-{stamp[4:6]}-{stamp[6:8]}T09:40:00", "stopped": stopped,
+        "commands": [{"kind": "device", "device": "G450 gw1", "command": "show system", "ok": True,
+                      "files": ["g450_gw1.txt"], "error": ""},
+                     {"kind": "device", "device": "AES aes1", "command": "statapp", "ok": False,
+                      "files": [], "error": "로그인 실패"}]}), encoding="utf-8")
+    return d
+
+
+def test_inspect_loads_latest_collection_of_site(tmp_path, monkeypatch):
+    from pbx_ops.collect import sites
+
+    monkeypatch.setenv("APPDATA", str(tmp_path / "app"))
+    app = _app()
+    try:
+        tab, out = app.inspect, tmp_path / "out"
+        app.collect.outdir.set(str(out))
+        for n in ("site-a", "site-b"):
+            sites.save(sites.SiteForm(name=n, host="192.0.2.10", username="u", cycle="quarterly"), app.collect.sites_dir)
+        _saved_run(out, "site-a", "20261201_0940")
+        _saved_run(out, "site-a", "20261215_0940")
+        _saved_run(out, "site-a", "20261220_0940", stopped=True)  # 중지한 수집은 쓰지 않음
+        tab.pick_site("site-a")
+        assert [Path(f).parent.name for f in tab.files.files] == ["20261215_0940"]
+        assert tab.date.get() == "2026-12-15" and tab.cycle.get() == "분기"
+        rows = {r[0]: r for r in tab.table.rows()}
+        assert rows["G450 장비 (G450-002)"][2] == "OK"
+        assert rows["수집 실패 (AES aes1)"][2:] == ("확인필요", "로그인 실패")
+        # 다른 사이트로 바꾸면 앞 사이트 결과는 빠진다
+        tab.pick_site("site-b")
+        assert tab.files.files == [] and tab.table.rows() == [] and tab.run is None
+        # 직접 넣은 파일은 건드리지 않고, 자동으로 섞지도 않는다
+        mine = str(ROOT / "samples/cm_sat/real/status_trunk_80.txt")
+        tab.add_files([mine])
+        tab.pick_site("site-a")
+        assert tab.files.files == [mine] and tab.run is None
+    finally:
+        app.root.destroy()
+
+
+def test_collect_done_fills_inspect_tab(tmp_path, monkeypatch):
+    from pbx_ops.collect import runs, sites
+
+    monkeypatch.setenv("APPDATA", str(tmp_path / "app"))
+    app = _app()
+    try:
+        tab = app.collect
+        sites.save(sites.SiteForm(name="site-a", host="192.0.2.10", username="u"), tab.sites_dir)
+        tab._q.put(("done", "저장", runs.load(_saved_run(tmp_path, "site-a"))))
+        tab._poll()
+        assert app.nb.select() == str(app.inspect)
+        assert app.inspect.site.get() == "site-a" and app.inspect.date.get() == "2026-12-28"
+        # 중지한 수집은 정기점검 탭을 바꾸지 않는다
+        app.show(tab)
+        tab._q.put(("done", "중지함", runs.load(_saved_run(tmp_path, "site-a", "20261229_0940", stopped=True))))
+        tab._poll()
+        assert app.nb.select() == str(tab) and app.inspect.date.get() == "2026-12-28"
+        assert str(tab.stop_btn.cget("state")) == "disabled"
+    finally:
+        app.root.destroy()
+
+
+def test_site_dialog_devices_and_password_rows(tmp_path, monkeypatch):
+    from pbx_ops.collect import sites
+    from pbx_ops.gui.app import SiteDialog
+
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    asked = []
+    monkeypatch.setattr("pbx_ops.gui.app.messagebox.showinfo", lambda *a, **k: asked.append(a[1]))
+    app = _app()
+    try:
+        tab = app.collect
+        dlg = SiteDialog(tab, sites.SiteForm(name="lab-1", host="192.0.2.10", username="u"), on_save=tab._save_site)
+        ed = dlg.devices
+        ed.type.set("G450")
+        for k, v in (("name", "gw1"), ("host", "192.0.2.20"), ("username", "root-gw")):
+            ed.vars[k].set(v)
+        ed.put()
+        ed.type.set("AES")
+        for k, v in (("name", "aes1"), ("host", "192.0.2.30"), ("username", "u")):
+            ed.vars[k].set(v)
+        dlg.save()  # [넣기]를 안 눌러도 들어간다
+        devices = sites.load("lab-1", tab.sites_dir).devices
+        assert [(d.type, d.name, d.port) for d in devices] == [("g450", "gw1", 22), ("aes", "aes1", 22)]
+        assert list(tab.device_vars) == ["gw1", "aes1"] and "CM 외 장비 2대" in tab.site_note.cget("text")
+        # 계정이 다른 장비의 비밀번호가 비면 시작하지 않는다
+        got = []
+        monkeypatch.setattr(tab, "_worker", lambda *a: got.append(a))
+        tab.password.set("pw-test")
+        tab.start()
+        assert "G450 gw1" in asked[-1] and "AES" not in asked[-1] and not got
+        tab.device_vars["gw1"].set("gw-test")
+        tab.start()
+        assert str(tab.stop_btn.cget("state")) == "normal"
+        tab.stop()
+        assert tab._stop.is_set()
+        for _ in range(100):
+            if got:
+                break
+            app.root.after(10)
+        assert got[0][4] == {"gw1": "gw-test", "aes1": "pw-test"}
+        assert tab.device_vars["gw1"].get() == ""
     finally:
         app.root.destroy()

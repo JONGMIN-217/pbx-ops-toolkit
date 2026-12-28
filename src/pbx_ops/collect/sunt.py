@@ -13,13 +13,12 @@
 from __future__ import annotations
 
 import re
-import time
 from dataclasses import dataclass, field
 
 from . import safety
 from .login import wait_terminal_prompt
 from .screen import Screen
-from .transport import Channel, CollectError
+from .transport import Channel, CollectError, Stopped
 
 TERMINAL_PROMPT = re.compile(r"Terminal Type.*?:\s*\[\w+\]", re.S)
 COMMAND_PROMPT = re.compile(r"\x1b\[24;1H\x1b\[KCommand: ")
@@ -64,19 +63,14 @@ class SuntSession:
     def _read(self, done, what: str) -> str:
         try:
             return self.ch.read_until(done, self.timeout)
+        except Stopped:
+            raise
         except CollectError as e:
             raise CollectError(f"{what}: {e}") from e
 
     def _drain(self) -> str:
         """프롬프트 뒤에 바로 이어 오는 화면 지우기 등을 잠깐 더 받아 둔다."""
-        end = time.monotonic() + self.settle
-        out = ""
-        while time.monotonic() < end:
-            chunk = self.ch._recv(0.05)  # noqa: SLF001 - 같은 패키지 내부
-            if chunk:
-                out += chunk
-                end = time.monotonic() + self.settle
-        return out
+        return self.ch.drain(self.settle)
 
     def login(self) -> None:
         pin, self._pin = self._pin, ""
@@ -101,11 +95,13 @@ class SuntSession:
                 self.screen.feed(buf[: nxt.end()])
                 res.pages.append(self.screen.text(1, 22))
                 self.screen.feed(buf[nxt.end():])
-                if len(res.pages) >= self.max_pages:
+                if len(res.pages) >= self.max_pages or self.ch.stopped():
                     self.ch.send(self.cancel_key)
                     rest = self._read(lambda b: bool(COMMAND_PROMPT.search(b)), "취소 후 프롬프트 대기")
                     raw_all += rest
                     self.screen.feed(rest)
+                    if self.ch.stopped():
+                        raise Stopped()
                     res.message = f"페이지 상한({self.max_pages}) 도달로 중단"
                     break
                 self.ch.send(self.next_page_key)

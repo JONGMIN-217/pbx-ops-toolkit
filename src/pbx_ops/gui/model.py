@@ -11,14 +11,10 @@ from pathlib import Path
 
 from ..cm_sat.analyzer import AnalysisResult, analyze_texts
 from ..cm_sat.models import Finding
-from ..cm_sat.summary import ItemSummary, item_summaries
+from ..cm_sat.summary import CHECK, ItemSummary, item_summaries
 from ..cm_sat.trunk_groups import ordered
-from ..collect import backup
-from ..g450 import show as g450_show
-from ..linux import chrony
-from ..linux import resources as linux_res
-from ..astra import mprc as astra_mprc
-from ..aura import status as aura_status
+from .. import items
+from ..collect import backup, runs
 from ..textio import read_text_any
 
 COLUMNS = ("항목", "명령", "상태", "확인 내용")
@@ -63,9 +59,10 @@ class InspectionView:
 
 
 def build_view(paths: list[str], now: datetime | None = None,
-               cycle: str = backup.DEFAULT_CYCLE, astra_zero_ok=None) -> InspectionView:
+               cycle: str = backup.DEFAULT_CYCLE, astra_zero_ok=None, failures=()) -> InspectionView:
     """SAT 출력은 분석기로, 셸 결과 중 백업 폴더 목록(ls -l)은 '백업' 한 줄로,
-    G450 `show system`·`show mgc`·`show faults` 화면은 '게이트웨이 <이름>' 한 줄로."""
+    G450 `show system`·`show mgc`·`show faults` 화면은 '게이트웨이 <이름>' 한 줄로.
+    failures: 자동 수집에서 실패한 명령 (어디, 명령, 이유) → 빠진 줄 모르고 넘어가지 않게 확인필요 행으로."""
     view = InspectionView()
     texts, extra = [], []
     now = now or datetime.now()
@@ -75,20 +72,14 @@ def build_view(paths: list[str], now: datetime | None = None,
         except OSError as e:
             view.errors.append(f"{Path(p).name}: {e}")
             continue
-        if backup.looks_like_listing(text):
-            extra.append(backup.item_summary(text, now, cycle))
-        elif g450_show.looks_like_g450(text):
-            extra.append(g450_show.item_summary(text))
-        elif astra_mprc.looks_like(text):
-            extra.append(astra_mprc.item_summary(text, astra_zero_ok))
-        elif aura_status.looks_like(text):
-            extra.append(aura_status.item_summary(text))
-        elif linux_res.looks_like(text):
-            extra.append(linux_res.item_summary(text))
-        elif chrony.looks_like(text):
-            extra.append(chrony.item_summary(text, Path(p).name))
+        item = items.other_item(Path(p).name, text, now, cycle, astra_zero_ok)
+        if item:
+            extra.append(item)
         else:
             texts.append((Path(p).name, text))
+    for where, cmds, error in runs.group_failures(list(failures)):
+        name = cmds[0] if len(cmds) == 1 else f"{cmds[0]} 외 {len(cmds) - 1}개"
+        extra.append(ItemSummary(name, f"수집 실패 ({where})", CHECK, 0, len(cmds), error))
     if not texts and not extra:
         return view
     result = analyze_texts(texts)
