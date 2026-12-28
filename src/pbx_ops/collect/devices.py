@@ -50,6 +50,7 @@ PROFILES: dict[str, Profile] = {
     "vtm": Profile("녹취", (Group("vtm", _RESOURCES + ("last -F reboot", "ps -ef | grep -i sql", "ss -nlpt"),
                                 vtm.looks_like),)),
 }
+GATEWAY_LOGIN = "gateways"  # CM 에서 찾은 G450 들이 같이 쓰는 비밀번호의 이름 (장비 이름으로는 못 씀)
 ALLOWED = frozenset(c for p in PROFILES.values() for c in p.commands)
 
 
@@ -60,6 +61,7 @@ class Device:
     host: str
     username: str
     port: int = 22
+    login: str = ""  # 비밀번호를 찾는 이름 (빈칸이면 name). CM 에서 찾은 gateway 는 모두 GATEWAY_LOGIN
 
     @property
     def profile(self) -> Profile:

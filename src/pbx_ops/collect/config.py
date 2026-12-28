@@ -29,6 +29,10 @@ host = 192.0.2.20
 port = 22
 username = inspector
 
+[gateways]               ; CM 의 list media-gateway 에서 G450·G430 을 찾아 모두 수집 (안 쓰면 구역을 뺀다)
+username = inspector     ; gateway 공통 계정
+port = 22
+
 비밀번호는 설정 파일에 쓰지 않는다 (실행 시 입력 또는 환경변수).
 """
 
@@ -39,7 +43,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import backup, safety
-from .devices import PROFILES, Device
+from .devices import GATEWAY_LOGIN, PROFILES, Device
+from .gateways import COMMAND as GATEWAY_LIST
 
 HOST_KEY_MODES = ("ask", "accept-new", "strict")
 TERMINALS = ("sunt", "ossi")
@@ -68,6 +73,20 @@ class SiteConfig:
     cycle: str = "monthly"  # 점검 주기 (backup.CYCLES)
     astra_zero_ok: list[str] = field(default_factory=list)  # Astra CTI: 0(미기동)이어도 되는 프로세스
     devices: list[Device] = field(default_factory=list)  # CM 외 장비
+    gateway_user: str = ""  # 있으면 CM 에서 G450 을 찾아 이 계정으로 접속
+    gateway_port: int = 22
+
+    @property
+    def sat_plan(self) -> list[str]:
+        """실제로 실행할 SAT 명령 (gateway 찾기에 필요한 명령 포함)."""
+        need = self.gateway_user and GATEWAY_LIST not in (c.lower() for c in self.sat_commands)
+        return self.sat_commands + ([GATEWAY_LIST] if need else [])
+
+    @property
+    def logins(self) -> list[Device]:
+        """CM 외에 비밀번호가 필요한 곳 (gateway 공통 계정은 한 칸)."""
+        auto = [Device(GATEWAY_LOGIN, "g450", "", self.gateway_user)] if self.gateway_user else []
+        return auto + self.devices
 
 
 class ConfigError(ValueError):
@@ -98,6 +117,8 @@ def _devices(cp: configparser.ConfigParser) -> tuple[list[Device], list[str]]:
         d = Device(name, s.get("type", "").strip().lower(), s.get("host", "").strip(), s.get("username", "").strip())
         if not _name_ok(name):
             errors.append(f"장비 이름은 영문·숫자·-_ 만: '{name}'")
+        elif name.lower() == GATEWAY_LOGIN:
+            errors.append(f"'{GATEWAY_LOGIN}' 는 장비 이름으로 쓸 수 없습니다")
         elif name.lower() in {o.name.lower() for o in out}:
             errors.append(f"장비 이름이 겹칩니다: {name}")
         if d.type not in PROFILES:
@@ -158,9 +179,14 @@ def parse_config(text: str) -> SiteConfig:
         errors.append(f"[site] {e}")
     devices, device_errors = _devices(cp)
     errors += device_errors
+    gw = cp["gateways"] if cp.has_section("gateways") else {}
+    if gw and not gw.get("username", "").strip():
+        errors.append("[gateways] username 값이 필요합니다")
+    if "password" in gw:
+        errors.append("설정 파일에 password 를 쓰지 마세요 (실행 시 입력)")
     if errors:
         raise ConfigError("\n".join(errors))
-    if not sat_cmds and not shell_cmds and not devices:
+    if not sat_cmds and not shell_cmds and not devices and not gw:
         raise ConfigError("실행할 명령이 없습니다 ([sat] / [shell] commands)")
     try:
         return SiteConfig(
@@ -179,6 +205,8 @@ def parse_config(text: str) -> SiteConfig:
             cycle=cycle,
             astra_zero_ok=sorted(_words(cp.get("astra", "zero_ok", fallback=""))),
             devices=devices,
+            gateway_user=gw.get("username", "").strip(),
+            gateway_port=int(gw.get("port", "22")),
         )
     except ValueError as e:
         raise ConfigError(f"숫자 값 오류: {e}") from e

@@ -9,7 +9,7 @@ from datetime import datetime
 
 from .astra import mprc as astra_mprc
 from .aura import status as aura_status
-from .collect import backup, certs
+from .collect import backup, certs, gateways
 from .g450 import show as g450_show
 from .linux import chrony
 from .linux import resources as linux_res
@@ -20,6 +20,8 @@ def other_item(name: str, text: str, now: datetime, cycle: str = backup.DEFAULT_
     """name: 파일 이름 (어느 서버의 결과인지 구분하는 데만 씀)."""
     if backup.looks_like_listing(text):
         return backup.item_summary(text, now, cycle)
+    if gateways.looks_like(text):
+        return gateways.item_summary(text)
     if g450_show.looks_like_g450(text):
         return g450_show.item_summary(text)
     if astra_mprc.looks_like(text):

@@ -385,10 +385,14 @@ def test_site_dialog_devices_and_password_rows(tmp_path, monkeypatch):
         ed.type.set("AES")
         for k, v in (("name", "aes1"), ("host", "192.0.2.30"), ("username", "u")):
             ed.vars[k].set(v)
+        dlg.gateway_user.set("gwuser")
         dlg.save()  # [넣기]를 안 눌러도 들어간다
+        assert sites.load("lab-1", tab.sites_dir).gateway_user == "gwuser"
+        assert list(tab.device_vars)[0] == "gateways" and "G450 자동 찾기" in tab.site_note.cget("text")
+        tab.device_vars["gateways"].set("auto-test")
         devices = sites.load("lab-1", tab.sites_dir).devices
         assert [(d.type, d.name, d.port) for d in devices] == [("g450", "gw1", 22), ("aes", "aes1", 22)]
-        assert list(tab.device_vars) == ["gw1", "aes1"] and "CM 외 장비 2대" in tab.site_note.cget("text")
+        assert list(tab.device_vars) == ["gateways", "gw1", "aes1"] and "CM 외 장비 2대" in tab.site_note.cget("text")
         # 계정이 다른 장비의 비밀번호가 비면 시작하지 않는다
         got = []
         monkeypatch.setattr(tab, "_worker", lambda *a: got.append(a))
@@ -404,7 +408,7 @@ def test_site_dialog_devices_and_password_rows(tmp_path, monkeypatch):
             if got:
                 break
             app.root.after(10)
-        assert got[0][4] == {"gw1": "gw-test", "aes1": "pw-test"}
+        assert got[0][4] == {"gateways": "auto-test", "gw1": "gw-test", "aes1": "pw-test"}
         assert tab.device_vars["gw1"].get() == ""
     finally:
         app.root.destroy()

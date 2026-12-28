@@ -37,7 +37,7 @@ from ..collect.config import load_config
 from ..deploycheck import core as deploy
 from ..vmpatch import cli as vmpatch_cli
 from ..collect import backup, runs
-from ..collect.devices import Device, resolve_passwords
+from ..collect.devices import GATEWAY_LOGIN, Device, resolve_passwords
 from .device_editor import DeviceEditor
 from .model import COLUMNS, InspectionView, build_view
 from .review_dialog import ReviewDialog
@@ -635,6 +635,15 @@ class SiteDialog(tk.Toplevel):
         self.devices = DeviceEditor(box, form.devices)
         self.devices.grid(row=r, column=1, sticky="nsew", pady=(8, 2))
         r += 1
+        ttk.Label(box, text="G450 자동 찾기 계정").grid(row=r, column=0, sticky="w", pady=2)
+        grow = ttk.Frame(box)
+        grow.grid(row=r, column=1, sticky="we", pady=2)
+        self.gateway_user = tk.StringVar(value=form.gateway_user)
+        self.gateway_port = form.gateway_port
+        ttk.Entry(grow, textvariable=self.gateway_user, width=16).pack(side="left")
+        ttk.Label(grow, text="  CM 의 list media-gateway 에서 G450 을 찾아 모두 수집. 안 쓰면 빈칸",
+                  foreground="#666").pack(side="left")
+        r += 1
         ttk.Label(box, text="SAT 명령 (한 줄에 하나)").grid(row=r, column=0, sticky="nw", pady=(8, 2))
         self.sat = tk.Text(box, height=6, width=40)
         self.sat.insert("1.0", "\n".join(form.sat_commands))
@@ -660,7 +669,7 @@ class SiteDialog(tk.Toplevel):
         v = {k: var.get() for k, var in self.vars.items()}
         return sites.SiteForm(v["name"], v["host"], v["username"], v["port"], v["shell_port"],
                               lines(self.sat), lines(self.shell), backup.normalize_cycle(self.cycle.get()),
-                              self.astra_ok.get(), list(self.devices.devices))
+                              self.astra_ok.get(), list(self.devices.devices), self.gateway_user.get(), self.gateway_port)
 
     # ---- 점검 문서 양식 (등록 양식은 고치지 않음, 저장 버튼을 눌러야 반영)
     def _tpl_text(self) -> None:
@@ -714,6 +723,10 @@ class SiteDialog(tk.Toplevel):
             self.error.configure(text=err)
         else:
             self.destroy()
+
+
+def _login_label(d: Device) -> str:
+    return "G450 자동 찾기" if d.name == GATEWAY_LOGIN else d.label
 
 
 class CollectTab(ttk.Frame):
@@ -792,8 +805,9 @@ class CollectTab(ttk.Frame):
         self.config.set(str(path))
         try:
             cfg = sites.load(name, self.sites_dir)
-            self._show_devices(cfg.devices)
+            self._show_devices(cfg.logins)
             more = f"  ·  CM 외 장비 {len(cfg.devices)}대" if cfg.devices else ""
+            more += "  ·  G450 자동 찾기" if cfg.gateway_user else ""
             self.site_note.configure(text=f"{cfg.host}  ·  계정 {cfg.username}  ·  SAT 명령 {len(cfg.sat_commands)}개, "
                                           f"셸 명령 {len(cfg.shell_commands)}개{more}")
         except Exception as e:
@@ -808,7 +822,7 @@ class CollectTab(ttk.Frame):
             return
         for i, d in enumerate(devices):
             r, c = divmod(i, 2)
-            ttk.Label(self.dev_box, text=f"{d.label} ({d.username})").grid(row=r, column=c * 2, sticky="w", padx=(0, 6))
+            ttk.Label(self.dev_box, text=f"{_login_label(d)} ({d.username})").grid(row=r, column=c * 2, sticky="w", padx=(0, 6))
             ttk.Entry(self.dev_box, textvariable=self.device_vars[d.name], show="●", width=18).grid(
                 row=r, column=c * 2 + 1, sticky="w", padx=(0, 16), pady=1)
         ttk.Label(self.dev_box, text="앞 장비(CM 포함)와 계정·비밀번호가 같으면 빈칸으로 두세요", foreground="#666").grid(
@@ -820,7 +834,7 @@ class CollectTab(ttk.Frame):
             self.site.set("")
             self.config.set(p)
             try:
-                self._show_devices(load_config(p).devices)
+                self._show_devices(load_config(p).logins)
             except (sites.ConfigError, OSError) as e:
                 self._show_devices([])
                 self.site_note.configure(text=f"설정 오류: {e}")
@@ -899,10 +913,10 @@ class CollectTab(ttk.Frame):
         except (sites.ConfigError, OSError) as e:
             messagebox.showerror("자동 수집", f"설정 오류: {e}")
             return
-        passwords, missing = resolve_passwords(cfg.username, password, cfg.devices,
+        passwords, missing = resolve_passwords(cfg.username, password, cfg.logins,
                                                {n: v.get() for n, v in self.device_vars.items()})
         if missing:
-            messagebox.showinfo("자동 수집", "비밀번호를 입력해 주세요: " + ", ".join(d.label for d in missing))
+            messagebox.showinfo("자동 수집", "비밀번호를 입력해 주세요: " + ", ".join(_login_label(d) for d in missing))
             return
         pin = self.pin.get()
         self.password.set("")
@@ -937,7 +951,7 @@ class CollectTab(ttk.Frame):
             password = ""
 
             def connect(d: Device) -> ParamikoTransport:
-                return ParamikoTransport(d.host, d.username, passwords[d.name], d.port, d.port, cfg.host_key,
+                return ParamikoTransport(d.host, d.username, passwords[d.login or d.name], d.port, d.port, cfg.host_key,
                                          known, cfg.timeout, self._confirm_host_key, self._stop)
 
             res = collect(cfg, transport, outdir, log=lambda m: self._q.put(("log", m)), pin=pin,

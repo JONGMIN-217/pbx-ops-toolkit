@@ -82,6 +82,7 @@
 - (ivr_conf.ini 공휴일 부분은 후보C 보류로 요청 중단, 2026-12-16)
 
 ### 이미 받은 것 (다시 요청하지 않음)
+- 2026-12-28: `list media-gateway`(사내 CM, G450 1대). 마스킹본 사용자 확인 뒤 samples/cm_sat/real 에 저장
 - 2026-12-23: `test license`(정상 화면, 마스킹 없음). display errors·list history 는 샘플 대신 기준: 알람 이상 없으면 OK
 - 2026-12-18: `list measurements occupancy summary`(3페이지), CTI(Astra) `top`/`free`/`df`(호스트명 astra01·계정 cti 로 마스킹). 녹취(VTM)는 협력업체 시스템이라 사내 샘플 없음, 형식은 같음(사용자)
 - 2026-12-17: `display capacity`(14페이지), `status health`, `list configuration software long` (사내 CM, 마스킹할 곳 없음) → samples/cm_sat/real
@@ -106,6 +107,7 @@
 ## 실행 기록
 | 일시 (KST) | 백로그 | 내용 | PR |
 |---|---|---|---|
+| 2026-12-28 11:00 | 사용자 요청 | CM `list media-gateway` 로 G450·G430 주소를 찾아 show system·mgc·faults 자동 수집(collect/gateways.py), 정기점검 '게이트웨이 등록' 행. 실출력 형식 확인, 접속은 가상 장비로만 시험 | 별도 PR |
 | 2026-12-28 10:30 | 사용자 요청 | 자동 수집을 G450·AES·SM·Astra CTI·녹취까지 확대(collect/devices.py·shell.py), [중지] 버튼, 접속 실패는 포트마다 한 번만 시도, 정기점검 탭이 최근 수집 결과를 불러옴(collect/runs.py). CM 셸 df 가 CTI 시트 디스크로 들어갈 수 있던 문제 수정. 가상 장비로만 시험 | 별도 PR |
 | 2026-12-28 10:00 | 사용자 요청 | SAT(5022) PIN 입력: 자동 수집 탭 'SAT PIN' 칸, CLI 질문·`--pin-env`. 저장 안 함, 한 번만 보냄. 실장비 로그의 "Pin: " 순서로 구현 | 별도 PR |
 | 2026-12-28 09:20 | 사용자 답 | SM·AES·CTI 등은 test 를 하지 않고 `status aes link/cti/interface` 로 연결만 확인 → #51 의 "test 모두 PASS 면 OK 제안"을 빼고, AES·CTI 행에 status 출력 원본을 근거로 표시. 판정은 실샘플 대기. #50 머지 확인 | #51 |
