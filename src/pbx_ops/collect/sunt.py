@@ -6,6 +6,7 @@
     "press CANCEL to quit --  press NEXT PAGE to continue" → 다음 페이지 키
     명령이 끝나면 24행에 "Command: " 프롬프트를 다시 그림 (23행에 결과 메시지)
   display alarms 등은 결과 전에 조건 입력 화면이 나온다 → 기본값 그대로 제출 키 (2026-12-28 사내 CM 확인)
+  display·status 화면이 안내 없이 "Page 1 of 14" 로 멈춰 있으면 마지막 쪽까지 넘기고 취소 키로 나온다 (실장비 미확인)
   명령이 멈추면 취소 키로 "Command: " 프롬프트로 돌아온 뒤 다음 명령을 보낸다
   logoff → "Proceed With Logoff: [n]" → y
 
@@ -16,6 +17,7 @@
 from __future__ import annotations
 
 import re
+import time
 from dataclasses import dataclass, field
 
 from . import safety
@@ -27,12 +29,14 @@ TERMINAL_PROMPT = re.compile(r"Terminal Type.*?:\s*\[\w+\]", re.S)
 COMMAND_PROMPT = re.compile(r"\x1b\[24;1H\x1b\[KCommand: ")
 NEXT_PAGE_MSG = re.compile(r"press NEXT PAGE to continue")
 FORM = re.compile(r"options control which \w+ will be displayed", re.I)  # 조건 입력 화면
+PAGE_OF = re.compile(r"Page\s+(\d+)\s+of\s+(\d+)", re.I)
 LOGOFF_CONFIRM = re.compile(r"Proceed With Logoff")
 
 # PuTTY 기본(ESC[n~) 기능키 값 = 사용자가 실제로 페이지를 넘길 때 쓰는 키
 DEFAULT_NEXT_PAGE = "\x1b[18~"  # F7
 DEFAULT_CANCEL = "\x1b[11~"     # F1
 DEFAULT_SUBMIT = "\x1b[13~"     # F3
+PAGE_QUIET = 1.5    # 'Page 1 of 14' 화면이 다 그려졌다고 보는 조용한 시간
 RECOVER_WAIT = 5.0  # 취소 키를 보낸 뒤 프롬프트를 기다리는 시간
 
 
@@ -120,16 +124,46 @@ class SuntSession:
         self.ch.send(cmd + "\r")
         raw_all = ""
         submitted = False
+        page_no = 0  # 'Page n of m' 화면에서 저장한 쪽
+        seen, since = 0, time.monotonic()
+
+        def ended(b: str) -> bool:
+            return bool(NEXT_PAGE_MSG.search(b) or COMMAND_PROMPT.search(b))
+
+        def is_form(b: str) -> bool:
+            return not submitted and bool(FORM.search(readable(b)))
 
         def done(b: str) -> bool:
-            return bool(NEXT_PAGE_MSG.search(b) or COMMAND_PROMPT.search(b)
-                        or not submitted and FORM.search(readable(b)))
+            nonlocal seen, since
+            if ended(b) or is_form(b):
+                return True
+            if len(b) != seen:
+                seen, since = len(b), time.monotonic()
+            return bool(b) and time.monotonic() - since >= PAGE_QUIET and bool(page_no or PAGE_OF.search(readable(b)))
 
         while True:
+            seen, since = 0, time.monotonic()
             buf = self._read(done, f"{cmd} {'조건 화면 제출 뒤 ' if submitted else ''}응답 대기")
             buf += self._drain()
             raw_all += buf
-            if not (NEXT_PAGE_MSG.search(buf) or COMMAND_PROMPT.search(buf)):  # 조건 입력 화면
+            if not ended(buf) and not is_form(buf):  # 안내 없이 멈춘 'Page n of m' 화면
+                self.screen.feed(buf)
+                m = PAGE_OF.search(self.screen.text(1, 3))
+                if not m or int(m[1]) <= page_no:
+                    raise CollectError(f"{cmd}: {page_no}쪽 다음으로 넘어가지 않음")
+                page_no, last = int(m[1]), int(m[2])
+                res.pages.append(self.screen.text(1, 22))
+                if page_no < last and not self.ch.stopped():
+                    self.ch.send(self.next_page_key)
+                    continue
+                self.ch.send(self.cancel_key)
+                rest = self._read(lambda b: bool(COMMAND_PROMPT.search(b)), "마지막 쪽 뒤 프롬프트 대기") + self._drain()
+                raw_all += rest
+                self.screen.feed(rest)
+                if self.ch.stopped():
+                    raise Stopped()
+                break
+            if not ended(buf):  # 조건 입력 화면
                 rest = self.ch.drain(self.settle * 3)  # 화면을 다 그릴 때까지
                 raw_all += rest
                 self.screen.feed(buf + rest)

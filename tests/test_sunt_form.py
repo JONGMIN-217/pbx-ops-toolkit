@@ -8,12 +8,13 @@ from pbx_ops.collect.config import parse_config
 from pbx_ops.collect.runner import collect
 from pbx_ops.collect.sunt import SuntSession
 from pbx_ops.collect.transport import CollectError, FakeTransport, readable
-from sunt_fake import ESC, FORM, FakeSunt, FakeSuntChannel
+from sunt_fake import CLEAR_BODY, ESC, FORM, PROMPT, FakeSunt, FakeSuntChannel
 
 
 @pytest.fixture(autouse=True)
 def _fast(monkeypatch):
     monkeypatch.setattr(sunt, "RECOVER_WAIT", 0.2)
+    monkeypatch.setattr(sunt, "PAGE_QUIET", 0.05)
 
 
 def session(fake):
@@ -58,3 +59,41 @@ def test_readable_and_submit_key():
     base = "[site]\nname = a\nhost = h\nusername = u\n[sat]\n{}commands =\n    list station\n"
     assert parse_config(base.format("")).submit_key == FakeSunt.SUBMIT
     assert parse_config(base.format("submit_key = esc[25~\n")).submit_key == ESC + "[25~"
+
+
+class PagedDisplay(FakeSunt):
+    """display capacity 가 'Page n of 3' 만 보여 주고 멈추는 장비. 두 번째부터는 쪽 번호 숫자만 다시 그린다."""
+
+    page, frozen = 0, False
+
+    def feed(self, data):
+        if data == "display capacity\r":
+            self.sent.append(data)
+            self.page = 1
+            return f"{CLEAR_BODY}{ESC}[1;65HPage   1 of   3{ESC}[5;1Hrow-1"
+        if self.page and data == self.NEXT:
+            self.sent.append(data)
+            self.page += 0 if self.frozen else 1
+            return f"{CLEAR_BODY}{ESC}[1;72H{self.page}{ESC}[5;1Hrow-{self.page}"
+        if self.page and data == self.CANCEL:
+            self.sent.append(data)
+            self.page = 0
+            return PROMPT + CLEAR_BODY
+        return super().feed(data)
+
+
+def test_display_pages_without_prompt_are_all_read():
+    fake = PagedDisplay()
+    s = session(fake)
+    res = s.run("display capacity")
+    assert res.ok and [p.split("row-")[1][0] for p in res.pages] == ["1", "2", "3"]
+    assert fake.sent.count(FakeSunt.NEXT) == 2 and s.run("list station").ok
+
+
+def test_page_that_does_not_advance_is_a_failure():
+    fake = PagedDisplay()
+    fake.frozen = True
+    s = session(fake)
+    with pytest.raises(CollectError, match="넘어가지 않음"):
+        s.run("display capacity")
+    assert s.run("list station").ok

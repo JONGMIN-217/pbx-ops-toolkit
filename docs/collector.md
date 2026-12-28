@@ -123,6 +123,7 @@ pbx-ops.exe collect --config site.ini --analyze --template 양식.xlsx   REM 수
 - 24행에 `Command: ` 가 다시 그려지면 명령 끝. 23행 메시지("Command successfully completed", "... is an invalid entry" 등)로 성공/실패 판단
 - 페이지 상한(기본 200)을 넘으면 취소 키(F1)로 중단
 - `display alarms` 처럼 결과 전에 조건 입력 화면이 나오면 기본값 그대로 제출 키(F3) 전송
+- `Page 1 of 14` 처럼 안내 없이 멈춘 화면은 마지막 쪽까지 넘기고 취소 키(F1)로 나옴. 쪽이 넘어가지 않으면 실패로 표시 (실장비 미확인)
 - 명령이 응답 시간을 넘기면 취소 키(F1)로 프롬프트에 돌아온 뒤 다음 명령을 실행. 돌아오지 못하면 남은 명령은 보내지 않고 실패로 표시
 - 끝나면 `logoff` → "Proceed With Logoff" 에 `y`
 - 설정: `[sat] terminal = sunt`(기본), `next_page_key = esc[18~`(PuTTY 기본 F7), `cancel_key = esc[11~`(F1), `submit_key = esc[13~`(F3). ossi 를 지원하는 장비는 `terminal = ossi`
