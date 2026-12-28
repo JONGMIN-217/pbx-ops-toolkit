@@ -200,7 +200,7 @@ def test_sm_row_blank_when_sip_member_down(tpl):
 def test_partly_checked_needs_person(tpl):
     by = props(tpl, LIST, SIP1)
     for c in ("G39", "G52"):
-        assert (by[c].category, by[c].choice) == (review.CHECK, "OK")
+        assert (by[c].category, by[c].choice) == (review.CHECK, None)
         assert any("확인 안 한 그룹: 2" in e for e in by[c].evidence)
 
 

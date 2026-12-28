@@ -11,10 +11,10 @@ from pathlib import Path
 
 from ..cm_sat.analyzer import AnalysisResult, analyze_texts
 from ..cm_sat.models import Finding
-from ..cm_sat.summary import CHECK, ItemSummary, item_summaries
+from ..cm_sat.summary import CHECK, UNJUDGED, ItemSummary, item_summaries
 from ..cm_sat.trunk_groups import ordered
 from .. import items
-from ..collect import backup, runs
+from ..collect import backup, runs, shell
 from ..textio import read_text_any
 
 COLUMNS = ("항목", "명령", "상태", "확인 내용")
@@ -28,6 +28,7 @@ class InspectionView:
     notes: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)  # 읽지 못한 파일
     result: AnalysisResult | None = None
+    raw: dict[str, str] = field(default_factory=dict)  # 판정 안 한 항목 이름 → 원문
 
     def rows(self) -> list[tuple[str, str, str, str]]:
         return [(it.item, it.command, it.status, it.detail) for it in self.items]
@@ -42,6 +43,8 @@ class InspectionView:
             return ""
         it = self.items[index]
         lines = [f"[{it.status}] {it.item} ({it.command})", f"  {it.detail}", ""]
+        if it.item in self.raw:
+            return "\n".join(lines) + self.raw[it.item]
         found = self.findings_for(it.command)
         if not found:
             lines.append("이상 내역 없음" if it.status == "OK" else "상세 내역은 위 확인 내용을 참고하세요.")
@@ -54,8 +57,20 @@ class InspectionView:
         return "\n".join(lines)
 
     def summary_line(self) -> str:
-        bad = sum(1 for it in self.items if it.status != "OK")
-        return f"항목 {len(self.items)}개 중 확인필요 {bad}개" if self.items else "인식한 출력이 없습니다."
+        if not self.items:
+            return "인식한 출력이 없습니다."
+        bad, skipped = (sum(1 for it in self.items if it.status == s) for s in (CHECK, UNJUDGED))
+        return f"항목 {len(self.items)}개 중 확인필요 {bad}개" + (f", 판정 안 함 {skipped}개" if skipped else "")
+
+
+def _unjudged(name: str, text: str) -> ItemSummary:
+    """해석기가 없는 결과. 표에서 빠지면 확인한 것으로 오해하므로 한 줄로 보여 준다."""
+    missing = shell.no_command(text)
+    if missing:
+        return ItemSummary("-", f"수집 실패 ({name})", CHECK, 0, 1, missing)
+    if not text.strip():
+        return ItemSummary("-", f"빈 결과 ({name})", CHECK, 0, 1, "받은 내용이 없음")
+    return ItemSummary("-", name, UNJUDGED, 0, 0, "정상 여부를 판단하는 기능이 없는 결과, 아래 원문을 직접 확인")
 
 
 def build_view(paths: list[str], now: datetime | None = None,
@@ -75,14 +90,20 @@ def build_view(paths: list[str], now: datetime | None = None,
         item = items.other_item(Path(p).name, text, now, cycle, astra_zero_ok)
         if item:
             extra.append(item)
+        elif not analyze_texts([(Path(p).name, text)]).parsed:
+            row = _unjudged(Path(p).name, text)
+            view.raw[row.item] = text
+            extra.append(row)
         else:
             texts.append((Path(p).name, text))
+    if any(i.item == "인증서" for i in extra):  # 만료일까지 확인했으면 목록 원문은 따로 알리지 않는다
+        extra = [i for i in extra if not (i.status == UNJUDGED and "tlscertmanage" in i.item)]
     for where, cmds, error in runs.group_failures(list(failures)):
         name = cmds[0] if len(cmds) == 1 else f"{cmds[0]} 외 {len(cmds) - 1}개"
         extra.append(ItemSummary(name, f"수집 실패 ({where})", CHECK, 0, len(cmds), error))
     if not texts and not extra:
         return view
-    result = analyze_texts(texts)
+    result = analyze_texts(texts) if texts else AnalysisResult()
     view.result = result
     view.items = item_summaries(result, extra)
     view.findings = list(result.findings)

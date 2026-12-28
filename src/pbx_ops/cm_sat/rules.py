@@ -232,6 +232,15 @@ def check_unregistered(stations: list[dict], registered: list[dict]) -> list[Fin
     return out
 
 
+def check_registration_unknown(stations: list[dict]) -> list[Finding]:
+    """등록 목록이 없으면 IP 단말이 등록돼 있는지 알 수 없다 → 정상으로 보지 않는다."""
+    ip = [s for s in stations if s["port"].startswith("S") and not s["type"].upper().endswith("SIP")]
+    if not ip:
+        return []
+    return [Finding("교차 점검", f"IP 단말 {len(ip)}개", "IP 등록", "확인 안 됨", Severity.NOTICE,
+                    "list registered-ip-stations 결과가 없어 등록 여부를 확인하지 못함")]
+
+
 # ---------------------------------------------------------------- display capacity
 CAPACITY_WARN_RATIO = 0.9  # 한도의 90% 이상 쓰면 확인필요 (증설·라이선스 검토)
 

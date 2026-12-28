@@ -61,7 +61,7 @@ def plan(cells: dict[str, str], texts: list[str]) -> tuple[dict, list[str]]:
 def suggest(cells: dict[str, str], texts: list[str]) -> dict[str, tuple[str | None, list[str], bool]]:
     """승인 화면용: 재기동·DB·포트 칸 → (제안 값, 근거, 사람 판단 필요).
 
-    재기동은 '비정상' 여부를 출력만으로 알 수 없어 항상 작업자 확인. DB·포트는 떠 있으면 OK 제안."""
+    재기동·포트는 정상 여부를 출력만으로 알 수 없어 값을 고르지 않고 작업자가 판단한다. DB 는 프로세스가 떠 있으면 OK 제안."""
     out: dict[str, tuple[str | None, list[str], bool]] = {}
     if not texts:
         return out
@@ -78,7 +78,7 @@ def suggest(cells: dict[str, str], texts: list[str]) -> dict[str, tuple[str | No
         if word == "last" and "last" in cmds:
             boots = checks.parse_last_reboot(cmds["last"])
             ev = [f"재기동 {b['start']:%Y-%m-%d %H:%M}" + (" (지금 동작 중)" if b["running"] else "") for b in boots]
-            out[coord] = ("OK", ev or ["재기동 기록 없음(또는 형식 모름)"] + ["비정상 재기동인지 작업자가 판단"], True)
+            out[coord] = (None, ev or ["재기동 기록 없음(또는 형식 모름)"] + ["비정상 재기동인지 작업자가 판단"], True)
             if boots:
                 out[coord][1].append("비정상 재기동인지 작업자가 판단")
         elif word == "ps" and "ps" in cmds:
@@ -88,5 +88,5 @@ def suggest(cells: dict[str, str], texts: list[str]) -> dict[str, tuple[str | No
         elif word == "ss" and "ss" in cmds:
             ports = checks.parse_ss_listen(cmds["ss"])
             ev = [f"LISTEN {p['port']} {p['process']}".strip() for p in ports] or ["LISTEN 포트 없음"]
-            out[coord] = ("OK" if ports else None, ev, not ports)
+            out[coord] = (None, ev + (["필요한 포트가 모두 열려 있는지 작업자가 판단"] if ports else []), True)
     return out

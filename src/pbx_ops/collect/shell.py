@@ -8,9 +8,10 @@ G450 은 명령 한 번 실행(exec) 방식을 쓸 수 없고, 리눅스도 로�
 from __future__ import annotations
 
 import re
+import shlex
 
 from . import devices
-from .transport import Channel, CollectError, Stopped
+from .transport import Channel, CollectError, Stopped, Transport
 
 SETTLE = 0.5  # 로그인 배너가 다 나왔는지 기다리는 시간 (초)
 PAGER = re.compile(r"[^\r\n\x08\x1b]*(?:\bspace\b[^\r\n\x08\x1b]*\bcontinue\b|--\s*more\s*--)[^\r\n\x08\x1b]*", re.I)
@@ -94,6 +95,37 @@ def failed(output: str) -> str:
     """명령이 장비에 없을 때의 메시지 (없으면 빈칸)."""
     head = "\n".join(output.splitlines()[:3])
     return next((ln.strip() for ln in head.splitlines() if _NOT_FOUND.search(ln)), "")
+
+
+_MARK = "__PBX_OPS__"
+_CM_PATH = 'PATH="$PATH:/opt/ecs/bin:/opt/ecs/sbin:/usr/sbin:/sbin"'
+_NO_COMMAND = re.compile(r"command not found|: not found\s*$", re.I | re.M)
+
+
+def no_command(output: str) -> str:
+    """명령 자체를 찾지 못했다는 메시지 (없으면 빈칸)."""
+    lines = [ln.strip() for ln in output.splitlines() if ln.strip() and ln.strip() != "[stderr]"][:3]
+    return next((ln for ln in lines if _NO_COMMAND.search(ln)), "")
+
+
+def exec_command(transport: Transport, cmd: str, timeout: float) -> str:
+    """CM 셸 명령 하나를 실행한다 (cmd 는 허용 목록을 통과한 조회 명령).
+
+    화면 없이 명령만 보내는 접속은 로그인 설정을 읽지 않아 server·statapp 의 경로가 안 잡힐 수 있다.
+    그때만 CM 명령 폴더를 경로에 더해서, 그래도 없으면 로그인 셸로 다시 실행한다."""
+    output = transport.exec(cmd, timeout)
+    missing = no_command(output)
+    if not missing:
+        return output
+    body = f"{_CM_PATH}; echo {_MARK}; {cmd} 2>&1"  # 표시 앞의 로그인 배너와 오류 출력은 버린다
+    for retry in (body, f"TERM=vt100 timeout {max(int(timeout), 1)} bash -lc {shlex.quote(body)} </dev/null"):
+        got = transport.exec(retry, timeout)
+        if _MARK not in got:
+            continue
+        got = got.split(_MARK, 1)[1].split("\n[stderr]\n", 1)[0].lstrip("\r\n")
+        if not no_command(got):
+            return got
+    raise CollectError(f"장비에 없는 명령이거나 이 계정으로 실행할 수 없음 ({missing})")
 
 
 def screen_text(device: devices.Device, outputs: list[tuple[str, str]]) -> str:

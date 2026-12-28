@@ -119,7 +119,7 @@ def evaluate_ntp(key: str, texts: list[tuple[str, str]], mark: str = "OK") -> It
 
 
 def evaluate_sm_link(groups: list[GroupState] | None, mark: str = "OK") -> ItemResult | None:
-    """SIP 트렁크 그룹 상태 → SM Link 행. 일부 그룹만 확인했으면 표시는 넣되 확인 사항으로 알린다."""
+    """SIP 트렁크 그룹 상태 → SM Link 행. 일부 그룹만 확인했으면 비워 두고 확인 사항으로 알린다."""
     if groups is None:
         return ItemResult("sm_link", None, "", ["list trunk-group 출력이 없어 SIP 그룹을 구분하지 못함"])
     sip = [g for g in groups if g.type == SIP]
@@ -130,7 +130,7 @@ def evaluate_sm_link(groups: list[GroupState] | None, mark: str = "OK") -> ItemR
     if left := coverage(sip):
         warns.append(f"SIP {left}")
     remark = " / ".join(f"SIP 트렁크 그룹 {g.label}: {g.text()}" for g in sip if g.checked and g not in wrong)
-    return ItemResult("sm_link", None if wrong else mark, remark, warns)
+    return ItemResult("sm_link", None if warns else mark, remark, warns)
 
 
 def evaluate(result: AnalysisResult, rule: ItemRule, mark: str = "OK",
@@ -140,7 +140,8 @@ def evaluate(result: AnalysisResult, rule: ItemRule, mark: str = "OK",
 
     현장 기준 (2026-12-09 확인)
     - 알람: MAJOR 아닌 알람은 보고하지 않음. MAJOR 도 현장에서 해결하고 보고서에는 기재 안 함
-      → 알람 칸은 항상 표시(mark), MAJOR 가 있으면 화면에만 경고
+      → MAJOR 가 남아 있으면 칸을 비우고 화면에 경고, 해결 후 다시 수집하면 표시(mark)
+    - 확인한 정상만 표시한다 (사용자 2026-12-28): 못 읽은 줄이 있거나 일부 그룹만 확인했으면 비워 둔다
     - 그 외: 이상 없으면 표시(mark), 이상이 있으면 칸을 비워 두고 화면에 확인 사항 출력
     - '정상' 같은 글자 대신 OK 또는 체크 표시만 씀
     """
@@ -150,17 +151,22 @@ def evaluate(result: AnalysisResult, rule: ItemRule, mark: str = "OK",
         return evaluate_ntp(rule.key, list(ntp_texts or []), mark)
     source = rule.source
     if source not in result.parsed and rule.alt_source in result.parsed:
-        source = rule.alt_source  # 예: status trunk 없이 list trunk-group 만 넣은 경우
+        # 예: status trunk 없이 list trunk-group 만 있음 → 상태를 알 수 없어 표시하지 않는다
+        return ItemResult(rule.key, None, "", [f"{source} 결과가 없어 정상인지 확인하지 못함 ({rule.alt_source} 만 있음)"])
     parsed = result.parsed.get(source)
     if parsed is None:
         return None
 
+    if parsed.unparsed or not parsed.records:
+        why = f"해석 못 한 줄 {len(parsed.unparsed)}개" if parsed.unparsed else "읽은 항목 없음"
+        return ItemResult(rule.key, None, "", [f"{source}: {why} → 비워 둠, 원문 확인"])
+
     if rule.key == "alarms":
         major = [r for r in parsed.records if r["active"] and r["type"] == "MAJOR"]
-        warns = [f"MAJOR 알람 {r['maint']} @ {r['port'] or '-'} (발생 {r['alarmed']}): 현장에서 해결 후 작성" for r in major]
+        warns = [f"MAJOR 알람 {r['maint']} @ {r['port'] or '-'} (발생 {r['alarmed']}): 비워 둠, 현장에서 해결 후 다시 수집" for r in major]
         active = [r for r in parsed.records if r["active"]]
         remark = f"미해결 {len(active)}건: {alarm_summary(parsed.records)}" if active else ""
-        return ItemResult(rule.key, mark, remark, warns)
+        return ItemResult(rule.key, None if major else mark, remark, warns)
 
     if rule.key in ("errors", "history"):
         major = [r for r in parsed.records if r["active"] and r["type"] == "MAJOR"]
@@ -190,6 +196,8 @@ def evaluate(result: AnalysisResult, rule: ItemRule, mark: str = "OK",
     warns = [f"{f.target} {f.item}={f.value}: {f.reason}" for f in issues]
     if source == "status trunk" and (left := coverage(parsed.meta.get("groups", []))):
         warns.append(f"트렁크 {left}")
+
+        issues = issues or [left]
 
     remark = detail(source, parsed.records, parsed.meta) if rule.key in ("station", "trunk", "media_gw", "health", "software") else ""
     return ItemResult(rule.key, None if issues else mark, remark, warns)

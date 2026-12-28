@@ -2,6 +2,8 @@
 
 정기점검은 이상이 드물어서 '무엇을 봤고 이상 없었는지'가 이상 표만큼 중요하다 (사용자 확인 2026-12-09).
 상태 표시는 보고서 기준대로 '정상' 대신 OK, 이상이 있으면 '확인필요'.
+OK 는 결과를 모두 읽고 정상임을 확인한 항목에만 쓴다 (사용자 2026-12-28).
+일부라도 못 읽었으면 '확인필요', 정상 기준이 없는 명령은 '판정 안 함'.
 """
 
 from __future__ import annotations
@@ -14,6 +16,8 @@ from .trunk_groups import coverage
 
 OK = "OK"
 CHECK = "확인필요"
+UNJUDGED = "판정 안 함"
+NO_CRITERIA = ("list trunk-group", "display holiday-table")  # 설정 내용만 나오는 명령: 정상 기준이 없음
 
 ITEM_NAMES = {
     "list station": "내선",
@@ -42,7 +46,7 @@ CAPACITY_KEYS = [
 class ItemSummary:
     command: str
     item: str
-    status: str  # OK | 확인필요
+    status: str  # OK | 확인필요 | 판정 안 함
     count: int  # 확인한 레코드 수
     issues: int  # 주의 이상 건수 (알람은 미해결 MAJOR 수)
     detail: str
@@ -178,6 +182,17 @@ def item_summaries(result: AnalysisResult, extra: list[ItemSummary] | tuple = ()
             out.append(ItemSummary(command, ITEM_NAMES.get(command, command), CHECK, 0, 0,
                                    f"해석한 항목 없음 (해석 못 한 줄 {len(parsed.unparsed)}개, 출력 형식 확인)"))
             continue
-        out.append(ItemSummary(command, ITEM_NAMES.get(command, command), CHECK if issues else OK,
-                               len(recs), issues, detail(command, recs, parsed.meta)))
+        text = detail(command, recs, parsed.meta)
+        status = CHECK if issues else OK
+        if command == "status trunk" and coverage(parsed.meta.get("groups", [])):
+            status = CHECK  # 확인하지 않은 그룹이 있음 (문구는 detail 에)
+        if command == "list station" and any(f.value == "확인 안 됨" for f in result.findings):
+            text += " — IP 단말 등록 여부 확인 안 됨 (list registered-ip-stations 없음)"
+        if parsed.unparsed:
+            status, issues = CHECK, issues + len(parsed.unparsed)
+            text += f" — 해석 못 한 줄 {len(parsed.unparsed)}개, 원문 확인"
+        elif command in NO_CRITERIA and not issues:
+            status = UNJUDGED
+            text += " — 정상 기준이 없는 명령, 직접 확인"
+        out.append(ItemSummary(command, ITEM_NAMES.get(command, command), status, len(recs), issues, text))
     return out + list(extra)

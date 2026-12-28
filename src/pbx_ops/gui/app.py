@@ -23,6 +23,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from .. import __version__, version_label
 # PyInstaller 가 찾을 수 있게 정적 import
+from ..cm_sat.summary import CHECK, UNJUDGED
 from ..cm_sat import cli as sat_cli
 from ..holiday import builtin as holiday_builtin
 from ..holiday import cli as holiday_cli
@@ -230,6 +231,7 @@ class ResultTable(ttk.Frame):
             self.tree.column(col, width=w, anchor="center" if col == "상태" else "w", stretch=col == "확인 내용")
         self.tree.tag_configure("bad", foreground="#c62828")
         self.tree.tag_configure("good", foreground="#1a7f37")
+        self.tree.tag_configure("skip", foreground="#9a6700")
         ys = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=ys.set)
         self.tree.grid(row=0, column=0, sticky="nsew")
@@ -242,7 +244,7 @@ class ResultTable(ttk.Frame):
     def set_rows(self, rows) -> None:
         self.tree.delete(*self.tree.get_children())
         for i, row in enumerate(rows):
-            self.tree.insert("", "end", iid=str(i), values=row, tags=("good" if row[2] == "OK" else "bad",))
+            self.tree.insert("", "end", iid=str(i), values=row, tags=({"OK": "good", UNJUDGED: "skip"}.get(row[2], "bad"),))
 
     def rows(self) -> list[tuple]:
         return [tuple(self.tree.item(i, "values")) for i in self.tree.get_children()]
@@ -448,7 +450,8 @@ class InspectTab(ttk.Frame):
             self.view = InspectionView(errors=[f"분석 오류: {type(e).__name__}: {e}"])
         self.table.set_rows(self.view.rows())
         extra = self.view.errors + [f"참고: {n}" for n in self.view.notes]
-        first_bad = next((i for i, it in enumerate(self.view.items) if it.status != "OK"), 0 if self.view.items else -1)
+        order = [it.status for it in self.view.items]
+        first_bad = next((order.index(s) for s in (CHECK, UNJUDGED) if s in order), 0 if order else -1)
         if first_bad >= 0:
             self.table.select(first_bad)
             self.show_detail(first_bad)

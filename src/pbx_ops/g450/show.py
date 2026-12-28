@@ -103,7 +103,7 @@ def parse_mgc(text: str) -> dict:
 
 def parse_faults(text: str) -> dict:
     """show faults: faults[](활성 고장 줄), indications[](알람 표시 줄), led('on'/'off'/'')."""
-    d: dict = {"faults": [], "indications": [], "led": ""}
+    d: dict = {"faults": [], "indications": [], "led": "", "read": False}  # read: 고장 목록 화면을 읽었는지
     section = None
     for raw in text.replace("\r", "").splitlines():
         line = raw.strip()
@@ -111,6 +111,7 @@ def parse_faults(text: str) -> dict:
             continue
         if line.startswith("CURRENTLY ACTIVE FAULTS"):
             section = "faults"
+            d["read"] = True
             continue
         if line.startswith("Current Alarm Indications"):
             section = "indications"
@@ -192,6 +193,11 @@ def _mgc_parts(mgc: dict, problems: list[str]) -> list[str]:
 
 
 def _fault_parts(faults: dict, problems: list[str]) -> list[str]:
+    if not faults["read"]:
+        problems.append("show faults 결과를 읽지 못함")
+        return []
+    if not faults["led"]:
+        problems.append("ALM LED 상태를 읽지 못함")
     if faults["faults"]:
         problems.append(f"활성 고장 {len(faults['faults'])}건: " + "; ".join(faults["faults"][:3]))
     if faults["led"] == "on":
@@ -212,6 +218,8 @@ def item_summary(text: str):
         info = parse_show_system(cmds["show system"])
         model = info.get("Model", model)
         parts += _system_parts(info, problems)
+        if "FAN Tray" not in info:
+            problems.append("show system 의 FAN 상태를 읽지 못함")
     if "show mgc" in cmds:
         parts += _mgc_parts(parse_mgc(cmds["show mgc"]), problems)
     if "show faults" in cmds:
@@ -220,6 +228,9 @@ def item_summary(text: str):
             parts.remove("FAN 정상")  # FAN Tray 는 꽂혀 있어도 고장일 수 있음
         parts += _fault_parts(faults, problems)
     used = [c for c in ("show system", "show mgc", "show faults") if c in cmds]
+    missing = [c for c in ("show system", "show mgc", "show faults") if c not in cmds]
+    if missing:
+        problems.append(", ".join(missing) + " 결과 없음")
     command = "show " + "/".join(c.split()[1] for c in used) if used else COMMAND
     label = f"{model} 장비 ({host})" if host else f"{model} 장비"
     detail = ", ".join(parts)
