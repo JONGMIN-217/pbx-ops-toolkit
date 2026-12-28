@@ -125,6 +125,7 @@ pbx-ops.exe collect --config site.ini --analyze --template 양식.xlsx   REM 수
 - 페이지 상한(기본 200)을 넘으면 취소 키(F1)로 중단
 - `display alarms` 처럼 결과 전에 조건 입력 화면이 나오면 기본값 그대로 제출 키(F3) 전송
 - `Page 1 of 14` 처럼 안내 없이 멈춘 화면은 마지막 쪽까지 넘기고 취소 키(F1)로 나옴. 쪽이 넘어가지 않으면 실패로 표시 (실장비 미확인)
+- display alarms 결과의 마지막 쪽("... complete, or PREV PAGE for previous page")은 저장하고 취소 키(F1)로 나옴
 - 명령이 오류로 끝나면 친 글자가 명령줄에 남으므로 취소 키(F1)로 지우고 다음 명령을 보냄
 - `long` 을 받지 않는 CM 이면 `long` 을 빼고 한 번 더 실행
 - 응답이 끊긴 명령에서 받은 원문은 `<명령>_failed.sunt.log` 로 저장 (원인 확인용)

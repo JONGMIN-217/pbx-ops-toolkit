@@ -2,7 +2,7 @@
 
   pbx-ops-gui.exe 더블클릭, 또는  python -m pbx_ops.gui
 
-탭: 정기점검 / holiday-table / 자동 수집 / VM 배포(스크립트 수정 + 배포 전 검사).
+탭: 자동 수집 / 정기점검 / holiday-table / VM 배포(스크립트 수정 + 배포 전 검사).
 기능은 기존 명령(sat, holiday, report, collect, vmpatch)을 그대로 호출하고 화면만 씌운다.
 파일 끌어다 놓기는 tkinterdnd2 가 있을 때만 (exe 에는 포함). 없으면 [파일 선택] 버튼만.
 """
@@ -1160,8 +1160,8 @@ class App:
         self.collect = CollectTab(self.nb, self)
         self.vmdeploy = VmDeployTab(self.nb, self)
         self.vmpatch = self.vmdeploy.patch
-        for tab, name in ((self.inspect, "정기점검"), (self.holiday, "holiday-table"),
-                          (self.collect, "자동 수집"), (self.vmdeploy, "VM 배포")):
+        for tab, name in ((self.collect, "자동 수집"), (self.inspect, "정기점검"),
+                          (self.holiday, "holiday-table"), (self.vmdeploy, "VM 배포")):
             self.nb.add(tab, text=f"  {name}  ")
         self._status = ttk.Label(self.root, text="준비", anchor="w", relief="sunken", padding=(6, 2))
         self._status.pack(fill="x", side="bottom")

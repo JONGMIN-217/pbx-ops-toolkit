@@ -31,6 +31,8 @@ COMMAND_PROMPT = re.compile(r"\x1b\[24;1H\x1b\[KCommand: ")
 _GAP = r"(?:\s|\x1b\[[0-9;]*[A-Za-z])+"
 # list 명령: "press NEXT PAGE to continue" / display alarms 결과: "... CANCEL to abort or NEXT PAGE for next page"
 NEXT_PAGE_MSG = re.compile(_GAP.join(("NEXT", "PAGE", "(?:to", "continue|for", "next", "page)")))
+# display alarms 결과의 마지막 쪽: "... complete, or PREV PAGE for previous page" (프롬프트 없이 멈춤)
+LAST_PAGE_MSG = re.compile(r"\bcomplete\b", re.I)
 NO_LONG = re.compile(r'"long" is an invalid', re.I)
 FORM = re.compile(r"options control which \w+ will be displayed", re.I)  # 조건 입력 화면
 PAGE_OF = re.compile(r"Page\s+(\d+)\s+of\s+(\d+)", re.I)
@@ -165,9 +167,21 @@ class SuntSession:
         def is_form(b: str) -> bool:
             return not submitted and bool(FORM.search(readable(b)))
 
+        def is_last(b: str) -> bool:
+            return submitted and bool(LAST_PAGE_MSG.search(readable(b)))
+
+        def leave(what: str) -> str:
+            """취소 키로 화면에서 나와 프롬프트까지 읽는다."""
+            self.ch.send(self.cancel_key)
+            rest = self._read(lambda b: bool(COMMAND_PROMPT.search(b)), what) + self._drain()
+            self.screen.feed(rest)
+            if self.ch.stopped():
+                raise Stopped()
+            return rest
+
         def done(b: str) -> bool:
             nonlocal seen, since
-            if ended(b) or is_form(b):
+            if ended(b) or is_form(b) or is_last(b):
                 return True
             if len(b) != seen:
                 seen, since = len(b), time.monotonic()
@@ -179,6 +193,11 @@ class SuntSession:
             buf += self._drain()
             raw_all += buf
             self.received = raw_all
+            if not ended(buf) and is_last(buf):
+                self.screen.feed(buf)
+                res.pages.append(self.screen.text(1, 22))
+                raw_all += leave("마지막 쪽 뒤 프롬프트 대기")
+                break
             if not ended(buf) and not is_form(buf):  # 안내 없이 멈춘 'Page n of m' 화면
                 self.screen.feed(buf)
                 m = PAGE_OF.search(self.screen.text(1, 3))
@@ -189,12 +208,7 @@ class SuntSession:
                 if page_no < last and not self.ch.stopped():
                     self.ch.send(self.next_page_key)
                     continue
-                self.ch.send(self.cancel_key)
-                rest = self._read(lambda b: bool(COMMAND_PROMPT.search(b)), "마지막 쪽 뒤 프롬프트 대기") + self._drain()
-                raw_all += rest
-                self.screen.feed(rest)
-                if self.ch.stopped():
-                    raise Stopped()
+                raw_all += leave("마지막 쪽 뒤 프롬프트 대기")
                 break
             if not ended(buf):  # 조건 입력 화면
                 rest = self.ch.drain(self.settle * 3)  # 화면을 다 그릴 때까지

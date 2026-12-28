@@ -104,13 +104,16 @@ class RealCm(FakeSunt):
     """2026-12-28 사내 CM 의 동작: 알람 결과의 페이지 안내 문구가 다르고, 오류 뒤 친 글자가 명령줄에 남는다."""
 
     alarm_pages = 3
-    ends_with_prompt = redraws = True
+    ends, redraws = "complete", True
     left, page = "", 0
 
     def _alarm_page(self):
         n = min(self.page, self.alarm_pages)
         body = f"{CLEAR_BODY}{ESC}[3;34HALARM REPORT{ESC}[8;1HS00005{n}   DIG-IP-S  n 501{n}"
-        if self.ends_with_prompt and n == self.alarm_pages:
+        if self.ends == "complete" and n == self.alarm_pages:  # 사내 CM: 프롬프트 없이 멈춤
+            return (f"{body}{ESC}7{ESC}[23;0H{ESC}[0;7mpress CANCEL to quit, SUBMIT when complete, or PREV PAGE for "
+                    f"previous page{ESC}[0m{ESC}8")
+        if self.ends == "prompt" and n == self.alarm_pages:
             self.page = 0
             return f"{body}{ESC}7{ESC}[23;0H{ESC}[0;7mCommand successfully completed{ESC}[0m{ESC}8{PROMPT}"
         return f"{body}{ESC}7{ESC}[23;0H{ESC}[0;7mpress CANCEL to abort or NEXT PAGE for next page{ESC}[0m{ESC}8"
@@ -143,12 +146,13 @@ class RealCm(FakeSunt):
         return super().feed(data)
 
 
-@pytest.mark.parametrize("ends", [True, False])
+@pytest.mark.parametrize("ends", ["complete", "prompt", "same"])
 def test_alarm_report_pages(ends):
     fake = RealCm()
-    fake.ends_with_prompt = ends  # False: 마지막 쪽에서도 같은 안내가 나오면 취소로 나온다
+    fake.ends = ends  # same: 마지막 쪽에서도 같은 안내가 나오면 취소로 나온다
     s = session(fake)
     res = s.run("display alarms")
+    assert fake.sent.count(FakeSunt.NEXT) == (3 if ends == "same" else 2)
     assert res.ok and [p.split("S00005")[1][0] for p in res.pages] == ["1", "2", "3"]
     assert s.run("list station").ok
 
