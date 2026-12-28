@@ -7,6 +7,7 @@ Transport: open_channel() (SAT 포트), exec(cmd) (셸 포트), close()
 from __future__ import annotations
 
 import errno
+import re
 import select
 import socket
 import threading
@@ -112,7 +113,7 @@ class Channel:
                 out, self._buf = self._buf, ""
                 if stopping:
                     raise Stopped()
-                raise CollectError(f"응답 대기 시간 초과 ({timeout:.0f}초). 받은 내용 끝부분: {out[-200:]!r}")
+                raise CollectError(f"응답 대기 시간 초과 ({timeout:.0f}초). 받은 내용 끝부분: '{readable(out)[-120:]}'")
             chunk = self._recv(min(left, 0.5))
             if chunk:
                 self._buf += chunk
@@ -129,6 +130,14 @@ class Channel:
                 out += chunk
                 end = time.monotonic() + settle
         return out
+
+
+_ESC = re.compile(r"\x1b(?:\[[0-9;?<]*[@-~]|.)")
+
+
+def readable(raw: str) -> str:
+    """제어 문자를 빼고 빈칸을 하나로 줄인 글자 (오류 문구·화면 종류 확인용)."""
+    return " ".join(_ESC.sub(" ", raw).split())
 
 
 class Transport(Protocol):

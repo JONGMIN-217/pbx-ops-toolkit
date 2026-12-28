@@ -50,6 +50,9 @@ class FakeSunt:
 
     NEXT = f"{ESC}[18~"
     CANCEL = f"{ESC}[11~"
+    SUBMIT = f"{ESC}[13~"
+    in_form = False  # display alarms 조건 입력 화면 (2026-12-28 사내 CM 화면 구조)
+    submit_works = cancel_works = True
 
     def __init__(self, per_page=7, stations=STATIONS, pin=None):
         self.pin = pin  # 정하면 터미널 타입 질문 전에 PIN 을 묻는다
@@ -70,6 +73,11 @@ class FakeSunt:
             return "\r\nLogin incorrect\r\nPin: "
         if data == "sunt\r":
             return AFTER_SUNT
+        if self.in_form:
+            return self._form(data)
+        if data == "display alarms\r":
+            self.in_form = True
+            return data[:-1] + FORM
         if data == self.NEXT and self.pages:
             return self.pages.pop(0)
         if data == self.CANCEL:
@@ -88,6 +96,27 @@ class FakeSunt:
             return cmd + pages[0]
         return (f"{cmd}{ESC}7{ESC}[23;0H{ESC}[0;7m\"{cmd.split()[0]}\" is an invalid entry; please press HELP"
                 f"{ESC}[0m{ESC}8{PROMPT}")
+
+
+    def _form(self, data):
+        if data == self.CANCEL and self.cancel_works:
+            self.in_form = False
+            return f"{ESC}7{ESC}[23;0H{ESC}[0;7mCommand canceled{ESC}[0m{ESC}8{PROMPT}{CLEAR_BODY}"
+        if data == self.SUBMIT and self.submit_works:
+            self.in_form = False
+            return (CLEAR_BODY + f"{ESC}[3;34HALARM REPORT{ESC}[5;1HPort      Mtce      On   Alt           Alarm   Svc   Ack? Date        Date"
+                    f"{ESC}[6;11HName      Brd? Name          Type    State 1 2  Alarmed     Resolved"
+                    f"{ESC}[8;1HS000051   DIG-IP-S  n 5016             WARNING  OUT      12/06/16:02 00/00/00:00"
+                    f"{ESC}7{ESC}[23;0H{ESC}[0;7mCommand successfully completed{ESC}[0m{ESC}8{PROMPT}")
+        if data in (self.CANCEL, self.SUBMIT):
+            return ""
+        return (f"{ESC}7{ESC}[23;0H{ESC}[0;7m\"{data[0]}\" is an invalid entry; please press HELP{ESC}[0m{ESC}8"
+                f"{ESC}[7;20HActive? ")
+
+
+FORM = (f"{CLEAR_BODY}{ESC}[3;7HThe following options control which alarms will be displayed.{ESC}[4;9HALARM TYPES"
+        f"{ESC}[7;20HActive? {ESC}[7;28H{ESC}[0;4my{ESC}[0m{ESC}[20;29HCategory: {ESC}[20;39H{ESC}[0;4m         {ESC}[0m"
+        f"{ESC}[22;15HTrunk ( group/member ): {ESC}[22;39H{ESC}[0;4m    {ESC}[0m{ESC}[7;28H")
 
 
 class FakeSuntChannel(Channel):
