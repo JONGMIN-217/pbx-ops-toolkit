@@ -681,7 +681,7 @@ class CollectTab(ttk.Frame):
         ttk.Entry(row, textvariable=self.password, show="●", width=24).pack(side="left")
         ttk.Label(row, text="   SAT PIN").pack(side="left")
         ttk.Entry(row, textvariable=self.pin, show="●", width=14).pack(side="left", padx=(4, 0))
-        ttk.Label(row, text="  둘 다 저장하지 않습니다. PIN 을 묻지 않는 계정이면 빈칸",
+        ttk.Label(row, text="  저장 안 함. PIN 을 안 묻는 계정은 빈칸",
                   foreground="#666").pack(side="left")
         row2 = ttk.Frame(self)
         row2.pack(fill="x")
