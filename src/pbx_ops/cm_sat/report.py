@@ -10,6 +10,7 @@ import unicodedata
 from .analyzer import AnalysisResult
 from .models import ROW_HEADER, Severity
 from .summary import item_summaries
+from .trunk_groups import ordered
 
 
 def _width(s: str) -> int:
@@ -47,6 +48,10 @@ def to_markdown(result: AnalysisResult, extra=()) -> str:
             lines.append("| " + " | ".join(cells) + " |")
     else:
         lines.append("이상 항목이 없습니다.")
+    trunk = result.parsed.get("status trunk")
+    if trunk and trunk.meta.get("groups"):
+        lines += ["", "### 트렁크 그룹별 상태", "", "| 그룹 | 상태 |", "|---|---|"]
+        lines += [f"| {g.label.replace('|', chr(92) + '|')} | {g.text()} |" for g in ordered(trunk.meta["groups"])]
     if result.notes:
         lines += ["", "**참고**", ""] + [f"- {n}" for n in result.notes]
     return "\n".join(lines) + "\n"

@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
 from .models import Finding, Severity
+from .trunk_groups import GroupState, is_in_service
 
 
 @dataclass
@@ -35,13 +36,15 @@ def check_stations(records: list[dict]) -> list[Finding]:
 
 # ---------------------------------------------------------------- status trunk
 def _is_bad(r: dict) -> bool:
-    return not r["state"].lower().startswith("in-service")
+    return not is_in_service(r)
 
 
-def check_trunks(records: list[dict]) -> list[Finding]:
+def check_trunks(records: list[dict], group_states: list[GroupState] | tuple = ()) -> list[Finding]:
     """그룹 전 회선이 비정상이면 멤버별 행 대신 그룹 1행(상태별 개수)으로 묶는다
-    (실출력: 그룹 96 멤버 255개 전부 OOS/FE-idle → 255행이면 표를 읽을 수 없음, 2026-12-16)."""
+    (실출력: 그룹 96 멤버 255개 전부 OOS/FE-idle → 255행이면 표를 읽을 수 없음, 2026-12-16).
+    group_states: list trunk-group 과 합친 그룹 정보. 있으면 그룹 이름을 붙이고, 멤버가 덜 나온 그룹을 알린다."""
     out = []
+    labels = {g.group: g.label for g in group_states}
     groups: dict[str, list[dict]] = {}
     for r in records:
         groups.setdefault(r["group"], []).append(r)
@@ -63,9 +66,13 @@ def check_trunks(records: list[dict]) -> list[Finding]:
             counts[m["state"]] = counts.get(m["state"], 0) + 1
         states = ", ".join(f"{k} {v}" for k, v in sorted(counts.items(), key=lambda kv: -kv[1]))
         where = _where(" ".join(counts).lower())
-        out.append(Finding("status trunk", f"트렁크 그룹 {g}", "그룹 전체", f"{len(members)}/{len(members)} 비정상",
+        out.append(Finding("status trunk", f"트렁크 그룹 {labels.get(g, g)}", "그룹 전체", f"{len(members)}/{len(members)} 비정상",
                            Severity.CRITICAL,
                            f"그룹 전 회선 비정상 ({states}){where}: 해당 루트 발착신 불가 가능성. 회선·보드 상태와 알람 확인"))
+    for g in group_states:
+        if g.checked and g.seen < g.expected:
+            out.append(Finding("status trunk", f"트렁크 그룹 {g.label}", "확인한 멤버", f"{g.seen}/{g.expected}",
+                               Severity.NOTICE, "일부 멤버만 출력됨. 다음 페이지까지 저장했는지 확인"))
     return out
 
 

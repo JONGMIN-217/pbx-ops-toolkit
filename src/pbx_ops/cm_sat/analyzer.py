@@ -11,6 +11,7 @@ from .formats import detect_format, parse_export_data, parse_fields
 from .models import Finding, ParseResult
 from .parsers import PARSERS
 from .preprocess import split_sections
+from . import trunk_groups
 from .rules import (
     RuleOptions,
     alarm_summary,
@@ -103,7 +104,12 @@ def judge(result: AnalysisResult, opts: RuleOptions) -> AnalysisResult:
     if "list station" in p:
         result.findings += check_stations(p["list station"].records)
     if "status trunk" in p:
-        result.findings += check_trunks(p["status trunk"].records)
+        if "list trunk-group" in p:
+            states = trunk_groups.combine(p["list trunk-group"].records, p["status trunk"].records)
+            p["status trunk"].meta["groups"] = states
+            if left := trunk_groups.coverage(states):
+                result.notes.append(f"status trunk: {left}")
+        result.findings += check_trunks(p["status trunk"].records, p["status trunk"].meta.get("groups", ()))
     if "display alarms" in p:
         ext_names = {r["ext"]: r["name"] for r in p["list station"].records} if "list station" in p else {}
         result.findings += check_alarms(p["display alarms"].records, ext_names, opts.all_alarms)

@@ -13,6 +13,7 @@ from ..cm_sat.analyzer import AnalysisResult
 from ..cm_sat.models import Severity
 from ..cm_sat.rules import alarm_summary
 from ..cm_sat.summary import detail
+from ..cm_sat.trunk_groups import SIP, GroupState, coverage
 from ..linux import chrony
 from .xlsx import col_index
 
@@ -33,6 +34,8 @@ ITEM_RULES = [
     ItemRule("alarms", re.compile(r"display\s+alarms", re.I), "display alarms"),
     ItemRule("station", re.compile(r"status\s+station", re.I), "list station"),
     ItemRule("trunk", re.compile(r"list\s+trunk-group", re.I), "status trunk", "list trunk-group"),  # 시그널링 그룹 행(#test signaling-group)과 구분
+    # SM Link 행 '#test singnaling-group N, #status trunk-group N'(양식 오타 포함): SIP 트렁크가 모두 in-service 면 OK (사용자 12-28)
+    ItemRule("sm_link", re.compile(r"test\s+si\w*aling-group", re.I), "status trunk"),
     # Media Gateway (G450) 연결 상태: '#list media-gateway, #test media-gateway N' 행
     ItemRule("media_gw", re.compile(r"list\s+media-gateway", re.I), "status media-gateways"),
     # Media Gateway (G450) 상태: '#show faults' 행 (양식에 'faluts' 로 오타가 있어도 찾음). G450 CLI 출력에서 판정
@@ -115,6 +118,21 @@ def evaluate_ntp(key: str, texts: list[tuple[str, str]], mark: str = "OK") -> It
     return ItemResult(key, None if warns else mark, remark, warns)
 
 
+def evaluate_sm_link(groups: list[GroupState] | None, mark: str = "OK") -> ItemResult | None:
+    """SIP 트렁크 그룹 상태 → SM Link 행. 일부 그룹만 확인했으면 표시는 넣되 확인 사항으로 알린다."""
+    if groups is None:
+        return ItemResult("sm_link", None, "", ["list trunk-group 출력이 없어 SIP 그룹을 구분하지 못함"])
+    sip = [g for g in groups if g.type == SIP]
+    if not any(g.checked for g in sip):
+        return None
+    wrong = [g for g in sip if g.bad or 0 < g.seen < g.expected]
+    warns = [f"SIP 트렁크 그룹 {g.label}: {g.text()}" for g in wrong]
+    if left := coverage(sip):
+        warns.append(f"SIP {left}")
+    remark = " / ".join(f"SIP 트렁크 그룹 {g.label}: {g.text()}" for g in sip if g.checked and g not in wrong)
+    return ItemResult("sm_link", None if wrong else mark, remark, warns)
+
+
 def evaluate(result: AnalysisResult, rule: ItemRule, mark: str = "OK",
              g450_texts: list[str] | None = None,
              ntp_texts: list[tuple[str, str]] | None = None) -> ItemResult | None:
@@ -163,10 +181,15 @@ def evaluate(result: AnalysisResult, rule: ItemRule, mark: str = "OK",
             return ItemResult(rule.key, None, text, [f"test license 결과 PASS 아님: {text}"])
         return ItemResult(rule.key, mark, text, [])
 
+    if rule.key == "sm_link":
+        return evaluate_sm_link(parsed.meta.get("groups"), mark)
+
     issues = _issues(result, source)
     if rule.key == "station":
         issues += [f for f in result.findings if f.command == "교차 점검"]
     warns = [f"{f.target} {f.item}={f.value}: {f.reason}" for f in issues]
+    if source == "status trunk" and (left := coverage(parsed.meta.get("groups", []))):
+        warns.append(f"트렁크 {left}")
 
     remark = detail(source, parsed.records, parsed.meta) if rule.key in ("station", "trunk", "media_gw", "health", "software") else ""
     return ItemResult(rule.key, None if issues else mark, remark, warns)

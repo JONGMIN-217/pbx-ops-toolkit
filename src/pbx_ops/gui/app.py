@@ -816,7 +816,7 @@ class CollectTab(ttk.Frame):
             transport = ParamikoTransport(cfg.host, cfg.username, password, cfg.port, cfg.shell_port,
                                           cfg.host_key, known, cfg.timeout, self._confirm_host_key)
             password = ""
-            res = collect(cfg, transport, outdir)
+            res = collect(cfg, transport, outdir, log=lambda m: self._q.put(("log", m)))
             ok = len(res.results) - len(res.failed)
             log.write(f"저장: {res.out_dir}  (성공 {ok} / 실패 {len(res.failed)})\n")
             for r in res.failed:
@@ -834,6 +834,9 @@ class CollectTab(ttk.Frame):
                     _, msg, ev, ans = item
                     ans.append(messagebox.askyesno("호스트 키 확인", msg + "\n\n이 장비가 맞습니까?"))
                     ev.set()
+                elif item[0] == "log":  # 진행 상황 (트렁크 그룹이 많으면 오래 걸림)
+                    self.out.text.insert("end", item[1] + "\n")
+                    self.out.text.see("end")
                 elif item[0] == "done":
                     _, text, files = item
                     self.progress.stop()

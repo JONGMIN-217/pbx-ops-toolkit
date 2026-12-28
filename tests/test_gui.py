@@ -259,3 +259,15 @@ def test_site_dialog_template_register_rename_delete(tmp_path, monkeypatch):
         assert not app.templates.has("lab-9")
     finally:
         app.root.destroy()
+
+
+def test_collect_progress_is_shown():
+    app = _app()
+    try:
+        tab = app.collect
+        for msg in ("트렁크 그룹 1/40", "[sat] status trunk 1"):
+            tab._q.put(("log", msg))
+        tab._poll()
+        assert "트렁크 그룹 1/40\n[sat] status trunk 1" in tab.out.get()
+    finally:
+        app.root.destroy()

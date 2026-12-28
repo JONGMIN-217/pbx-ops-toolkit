@@ -17,7 +17,7 @@ from . import ossi
 from .config import SiteConfig
 from .sat import SatSession
 from .sunt import SuntSession
-from . import certs, safety
+from . import certs, safety, trunks
 from .transport import CollectError, Transport
 
 
@@ -114,6 +114,9 @@ def _collect_sat(cfg, transport, out, now, result, log) -> None:
         return
     try:
         for cmd in cfg.sat_commands:
+            if trunks.is_sweep(cmd):
+                result.results.append(CommandResult("sat", cmd, False, error="terminal = sunt 에서만 지원"))
+                continue
             log(f"[sat] {cmd}")
             try:
                 raw, res = sess.run(cmd)
@@ -181,28 +184,72 @@ def _collect_sunt(cfg, transport, out, result, log) -> None:
         log(f"[sat] 접속 실패: {e}")
         return
     try:
+        sweeps = [c for c in cfg.sat_commands if trunks.is_sweep(c)]
         for cmd in cfg.sat_commands:
-            log(f"[sat] {cmd}")
-            try:
-                res = sess.run(cmd)
-            except CollectError as e:
-                result.results.append(CommandResult("sat", cmd, False, error=str(e)))
-                log(f"  실패: {e}")
-                continue
-            stem = file_stem(cmd)
-            raw_p = _unique(out, stem, ".sunt.log")
-            raw_p.write_bytes(res.raw.encode("latin-1", "replace"))
-            files = [raw_p.name]
-            if res.pages:
-                txt = _unique(out, stem, ".txt")
-                txt.write_text(res.screen_text(), encoding="utf-8")
-                files.append(txt.name)
-            if not res.ok:
-                log(f"  결과 메시지: {res.message}")
-            result.results.append(CommandResult("sat", cmd, res.ok, files, len(res.pages),
-                                                "" if res.ok else res.message))
+            if cmd not in sweeps:
+                _run_sunt(sess, cmd, out, result, log)
+        for cmd in sweeps:  # 그룹 목록이 필요해 마지막에
+            _sweep_trunks(sess, cmd, out, result, log)
     finally:
         sess.logoff()
+
+
+def _run_sunt(sess: SuntSession, cmd: str, out: Path, result: CollectResult, log) -> tuple[CommandResult, str]:
+    """명령 하나 실행·저장. (결과, 화면 텍스트). 응답 시간 초과는 files 가 빈 실패로 남긴다."""
+    log(f"[sat] {cmd}")
+    text = ""
+    try:
+        res = sess.run(cmd)
+    except CollectError as e:
+        r = CommandResult("sat", cmd, False, error=str(e))
+        log(f"  실패: {e}")
+    else:
+        stem = file_stem(cmd)
+        raw_p = _unique(out, stem, ".sunt.log")
+        raw_p.write_bytes(res.raw.encode("latin-1", "replace"))
+        files = [raw_p.name]
+        if res.pages:
+            text = res.screen_text()
+            txt = _unique(out, stem, ".txt")
+            txt.write_text(text, encoding="utf-8")
+            files.append(txt.name)
+        if not res.ok:
+            log(f"  결과 메시지: {res.message}")
+        r = CommandResult("sat", cmd, res.ok, files, len(res.pages), "" if res.ok else res.message)
+    result.results.append(r)
+    return r, text
+
+
+def _sweep_trunks(sess: SuntSession, cmd: str, out: Path, result: CollectResult, log) -> None:
+    """status trunk all|sip → 그룹마다 status trunk <번호>. 이미 조회한 그룹은 건너뛴다."""
+    def fail(command: str, why: str) -> None:
+        result.results.append(CommandResult("sat", command, False, error=why))
+        log(f"  {command}: {why}")
+
+    got = next((r for r in result.results if r.ok and r.command.lower() == trunks.LIST_COMMAND), None)
+    if got is None:
+        got, list_text = _run_sunt(sess, trunks.LIST_COMMAND, out, result, log)
+    else:
+        list_text = "".join((out / f).read_text(encoding="utf-8") for f in got.files if f.endswith(".txt"))
+    if not got.ok:
+        return fail(cmd, f"{trunks.LIST_COMMAND} 실패로 그룹을 찾지 못함")
+    groups, unknown = trunks.group_numbers(list_text, cmd)
+    if unknown:
+        fail(cmd, f"{trunks.LIST_COMMAND} 에서 해석 못 한 줄 {unknown}개: 빠진 그룹이 있을 수 있음")
+    done = {r.command.lower() for r in result.results if r.ok}
+    todo = [g for g in groups if f"status trunk {g}" not in done]
+    timeouts = 0
+    for n, g in enumerate(todo, 1):
+        log(f"트렁크 그룹 {n}/{len(todo)}")
+        r, text = _run_sunt(sess, f"status trunk {g}", out, result, log)
+        if r.ok and not trunks.is_group_screen(text, g):
+            r.ok, r.error = False, "요청한 그룹의 화면이 아님"
+            log(f"  실패: {r.error}")
+        timeouts = 0 if r.files else timeouts + 1
+        if timeouts == 2 and n < len(todo):  # 연결이 끊긴 채 그룹마다 시간 초과를 기다리지 않게
+            for rest in todo[n:]:
+                fail(f"status trunk {rest}", "앞 그룹이 연속 응답 없음: 조회하지 않음")
+            return
 
 
 def _write_manifest(cfg: SiteConfig, out: Path, now: datetime, result: CollectResult) -> None:
