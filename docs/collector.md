@@ -31,7 +31,7 @@ pbx-ops.exe collect --config site.ini --analyze --template 양식.xlsx   REM 수
 ```
 - 설정 예시: [samples/collect/site.example.ini](../samples/collect/site.example.ini)
 - 비밀번호는 설정 파일에 쓸 수 없습니다(쓰면 오류). 실행 시 입력하거나 `--password-env 변수명`.
-- SAT(5022)에서 PIN 을 묻는 계정: 화면은 비밀번호 옆 'SAT PIN' 칸, 명령은 비밀번호 다음 질문 또는 `--pin-env 변수명`. 비밀번호처럼 저장하지 않습니다. 묻지 않는 계정이면 빈칸으로 둡니다. 틀리면 다시 보내지 않고 멈춥니다
+- SAT(5022)에서 PIN 을 묻는 계정: 화면은 CM 줄의 'SAT PIN' 칸, 명령은 비밀번호 다음 질문 또는 `--pin-env 변수명`. 묻지 않는 계정이면 빈칸으로 둡니다. 틀리면 다시 보내지 않고 멈춥니다
 - 처음 접속하는 장비는 호스트 키 지문을 보여 주고 `yes` 입력 시 설정 파일 옆 `known_hosts` 에 저장합니다.
   `host_key = strict` 면 저장된 키가 없을 때 접속하지 않습니다.
 - 명령 하나가 실패해도 나머지는 계속 실행하고, 끝에 실패 목록을 보여 줍니다(종료 코드 1).
@@ -48,10 +48,14 @@ pbx-ops.exe collect --config site.ini --analyze --template 양식.xlsx   REM 수
 ## 화면에서 쓰기 (`pbx-ops-gui.exe` → 자동 수집 탭)
 - [추가]로 사이트 이름·CM 주소·계정·포트·명령을 넣으면 점검 PC 사용자 폴더(`%APPDATA%\pbx-ops\sites\<이름>.ini`)에 저장. 설정 파일을 손으로 만들 필요 없음
 - 기본 명령이 채워져 있음 (list station, display alarms, list registered-ip-stations, list trunk-group, status media-gateways, display holiday-table 1 / server, statapp, almdisplay, tlscertmanage -l, df -h, chronyc sources -v, 백업 폴더 목록). 트렁크는 `status trunk all` 로 전체 조회(아래)
-- 변경 명령은 저장 단계에서 거절. 비밀번호는 저장하지 않고 [점검 시작] 때만 입력
+- 변경 명령은 저장 단계에서 거절
+- 솔루션(CM, G450 자동 찾기, G450, AES, SM, Astra CTI, 녹취)마다 한 줄에 주소·포트·계정·비밀번호를 넣음. SAT PIN 은 CM 줄에만 있음. 비밀번호는 서로 물려쓰지 않음
+- 비밀번호·PIN 저장: 윈도우 암호화(DPAPI)로 설정 파일 옆 `<이름>.secrets` 에 저장. 같은 PC 의 같은 윈도우 계정에서만 풀림. 칸을 비우고 저장하면 지워지고, 사이트를 삭제하면 같이 삭제. '설정 파일 직접 선택'으로 연 설정은 저장하지 않음
+- 자동 수집 탭에서 수집할 솔루션을 체크로 고름. 솔루션마다 상태(대기·수집 중·완료·일부 실패·실패)가 나옴
+- 일부만 다시 수집하면 나머지는 같은 날 앞 수집의 결과를 새 폴더로 가져옴. 정기점검 탭에는 전체가 들어감. 날짜가 다르면 섞지 않음
 
 ## CM 외 장비
-사이트 [수정] 창의 'CM 외 장비'에서 종류·이름·주소·계정을 넣으면, CM 다음에 차례로 수집합니다. 명령은 종류마다 정해져 있고 바꿀 수 없습니다(`collect/devices.py`).
+사이트 [수정] 창의 '솔루션 추가'에서 종류를 누르고 이름·주소·계정·비밀번호를 넣으면, CM 다음에 차례로 수집합니다. 명령은 종류마다 정해져 있고 바꿀 수 없습니다(`collect/devices.py`).
 
 | 종류 (`type`) | 실행하는 조회 명령 | 결과 파일 |
 |---|---|---|
@@ -63,16 +67,16 @@ pbx-ops.exe collect --config site.ini --analyze --template 양식.xlsx   REM 수
 
 - PuTTY 처럼 대화형으로 접속해 명령을 치고, 프롬프트가 다시 나오면 다음 명령을 보냅니다. 페이지 안내가 나오면 스페이스로 넘깁니다
 - 저장 파일의 호스트 이름 자리에는 사이트 설정의 장비 이름이 들어갑니다
-- 비밀번호: 장비마다 칸이 있습니다. 앞 장비(CM 포함)와 **계정이 같을 때만** 빈칸으로 두면 같은 비밀번호를 씁니다. 명령 버전에서 `--password-env VAR` 를 쓰면 장비 비밀번호는 `VAR_<장비 이름>` 에서 읽습니다
+- 비밀번호는 장비마다 따로 넣습니다. 명령 버전에서 `--password-env VAR` 를 쓰면 장비 비밀번호는 `VAR_<장비 이름>`, G450 자동 찾기는 `VAR_gateways` 에서 읽습니다
 - 한 장비가 실패해도 다음 장비로 넘어갑니다. 장비 종류를 잘못 골라 결과가 읽히지 않으면 실패로 표시합니다
 - SMGR 은 웹에서만 점검하므로 수집 대상이 아닙니다
 - 상태: 실샘플 출력을 돌려주는 가상 장비로만 시험했습니다. 로그인 화면과 G450 페이지 안내 문구는 실장비에서 확인이 필요합니다
 
 ### G450 자동 찾기
-사이트 [수정] 창의 'G450 자동 찾기 계정'에 게이트웨이 공통 계정을 넣으면 주소를 등록하지 않아도 됩니다(설정 파일: `[gateways] username = …`).
+사이트 [수정] 창에서 'G450 자동 찾기'를 추가하고 게이트웨이 공통 계정·비밀번호를 넣으면 주소를 등록하지 않아도 됩니다(설정 파일: `[gateways] username = …`).
 1. CM SAT 에서 `list media-gateway` 를 실행해 주소를 얻습니다 (명령 목록에 없어도 실행)
 2. 등록된(Reg y) G450·G430 마다 접속해 `show system`, `show mgc`, `show faults` 를 실행합니다
-- 비밀번호는 게이트웨이 전체에 한 칸입니다. 비밀번호가 다른 장비는 'CM 외 장비'에 따로 등록하세요(같은 주소는 한 번만 수집)
+- 비밀번호는 게이트웨이 전체에 한 칸입니다. 비밀번호가 다른 장비는 'G450'으로 따로 추가하세요(같은 주소는 한 번만 수집)
 - 미등록이거나 다른 기종이면 접속하지 않고 '수집 실패'로 표시합니다. 정기점검 표에는 '게이트웨이 등록' 행도 나옵니다
 
 ## 중지와 접속 실패
@@ -107,7 +111,7 @@ pbx-ops.exe collect --config site.ini --analyze --template 양식.xlsx   REM 수
 | SAT 명령 | 첫 단어 `list` / `display` / `status` 만. change·add·remove·busyout·reset·save 등은 설정 단계에서 거부 |
 | 셸 명령 | 허용 목록(`server`, `statapp`, `almdisplay`, `tlscertmanage -l`, `df -h` 등). openssl 은 `/etc/opt/ecs/certs`·`/etc/aaa` 의 .crt/.pem 에 조회 옵션만과 일부 접두어(`tail -n <숫자> <경로>`, `cat /etc/...`)만. `; | & > < $ \` ..` 포함 시 거부 |
 | 이중 검사 | 설정 검사와 별도로 SAT 세션이 명령 보내기 직전에 한 번 더 검사 |
-| 접속 정보 | 레포·결과 파일·manifest 에 남기지 않음. 비밀번호는 메모리에만 |
+| 접속 정보 | 레포·결과 파일·manifest 에 남기지 않음. 비밀번호는 윈도우 암호화 파일에만 (명령 버전은 저장 안 함) |
 | 데이터 이동 | 결과는 점검 PC 안에만 저장. 외부 전송 기능 없음 |
 
 허용 셸 명령은 `src/pbx_ops/collect/safety.py` 한 곳에서 관리합니다.

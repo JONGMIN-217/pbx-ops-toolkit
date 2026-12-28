@@ -84,14 +84,14 @@ def test_collect_tab_site_list(tmp_path, monkeypatch):
 
         dlg = SiteDialog(tab, sites.SiteForm(), on_save=tab._save_site)
         dlg.vars["name"].set("lab-1")
-        dlg.vars["host"].set("192.0.2.10")
-        dlg.vars["username"].set("inspector")
+        dlg.solutions.cm.vars["host"].set("192.0.2.10")
+        dlg.solutions.cm.vars["username"].set("inspector")
         assert dlg.cycle.get() == "매월"
         dlg.cycle.set("분기")
         dlg.save()
         assert sites.load("lab-1", tab.sites_dir).cycle == "quarterly"
         assert tab.site.get() == "lab-1" and tab.config.get().endswith("lab-1.ini")
-        assert "192.0.2.10" in tab.site_note.cget("text")
+        assert tab.solutions.rows[""].login.host == "192.0.2.10"
         # 오류는 창에 표시하고 저장 안 함
         dlg2 = SiteDialog(tab, sites.SiteForm(name="lab-2", host="192.0.2.11", username="x",
                                               sat_commands=["change station 1"]), on_save=tab._save_site)
@@ -242,7 +242,7 @@ def test_site_dialog_template_register_rename_delete(tmp_path, monkeypatch):
         assert app.templates.has("lab-1") and app.templates.get("lab-1").original_name == "양식.xlsx"
         # 이름을 바꾸면 양식도 따라감
         form = sites.SiteForm.from_config(sites.load("lab-1", tab.sites_dir))
-        dlg2 = SiteDialog(tab, form, on_save=lambda f: tab._save_site(f, old_name="lab-1"),
+        dlg2 = SiteDialog(tab, form, on_save=lambda f, s: tab._save_site(f, s, old_name="lab-1"),
                           templates=app.templates, old_name="lab-1")
         assert "양식.xlsx" in dlg2.tpl_note.cget("text")
         dlg2.vars["name"].set("lab-9")
@@ -269,29 +269,6 @@ def test_collect_progress_is_shown():
             tab._q.put(("log", msg))
         tab._poll()
         assert "트렁크 그룹 1/40\n[sat] status trunk 1" in tab.out.get()
-    finally:
-        app.root.destroy()
-
-
-def test_pin_is_passed_and_cleared(tmp_path, monkeypatch):
-    monkeypatch.setenv("APPDATA", str(tmp_path))
-    app = _app()
-    try:
-        tab, got = app.collect, []
-        monkeypatch.setattr(tab, "_worker", lambda *a: got.append(a))
-        from pbx_ops.collect import sites
-
-        sites.save(sites.SiteForm(name="lab-1", host="192.0.2.10", username="u"), tab.sites_dir)
-        tab.refresh_sites("lab-1")
-        tab.password.set("pw-test")
-        tab.pin.set("739154")
-        tab.start()
-        for _ in range(100):
-            if got:
-                break
-            app.root.after(10)
-        assert got[0][1] == "pw-test" and got[0][3] == "739154"
-        assert tab.password.get() == "" and tab.pin.get() == ""
     finally:
         app.root.destroy()
 
@@ -366,49 +343,98 @@ def test_collect_done_fills_inspect_tab(tmp_path, monkeypatch):
         app.root.destroy()
 
 
-def test_site_dialog_devices_and_password_rows(tmp_path, monkeypatch):
+def _fake_vault(monkeypatch):
+    """윈도우 암호화 대신 뒤집기 (저장 흐름만 시험. 실제 암호화는 test_vault.py 가 윈도우에서)."""
+    from pbx_ops.collect import vault
+
+    monkeypatch.setattr(vault, "available", lambda: True)
+    monkeypatch.setattr(vault, "protect", lambda b: b[::-1])
+    monkeypatch.setattr(vault, "unprotect", lambda b: b[::-1])
+
+
+def test_each_solution_has_its_own_password(tmp_path, monkeypatch):
     from pbx_ops.collect import sites
     from pbx_ops.gui.app import SiteDialog
 
     monkeypatch.setenv("APPDATA", str(tmp_path))
-    asked = []
+    _fake_vault(monkeypatch)
+    asked, got = [], []
     monkeypatch.setattr("pbx_ops.gui.app.messagebox.showinfo", lambda *a, **k: asked.append(a[1]))
+    monkeypatch.setattr("pbx_ops.gui.app.messagebox.showerror", lambda *a, **k: asked.append(a[1]))
     app = _app()
     try:
         tab = app.collect
-        dlg = SiteDialog(tab, sites.SiteForm(name="lab-1", host="192.0.2.10", username="u"), on_save=tab._save_site)
-        ed = dlg.devices
-        ed.type.set("G450")
-        for k, v in (("name", "gw1"), ("host", "192.0.2.20"), ("username", "root-gw")):
-            ed.vars[k].set(v)
-        ed.put()
-        ed.type.set("AES")
-        for k, v in (("name", "aes1"), ("host", "192.0.2.30"), ("username", "u")):
-            ed.vars[k].set(v)
-        dlg.gateway_user.set("gwuser")
-        dlg.save()  # [넣기]를 안 눌러도 들어간다
-        assert sites.load("lab-1", tab.sites_dir).gateway_user == "gwuser"
-        assert list(tab.device_vars)[0] == "gateways" and "G450 자동 찾기" in tab.site_note.cget("text")
-        tab.device_vars["gateways"].set("auto-test")
-        devices = sites.load("lab-1", tab.sites_dir).devices
-        assert [(d.type, d.name, d.port) for d in devices] == [("g450", "gw1", 22), ("aes", "aes1", 22)]
-        assert list(tab.device_vars) == ["gateways", "gw1", "aes1"] and "CM 외 장비 2대" in tab.site_note.cget("text")
-        # 계정이 다른 장비의 비밀번호가 비면 시작하지 않는다
-        got = []
         monkeypatch.setattr(tab, "_worker", lambda *a: got.append(a))
-        tab.password.set("pw-test")
+        dlg = SiteDialog(tab, sites.SiteForm(name="lab-1", host="192.0.2.10", username="u"), on_save=tab._save_site)
+        ed = dlg.solutions
+        ed.cm.vars["password"].set("cm-pw")
+        ed.cm.vars["pin"].set("739154")
+        auto = ed.add("auto")
+        assert ed.add("auto") is auto
+        dlg.save()
+        assert "G450 자동 찾기" in dlg.error.cget("text")
+        auto.vars["username"].set("gwuser")
+        auto.vars["password"].set("gw-pw")
+        aes, extra = ed.add("aes"), ed.add("aes")
+        assert (aes.get("name"), extra.get("name")) == ("aes1", "aes2")
+        ed.remove(extra)
+        aes.vars["host"].set("192.0.2.30")
+        aes.vars["username"].set("u")
+        dlg.save()
+        cfg = sites.load("lab-1", tab.sites_dir)
+        assert cfg.gateway_user == "gwuser" and [(d.type, d.name, d.port) for d in cfg.devices] == [("aes", "aes1", 22)]
+        rows = tab.solutions.rows
+        assert list(rows) == ["", "gateways", "aes1"] and rows["gateways"].password.get() == "gw-pw"
+        # 계정이 CM 과 같아도 비밀번호를 물려쓰지 않는다
         tab.start()
-        assert "G450 gw1" in asked[-1] and "AES" not in asked[-1] and not got
-        tab.device_vars["gw1"].set("gw-test")
+        assert "AES aes1" in asked[-1] and "CM" not in asked[-1] and not got
+        rows["aes1"].password.set("aes-pw")
+        rows[""].on.set(False)
         tab.start()
-        assert str(tab.stop_btn.cget("state")) == "normal"
-        tab.stop()
-        assert tab._stop.is_set()
+        assert "CM 과 함께" in asked[-1] and not got
+        rows["gateways"].on.set(False)
+        tab.start()
         for _ in range(100):
             if got:
                 break
             app.root.after(10)
-        assert got[0][4] == {"gateways": "auto-test", "gw1": "gw-test", "aes1": "pw-test"}
-        assert tab.device_vars["gw1"].get() == ""
+        assert got[0][1] == {"aes1": ("aes-pw", "")} and got[0][3] == {"aes1"}
+        assert rows["aes1"].state.get() == "대기" and rows[""].state.get() == ""
+        tab._q.put(("state", "aes1", "완료"))
+        tab._q.put(("done", "", None))
+        tab._poll()
+        assert rows["aes1"].state.get() == "완료"
+        ini = (tab.sites_dir / "lab-1.ini").read_text(encoding="utf-8")
+        assert not any(x in ini for x in ("cm-pw", "gw-pw", "739154"))
+    finally:
+        app.root.destroy()
+    app = _app()  # 다시 켜도 채워져 있다
+    try:
+        tab = app.collect
+        assert tab.solutions.secrets() == {"": ("cm-pw", "739154"), "gateways": ("gw-pw", ""), "aes1": ("aes-pw", "")}
+        monkeypatch.setattr("pbx_ops.gui.app.messagebox.askyesno", lambda *a, **k: True)
+        tab.delete_site()
+        assert list(tab.sites_dir.iterdir()) == [] and tab.solutions.rows == {}
+    finally:
+        app.root.destroy()
+
+
+def test_passwords_are_kept_per_site(tmp_path, monkeypatch):
+    from pbx_ops.collect import sites, vault
+
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    monkeypatch.setattr(vault, "available", lambda: False)
+    app = _app()
+    try:
+        tab = app.collect
+        for n in ("a", "b"):
+            sites.save(sites.SiteForm(name=n, host="192.0.2.10", username="u"), tab.sites_dir)
+        tab.refresh_sites("a")
+        tab.solutions.rows[""].password.set("pw-a")
+        tab.pick_site("b")
+        assert tab.solutions.rows[""].password.get() == ""
+        tab.pick_site("a")
+        assert tab.solutions.rows[""].password.get() == "pw-a"
+        assert not list(tab.sites_dir.glob("*.secrets"))
     finally:
         app.root.destroy()
