@@ -2,12 +2,15 @@
 
 출력은 Avaya 공개 문서 형식으로 만든 가상 값이다 (이중화 CM 실샘플 확인 전)."""
 
+import os
+import shutil
 from datetime import datetime
 
 import pytest
 
 from pbx_ops import items
 from pbx_ops.cm_shell import duplex
+from pbx_ops.collect import shell
 from pbx_ops.collect.config import ConfigError, parse_config
 from pbx_ops.collect.runner import collect
 from pbx_ops.collect.transport import FakeTransport
@@ -130,3 +133,59 @@ def test_problem_is_reported(text, reason):
 def test_only_one_standby():
     with pytest.raises(ConfigError, match="한 대만"):
         parse_config(CONFIG + "[device cm3]\ntype = cm2\nhost = 192.0.2.12\nusername = u\n")
+
+
+class NoPath(FakeTransport):
+    """화면 없는 접속에서는 CM 명령을 못 찾는 서버. found: 'path' | 'login' | '' (어디에도 없음)."""
+
+    def __init__(self, found):
+        super().__init__(FakeSuntChannel(), {"server": SERVER, "statapp": STANDBY})
+        self.found = found
+
+    def exec(self, command, timeout):
+        self.executed.append(command)
+        name = next(c for c in self.shell if c in command)
+        login = "bash -lc" in command
+        if self.found == ("login" if login else "path") and "PATH=" in command:
+            return f"배너\n__PBX_OPS__\n{self.shell[name]}\n[stderr]\nstty: 오류\n"
+        return ("__PBX_OPS__\n" if "PATH=" in command else "\n[stderr]\n") + f"bash: {name}: command not found\n"
+
+
+@pytest.mark.parametrize("found, tries", [("path", 2), ("login", 3)])
+def test_command_path_is_added_when_not_found(found, tries):
+    cm = NoPath(found)
+    assert shell.exec_command(cm, "statapp", 1).strip() == STANDBY.strip()
+    assert len(cm.executed) == tries
+
+
+def test_missing_command_is_a_failure(tmp_path):
+    a, b = _cm(ACTIVE), NoPath("")
+    a.shell["df -h"] = "\n[stderr]\nbash: df: command not found\n"
+    a.exec = lambda c, t, real=a.exec: real("df -h" if "df -h" in c else c, t)
+    res = collect(parse_config(CONFIG), a, tmp_path, now=WHEN, log=lambda m: None, connect=lambda d: b)
+    bad = {r.command for r in res.results if not r.ok}
+    assert bad == {"df -h", "server", "statapp"}
+
+
+@pytest.mark.skipif(os.name == "nt" or not shutil.which("timeout"), reason="bash 필요")
+def test_retry_runs_in_a_real_shell(tmp_path, monkeypatch):
+    """다시 실행하는 명령 줄이 실제 bash 에서 그대로 동작하는지."""
+    import subprocess
+
+    (tmp_path / "statapp").write_text("#!/bin/bash\necho 'Watchdog 17/17 UP'\n")
+    (tmp_path / "statapp").chmod(0o755)
+    monkeypatch.setattr(shell, "_CM_PATH", f'PATH="$PATH:{tmp_path}"')
+
+    class Real:
+        skip_path = False
+
+        def exec(self, command, timeout):
+            if self.skip_path and command.startswith("PATH="):
+                return ""
+            r = subprocess.run(["bash", "-c", command], capture_output=True, text=True, timeout=20)
+            return r.stdout + (f"\n[stderr]\n{r.stderr}" if r.stderr.strip() else "")
+
+    t = Real()
+    assert shell.exec_command(t, "statapp", 5) == "Watchdog 17/17 UP\n"
+    t.skip_path = True
+    assert shell.exec_command(t, "statapp", 5) == "Watchdog 17/17 UP\n"

@@ -148,7 +148,7 @@ def collect(cfg: SiteConfig, transport: Transport, out_root: str | Path = "out",
         for cmd in cfg.shell_commands:
             log(f"[shell] {cmd}")
             try:
-                text = transport.exec(cmd, cfg.timeout)
+                text = shell.exec_command(transport, cmd, cfg.timeout)
             except Stopped:
                 raise
             except CollectError as e:
@@ -192,7 +192,7 @@ def collect(cfg: SiteConfig, transport: Transport, out_root: str | Path = "out",
 def _role(cfg: SiteConfig, transport: Transport, log) -> str:
     """CM 줄에 등록한 서버의 지금 역할: 'active' | 'standby' | '' (알 수 없음)."""
     try:
-        role = duplex.role(transport.exec("statapp", cfg.timeout))
+        role = duplex.role(shell.exec_command(transport, "statapp", cfg.timeout))
     except Stopped:
         raise
     except CollectError as e:
@@ -276,7 +276,7 @@ def _collect_device(cfg: SiteConfig, device: Device, connect, out: Path, result:
             run = sess.run
         else:
             def run(cmd: str) -> str:
-                return transport.exec(cmd, cfg.timeout)
+                return shell.exec_command(transport, cmd, cfg.timeout)
         for group in device.profile.groups:
             got: list[tuple[str, str]] = []
             try:

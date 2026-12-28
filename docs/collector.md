@@ -78,6 +78,7 @@ pbx-ops.exe collect --config site.ini --analyze --template 양식.xlsx   REM 수
 ### CM Standby (이중화)
 - 솔루션 추가에서 'CM Standby'를 넣으면 그 서버에서는 셸(22)로 `server`, `statapp` 만 실행합니다. SAT 명령은 Active 에서만 실행합니다
 - 등록한 뒤 절체될 수 있어, SAT 명령 전에 CM 줄 서버의 `statapp` 으로 역할을 확인합니다(프로세스 대부분이 `UP STANDBY` 면 Standby). 반대로 되어 있으면 SAT·셸 명령은 CM Standby 줄의 서버에서, `server`·`statapp` 은 CM 줄의 서버에서 실행합니다. 이때 SAT PIN 은 CM Standby 줄의 값을 씁니다
+- `server`, `statapp` 을 찾지 못하면(command not found) CM 명령 폴더(`/opt/ecs/bin` 등)를 경로에 더해, 그래도 없으면 로그인 셸로 다시 실행합니다. CM Active 의 셸 명령도 같습니다. 끝내 없으면 실패로 표시합니다
 - 역할을 알 수 없으면 등록한 대로 진행하고 로그에 남깁니다
 - 명령 버전의 CM Standby PIN 은 실행 시 입력하거나 `--pin-env VAR` 이면 `VAR_STANDBY` 에서 읽습니다
 - 정기점검 표에 'CM Standby' 한 줄이 나옵니다. 프로세스 DOWN, Active·Standby 한 대씩이 아님, 이중화 링크 이상, 결과를 읽지 못함은 확인필요입니다
