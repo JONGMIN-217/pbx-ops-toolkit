@@ -9,7 +9,7 @@
 
 분류
   auto   : 이상 없이 자동으로 정한 값 → '정상 항목 모두 승인' 대상
-  check  : 이상·판단 필요 → 하나씩 확인 후 승인 (test 명령 결과가 모두 PASS 면 OK 를 골라 둠)
+  check  : 이상·판단 필요 → 하나씩 확인 후 승인
   manual : 자동 수집 대상이 아닌 칸(육안 점검 등) → 작업자가 직접 골라 승인
 """
 
@@ -95,13 +95,29 @@ def commend_commands(text: str) -> list[str]:
     return out
 
 
+# AES·CTI 링크는 test 를 하지 않고 status 출력으로 연결만 확인 (사용자 12-28).
+# SAT 는 약어를 받으므로 'status aes …' 와 전체 이름 'status aesvcs …' 파일을 모두 찾는다.
+_LINK_STATUS = {
+    "test aes link": ["status aes link", "status aesvcs link", "status aes interface", "status aesvcs interface"],
+    "test cti-link": ["status aes cti", "status aesvcs cti"],
+}
+
+
+def evidence_commands(text: str) -> list[str]:
+    """Commend 칸 글자 → 근거로 보여 줄 출력의 명령."""
+    out: list[str] = []
+    for cmd in commend_commands(text):
+        out += _LINK_STATUS.get(cmd.lower(), [cmd])
+    return out
+
+
 def files_for(command: str, texts: list[tuple[str, str]]) -> list[tuple[str, str]]:
     """명령 이름과 같은 파일(접두어 일치)."""
     stem = file_stem(command)
     out = []
     for name, text in texts:
         base = file_stem(re.sub(r"\.(txt|log)$", "", name, flags=re.I))
-        base = base[len("shell_"):] if base.startswith("shell_") else base  # 자동 수집 셸 명령 파일
+        base = re.sub(r"^(shell|report)_", "", base)  # 자동 수집 셸 명령 파일 / ASA 저장 파일(report_…)
         if base == stem or base.startswith(stem + "_"):
             out.append((name, text))
     return out
@@ -120,36 +136,6 @@ def raw_evidence(commands: list[str], texts: list[tuple[str, str]]) -> list[str]
             if len(lines) > RAW_LINES:
                 out.append(f"… ({len(lines) - RAW_LINES}줄 더)")
     return out
-
-
-def test_evidence(commands: list[str], texts: list[tuple[str, str]]) -> tuple[bool, list[str]] | None:
-    """`test …` 명령 파일의 시험 결과 → (모두 PASS, 요약). 읽을 시험 결과가 없으면 None.
-
-    화면 형식은 test license 실출력(12-23)과 같다고 보고 읽는다. ASA 파일에는 명령 줄이 없어 파일 이름으로 행을 찾는다."""
-    from ..cm_sat.parsers import testresults
-    from ..cm_sat.preprocess import split_sections
-
-    passed, out = True, []
-    for cmd in (c for c in commands if c.lower().startswith("test ")):
-        for name, text in files_for(cmd, texts):
-            results = [testresults.parse(s.lines) for s in split_sections(text) if s.command == "test results"]
-            records = [r for pr in results for r in pr.records]
-            unread = sum(len(pr.unparsed) for pr in results)
-            if not records:
-                continue
-            bad = [r for r in records if r["result"].upper() != "PASS"]
-            passed = passed and not bad and not unread
-            out.append(f"{name}: 시험 {len(records)}건 " + ("모두 PASS" if not bad else f"중 {len(bad)}건 PASS 아님"))
-            out += [f"  {r['port'] + ' ' if r['port'] else ''}{r['mtce']} {r['test_no']} {r['result']}"
-                    + (f" (Error Code {r['error_code']})" if r["error_code"] else "") for r in bad]
-            if unread:
-                out.append(f"  읽지 못한 줄 {unread}개 (원본 확인)")
-    if not out:
-        return None
-    others = [c for c in commands if not c.lower().startswith("test ")]
-    if others:
-        out.append("이 행의 다른 명령은 따로 확인: " + ", ".join(others))
-    return passed, out
 
 
 def _main_evidence(plan: ReportPlan) -> dict[int, tuple[list[str], bool, bool]]:
@@ -235,16 +221,10 @@ def build(plan: ReportPlan, fields: list[Field], mark: str = "OK") -> list[Propo
                 p.category = CHECK
         if p.category == MANUAL and f.sheet == plan.layout.sheet and f.kind == "status":
             cmd_cell = plan.cells[f.sheet].get(f"{plan.layout.command_col}{re.sub(r'[A-Z]', '', f.coord)}", "")
-            commands = commend_commands(cmd_cell)
-            raw = raw_evidence(commands, [t for t in plan.texts if t not in plan.ntp_texts])
+            raw = raw_evidence(evidence_commands(cmd_cell), [t for t in plan.texts if t not in plan.ntp_texts])
             if raw:
                 p.evidence = raw + p.evidence
                 p.has_output = True
-            if tests := test_evidence(commands, plan.texts):
-                # PASS 를 정상으로 보는 기준은 test license 만 사용자 확인(12-23) → 일괄 승인에 넣지 않고 하나씩 승인
-                p.category = CHECK
-                p.choice = mark if tests[0] else None
-                p.evidence = tests[1] + p.evidence
         if p.category == MANUAL and not p.evidence:
             p.evidence = ["자동 수집 출력이 없는 칸: 현장에서 확인 후 직접 골라 승인"]
         out.append(p)
