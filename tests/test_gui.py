@@ -442,6 +442,44 @@ def test_each_solution_has_its_own_password(tmp_path, monkeypatch):
         app.root.destroy()
 
 
+def test_reveal_button_shows_then_hides(tmp_path, monkeypatch):
+    from pbx_ops.collect import sites, vault
+    from pbx_ops.gui import solutions
+    from pbx_ops.gui.app import SiteDialog
+
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    monkeypatch.setattr(vault, "available", lambda: False)
+    monkeypatch.setattr(solutions, "SHOW_MS", 50)
+    app = _app()
+
+    def marks(button):
+        return {str(e.cget("show")) for e in button.entries}
+
+    try:
+        tab = app.collect
+        form = sites.SiteForm(name="a", host="192.0.2.10", username="u", gateway_user="g")
+        sites.save(form, tab.sites_dir)
+        tab.refresh_sites("a")
+        dlg = SiteDialog(tab, form, on_save=tab._save_site)
+        for button in (tab.solutions.reveal, dlg.solutions.reveal):
+            assert len(button.entries) == 3 and marks(button) == {"●"}  # CM 비밀번호·PIN, G450 비밀번호
+            button.toggle()
+            assert marks(button) == {""}
+            button.toggle()
+            assert marks(button) == {"●"}
+            button.toggle()
+            app.root.after(120, lambda: app.root.quit())
+            app.root.mainloop()
+            assert marks(button) == {"●"} and not button.shown
+        button.toggle()
+        row = dlg.solutions.add("aes")
+        assert marks(button) == {""}
+        dlg.solutions.remove(row)
+        dlg.destroy()  # 보이는 채로 닫아도 오류 없음
+    finally:
+        app.root.destroy()
+
+
 def test_passwords_are_kept_per_site(tmp_path, monkeypatch):
     from pbx_ops.collect import sites, vault
 
