@@ -9,12 +9,15 @@ from dataclasses import dataclass, field
 
 from .formats import detect_format, parse_export_data, parse_fields
 from .models import Finding, ParseResult
-from .parsers import PARSERS
+from .parsers import PARSERS, aesvcs
 from .preprocess import split_sections
 from . import trunk_groups
 from .rules import (
     RuleOptions,
     alarm_summary,
+    check_aes_cti,
+    check_aes_interface,
+    check_aes_link,
     check_alarms,
     check_capacity,
     check_health,
@@ -31,7 +34,8 @@ from .rules import (
 
 ANALYZED_COMMANDS = ("list station", "status trunk", "display alarms", "list registered-ip-stations",
                      "list trunk-group", "status media-gateways", "display capacity", "status health",
-                     "list configuration software", "list measurements occupancy summary", "test results")
+                     "list configuration software", "list measurements occupancy summary", "test results",
+                     *aesvcs.COMMANDS)
 
 
 @dataclass
@@ -131,6 +135,14 @@ def judge(result: AnalysisResult, opts: RuleOptions) -> AnalysisResult:
         result.findings += check_software(p["list configuration software"].records)
     if "list measurements occupancy summary" in p:
         result.findings += check_occupancy(p["list measurements occupancy summary"].records)
+    if aesvcs.LINK in p:
+        result.findings += check_aes_link(p[aesvcs.LINK].records,
+                                          p[aesvcs.INTERFACE].records if aesvcs.INTERFACE in p else None,
+                                          p[aesvcs.CTI].records if aesvcs.CTI in p else None)
+    if aesvcs.CTI in p:
+        result.findings += check_aes_cti(p[aesvcs.CTI].records)
+    if aesvcs.INTERFACE in p:
+        result.findings += check_aes_interface(p[aesvcs.INTERFACE].records)
     if "test results" in p:
         result.findings += check_test_results(p["test results"].records)
     if "list registered-ip-stations" in p:

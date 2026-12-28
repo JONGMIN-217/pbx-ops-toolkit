@@ -32,6 +32,9 @@ ITEM_NAMES = {
     "list configuration software": "소프트웨어 버전",
     "list measurements occupancy summary": "시스템 점유율",
     "test results": "시험 결과(test)",
+    "status aes link": "AES 링크",
+    "status aes cti": "CTI 링크",
+    "status aes interface": "AES 인터페이스",
 }
 
 # display capacity 에서 보고서 License 행과 화면 요약에 쓰는 줄 (보고서 설명 칸 글자, section, 이름)
@@ -91,6 +94,15 @@ def detail(command: str, records: list[dict], meta: dict | None = None) -> str:
         if len(active) > len(major):
             parts.append(f"MAJOR 외 {len(active) - len(major)}건 (보고 대상 아님)")
         return ", ".join(parts)
+    if command == "status aes link":
+        return f"연결된 링크 {len(records)}개 (" + ", ".join(r["server"] for r in records) + ")"
+    if command == "status aes cti":
+        bad = [r for r in records if r["state"].lower() != "established"]
+        if not bad:
+            return f"CTI 링크 {len(records)}개 모두 established"
+        return f"CTI 링크 {len(records)}개 중 비정상 {len(bad)} (" + ", ".join(f"{r['link']} {r['state']}" for r in bad) + ")"
+    if command == "status aes interface":
+        return ", ".join(f"{r['node']} {r['status'] or '-'} (Enabled {r['enabled']}, 연결 {r['connections']})" for r in records)
     if command == "list registered-ip-stations":
         return f"등록 단말 {len(records)}개"
     if command == "list trunk-group":
@@ -181,6 +193,9 @@ def item_summaries(result: AnalysisResult, extra: list[ItemSummary] | tuple = ()
         else:
             issues = _issue_count(result, command)
         if not recs:  # 출력은 있는데 한 줄도 해석 못 함 → OK 로 보이면 안 됨
+            if command in ("status aes link", "status aes cti") and not parsed.unparsed:
+                out.append(ItemSummary(command, ITEM_NAMES[command], CHECK, 0, 1, "연결된 링크가 하나도 없음"))
+                continue
             out.append(ItemSummary(command, ITEM_NAMES.get(command, command), CHECK, 0, 0,
                                    f"해석한 항목 없음 (해석 못 한 줄 {len(parsed.unparsed)}개, 출력 형식 확인)"))
             continue

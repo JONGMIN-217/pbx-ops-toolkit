@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from ..cm_sat.analyzer import AnalysisResult
 from ..cm_sat.models import Severity
+from ..cm_sat.parsers import aesvcs
 from ..cm_sat.rules import alarm_summary
 from ..cm_sat.summary import detail
 from ..cm_sat.trunk_groups import SIP, GroupState, coverage
@@ -36,6 +37,9 @@ ITEM_RULES = [
     ItemRule("trunk", re.compile(r"list\s+trunk-group", re.I), "status trunk", "list trunk-group"),  # 시그널링 그룹 행(#test signaling-group)과 구분
     # SM Link 행 '#test singnaling-group N, #status trunk-group N'(양식 오타 포함): SIP 트렁크가 모두 in-service 면 OK (사용자 12-28)
     ItemRule("sm_link", re.compile(r"test\s+si\w*aling-group", re.I), "status trunk"),
+    # AES·CTI Link 행 '#test aes link N'·'#test cti-link N': test 대신 status aes 3개로 연결 확인 (사용자 12-28)
+    ItemRule("aes_link", re.compile(r"(test|status)\s+aes\w*\s+link", re.I), aesvcs.LINK),
+    ItemRule("cti_link", re.compile(r"(test|status)\s+(aes\w*\s+)?cti", re.I), aesvcs.CTI),
     # Media Gateway (G450) 연결 상태: '#list media-gateway, #test media-gateway N' 행
     ItemRule("media_gw", re.compile(r"list\s+media-gateway", re.I), "status media-gateways"),
     # Media Gateway (G450) 상태: '#show faults' 행 (양식에 'faluts' 로 오타가 있어도 찾음). G450 CLI 출력에서 판정
@@ -133,6 +137,22 @@ def evaluate_sm_link(groups: list[GroupState] | None, mark: str = "OK") -> ItemR
     return ItemResult("sm_link", None if warns else mark, remark, warns)
 
 
+def evaluate_aes_link(result: AnalysisResult, mark: str = "OK") -> ItemResult | None:
+    """AES Link 행. 끊긴 AES 는 link 목록에서 빠지므로 세 명령을 모두 보고, 이상이 하나도 없을 때만 표시한다."""
+    got = {c: result.parsed[c] for c in aesvcs.COMMANDS if c in result.parsed}
+    if aesvcs.LINK not in got and aesvcs.INTERFACE not in got:
+        return None
+    warns = [f"{c} 결과가 없어 연결을 모두 확인하지 못함" for c in aesvcs.COMMANDS if c not in got]
+    for c, p in got.items():
+        if p.unparsed:
+            warns.append(f"{c}: 해석 못 한 줄 {len(p.unparsed)}개, 원문 확인")
+        elif not p.records and c != aesvcs.CTI:  # CTI 링크 없이 쓰는 AES 도 있음
+            warns.append(f"{c}: 연결이 하나도 없음")
+        warns += [f"{f.target} {f.item}={f.value}: {f.reason}" for f in _issues(result, c)]
+    remark = " / ".join(detail(c, p.records, p.meta) for c, p in got.items() if p.records)
+    return ItemResult("aes_link", None if warns else mark, remark, warns)
+
+
 def evaluate(result: AnalysisResult, rule: ItemRule, mark: str = "OK",
              g450_texts: list[str] | None = None,
              ntp_texts: list[tuple[str, str]] | None = None) -> ItemResult | None:
@@ -149,6 +169,8 @@ def evaluate(result: AnalysisResult, rule: ItemRule, mark: str = "OK",
         return evaluate_g450(list(g450_texts or []), mark)
     if rule.source == NTP_SOURCE:
         return evaluate_ntp(rule.key, list(ntp_texts or []), mark)
+    if rule.key == "aes_link":
+        return evaluate_aes_link(result, mark)
     source = rule.source
     if source not in result.parsed and rule.alt_source in result.parsed:
         # 예: status trunk 없이 list trunk-group 만 있음 → 상태를 알 수 없어 표시하지 않는다
@@ -199,7 +221,7 @@ def evaluate(result: AnalysisResult, rule: ItemRule, mark: str = "OK",
 
         issues = issues or [left]
 
-    remark = detail(source, parsed.records, parsed.meta) if rule.key in ("station", "trunk", "media_gw", "health", "software") else ""
+    remark = detail(source, parsed.records, parsed.meta) if rule.key in ("station", "trunk", "media_gw", "health", "software", "cti_link") else ""
     return ItemResult(rule.key, None if issues else mark, remark, warns)
 
 

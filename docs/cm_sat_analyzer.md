@@ -13,6 +13,7 @@
 | `list registered-ip-stations` | TCP 소켓 n, 기준 미만 펌웨어(`--min-release`) |
 | `list trunk-group` | 멤버 0개 그룹 (정보 등급, 참고용: 시험·예비 그룹이 흔함). 요약에 그룹 종류별 개수 |
 | `status media-gateways` | H.248 링크 down, 게이트웨이 MAJOR 알람 → 확인필요. MINOR/WARNING 은 요약에만(보고 대상 아님), busy-out 트렁크·내선 수는 참고 |
+| `status aes link` · `cti` · `interface` | established 가 아닌 CTI 링크, listening 이 아닌 인터페이스, 연결 수·AES 이름이 서로 다른 경우 → 확인필요 |
 | 교차 점검 | `list station` 의 IP 단말(포트 S#####) 중 등록 목록에 없는 내선. SIP 단말은 SM 등록이라 제외 |
 
 ## 입력 형식 (자동 판별)
