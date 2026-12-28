@@ -73,7 +73,9 @@ def _unique(out: Path, stem: str, suffix: str) -> Path:
 
 
 def collect(cfg: SiteConfig, transport: Transport, out_root: str | Path = "out",
-            now: datetime | None = None, log: Callable[[str], None] = print) -> CollectResult:
+            now: datetime | None = None, log: Callable[[str], None] = print,
+            pin: str = "") -> CollectResult:
+    """pin: 5022 접속 때 묻는 SAT PIN (묻지 않는 계정이면 빈칸). 파일·로그에 남기지 않는다."""
     now = now or datetime.now()
     out = Path(out_root) / cfg.name / now.strftime("%Y%m%d_%H%M")
     out.mkdir(parents=True, exist_ok=True)
@@ -81,7 +83,7 @@ def collect(cfg: SiteConfig, transport: Transport, out_root: str | Path = "out",
 
     try:
         if cfg.sat_commands:
-            _collect_sat(cfg, transport, out, now, result, log)
+            _collect_sat(cfg, transport, out, now, result, log, pin)
         for cmd in cfg.shell_commands:
             log(f"[shell] {cmd}")
             try:
@@ -101,11 +103,11 @@ def collect(cfg: SiteConfig, transport: Transport, out_root: str | Path = "out",
     return result
 
 
-def _collect_sat(cfg, transport, out, now, result, log) -> None:
+def _collect_sat(cfg, transport, out, now, result, log, pin="") -> None:
     if cfg.terminal == "sunt":
-        return _collect_sunt(cfg, transport, out, result, log)
+        return _collect_sunt(cfg, transport, out, result, log, pin)
     try:
-        sess = SatSession(transport.open_channel(), cfg.terminal, cfg.timeout)
+        sess = SatSession(transport.open_channel(), cfg.terminal, cfg.timeout, pin)
         sess.login()
     except CollectError as e:
         for cmd in cfg.sat_commands:
@@ -172,11 +174,11 @@ def _collect_cert_dates(cfg, transport, out, now, list_text, result, log) -> Non
                                         records=len(found), error=f"{len(bad)}건 읽기 실패" if bad else ""))
 
 
-def _collect_sunt(cfg, transport, out, result, log) -> None:
+def _collect_sunt(cfg, transport, out, result, log, pin="") -> None:
     """sunt 화면 방식: 페이지를 넘기며 화면을 텍스트로 모아 ASA screen capture 모양으로 저장."""
     try:
         sess = SuntSession(transport.open_channel(), cfg.timeout,
-                           next_page_key=cfg.next_page_key, cancel_key=cfg.cancel_key)
+                           next_page_key=cfg.next_page_key, cancel_key=cfg.cancel_key, pin=pin)
         sess.login()
     except CollectError as e:
         for cmd in cfg.sat_commands:

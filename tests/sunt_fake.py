@@ -51,7 +51,8 @@ class FakeSunt:
     NEXT = f"{ESC}[18~"
     CANCEL = f"{ESC}[11~"
 
-    def __init__(self, per_page=7, stations=STATIONS):
+    def __init__(self, per_page=7, stations=STATIONS, pin=None):
+        self.pin = pin  # 정하면 터미널 타입 질문 전에 PIN 을 묻는다
         self.per_page = per_page
         self.stations = stations
         self.pages = []
@@ -59,10 +60,14 @@ class FakeSunt:
         self.sent = []
 
     def greeting(self):
-        return GREETING
+        return GREETING[:GREETING.index("Pin:")] + "Pin: " if self.pin else GREETING
 
     def feed(self, data):
         self.sent.append(data)
+        if self.pin and not self.pages and data == self.pin + "\r" and self.sent == [data]:
+            return "         \r\n\r\r" + GREETING[GREETING.index("System:"):]
+        if self.pin and self.sent == [data]:
+            return "\r\nLogin incorrect\r\nPin: "
         if data == "sunt\r":
             return AFTER_SUNT
         if data == self.NEXT and self.pages:

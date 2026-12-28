@@ -271,3 +271,23 @@ def test_collect_progress_is_shown():
         assert "트렁크 그룹 1/40\n[sat] status trunk 1" in tab.out.get()
     finally:
         app.root.destroy()
+
+
+def test_pin_is_passed_and_cleared(tmp_path, monkeypatch):
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    app = _app()
+    try:
+        tab, got = app.collect, []
+        monkeypatch.setattr(tab, "_worker", lambda *a: got.append(a))
+        tab.config.set("x.ini")
+        tab.password.set("pw-test")
+        tab.pin.set("739154")
+        tab.start()
+        for _ in range(100):
+            if got:
+                break
+            app.root.after(10)
+        assert got[0][1] == "pw-test" and got[0][3] == "739154"
+        assert tab.password.get() == "" and tab.pin.get() == ""
+    finally:
+        app.root.destroy()

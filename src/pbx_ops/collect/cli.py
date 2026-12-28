@@ -32,6 +32,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", default="out", help="저장 폴더 (기본 out → out/<사이트>/<날짜_시각>/)")
     p.add_argument("--dry-run", action="store_true", help="접속하지 않고 실행할 명령만 출력")
     p.add_argument("--password-env", metavar="VAR", help="비밀번호를 읽을 환경변수 이름 (없으면 입력 받음)")
+    p.add_argument("--pin-env", metavar="VAR", help="SAT PIN 을 읽을 환경변수 이름 (PIN 을 묻는 계정만)")
     p.add_argument("--known-hosts", help="호스트 키 저장 파일 (기본: 설정 파일 옆 known_hosts)")
     p.add_argument("--analyze", action="store_true", help="수집 후 SAT 결과를 분석해 저장 폴더에 analysis.md 저장")
     p.add_argument("--template", help="수집 후 이 점검 보고서 양식(xlsx)을 채워 저장 폴더에 저장 (원본 수정 안 함)")
@@ -71,6 +72,12 @@ def main(argv: list[str] | None = None) -> int:
         print("--dry-run: 접속하지 않았습니다.")
         return 0
 
+    pin = ""
+    if args.pin_env:
+        pin = os.environ.get(args.pin_env, "")
+        if not pin:
+            print(f"환경변수 {args.pin_env} 가 비어 있습니다", file=sys.stderr)
+            return 2
     if args.password_env:
         password = os.environ.get(args.password_env, "")
         if not password:
@@ -78,6 +85,8 @@ def main(argv: list[str] | None = None) -> int:
             return 2
     else:
         password = getpass.getpass(f"{cfg.username} 비밀번호: ")
+        if cfg.sat_commands and not pin:
+            pin = getpass.getpass("SAT PIN (묻지 않는 계정이면 Enter): ")
 
     known = args.known_hosts or str(Path(args.config).resolve().parent / "known_hosts")
     try:
@@ -89,7 +98,7 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         password = ""
 
-    res = collect(cfg, transport, args.out)
+    res = collect(cfg, transport, args.out, pin=pin)
     ok = len(res.results) - len(res.failed)
     print(f"\n저장: {res.out_dir}  (성공 {ok} / 실패 {len(res.failed)})")
     for r in res.failed:
