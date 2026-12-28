@@ -658,6 +658,7 @@ class CollectTab(ttk.Frame):
         self.app = app
         self.config = tk.StringVar()
         self.password = tk.StringVar()
+        self.pin = tk.StringVar()
         self.outdir = tk.StringVar(value=str(Path.home() / "Documents" / "pbx-ops"))
         self.site = tk.StringVar()
         srow = ttk.Frame(self)
@@ -678,7 +679,10 @@ class CollectTab(ttk.Frame):
         row.pack(fill="x", pady=4)
         ttk.Label(row, text="비밀번호", width=16).pack(side="left")
         ttk.Entry(row, textvariable=self.password, show="●", width=24).pack(side="left")
-        ttk.Label(row, text="  저장하지 않습니다", foreground="#666").pack(side="left")
+        ttk.Label(row, text="   SAT PIN").pack(side="left")
+        ttk.Entry(row, textvariable=self.pin, show="●", width=14).pack(side="left", padx=(4, 0))
+        ttk.Label(row, text="  저장 안 함. PIN 을 안 묻는 계정은 빈칸",
+                  foreground="#666").pack(side="left")
         row2 = ttk.Frame(self)
         row2.pack(fill="x")
         ttk.Label(row2, text="저장 폴더", width=16).pack(side="left")
@@ -796,14 +800,16 @@ class CollectTab(ttk.Frame):
             messagebox.showinfo("자동 수집", "비밀번호를 입력해 주세요.")
             return
         password = self.password.get()
+        pin = self.pin.get()
         self.password.set("")
+        self.pin.set("")
         self.start_btn.configure(state="disabled")
         self.progress.start(12)
         self.out.set("접속 중…\n")
-        threading.Thread(target=self._worker, args=(cfg_path, password, self.outdir.get()), daemon=True).start()
+        threading.Thread(target=self._worker, args=(cfg_path, password, self.outdir.get(), pin), daemon=True).start()
         self.after(100, self._poll)
 
-    def _worker(self, cfg_path: str, password: str, outdir: str) -> None:
+    def _worker(self, cfg_path: str, password: str, outdir: str, pin: str = "") -> None:
         log = io.StringIO()
         files: list[str] = []
         try:
@@ -816,7 +822,7 @@ class CollectTab(ttk.Frame):
             transport = ParamikoTransport(cfg.host, cfg.username, password, cfg.port, cfg.shell_port,
                                           cfg.host_key, known, cfg.timeout, self._confirm_host_key)
             password = ""
-            res = collect(cfg, transport, outdir, log=lambda m: self._q.put(("log", m)))
+            res = collect(cfg, transport, outdir, log=lambda m: self._q.put(("log", m)), pin=pin)
             ok = len(res.results) - len(res.failed)
             log.write(f"저장: {res.out_dir}  (성공 {ok} / 실패 {len(res.failed)})\n")
             for r in res.failed:

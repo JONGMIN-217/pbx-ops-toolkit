@@ -1,7 +1,7 @@
 """SSH 5022 위 SAT 세션 (터미널 타입 sunt, 화면 방식).
 
 흐름 (2026-12-10 사내 CM 로그로 확인):
-  로그인 → "Terminal Type (...): [513]" → sunt → 24행 "Command: " 프롬프트
+  로그인 → (계정에 따라 "Pin: " → PIN) → "Terminal Type (...): [513]" → sunt → 24행 "Command: " 프롬프트
   명령 입력 → 화면(1~22행) 출력 → 23행 안내
     "press CANCEL to quit --  press NEXT PAGE to continue" → 다음 페이지 키
     명령이 끝나면 24행에 "Command: " 프롬프트를 다시 그림 (23행에 결과 메시지)
@@ -17,6 +17,7 @@ import time
 from dataclasses import dataclass, field
 
 from . import safety
+from .login import wait_terminal_prompt
 from .screen import Screen
 from .transport import Channel, CollectError
 
@@ -50,13 +51,14 @@ class SuntResult:
 class SuntSession:
     def __init__(self, channel: Channel, timeout: float = 30.0, max_pages: int = 200,
                  next_page_key: str = DEFAULT_NEXT_PAGE, cancel_key: str = DEFAULT_CANCEL,
-                 settle: float = 0.3) -> None:
+                 settle: float = 0.3, pin: str = "") -> None:
         self.ch = channel
         self.timeout = timeout
         self.max_pages = max_pages
         self.next_page_key = next_page_key
         self.cancel_key = cancel_key
         self.settle = settle
+        self._pin = pin
         self.screen = Screen()
 
     def _read(self, done, what: str) -> str:
@@ -77,7 +79,8 @@ class SuntSession:
         return out
 
     def login(self) -> None:
-        self.screen.feed(self._read(lambda b: bool(TERMINAL_PROMPT.search(b)), "터미널 타입 질문 대기"))
+        pin, self._pin = self._pin, ""
+        self.screen.feed(wait_terminal_prompt(self.ch, TERMINAL_PROMPT, self.timeout, pin))
         self.ch.send("sunt\r")
         self.screen.feed(self._read(lambda b: bool(COMMAND_PROMPT.search(b)), "Command 프롬프트 대기"))
         self.screen.feed(self._drain())

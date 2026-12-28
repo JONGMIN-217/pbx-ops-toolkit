@@ -31,6 +31,7 @@ pbx-ops.exe collect --config site.ini --analyze --template 양식.xlsx   REM 수
 ```
 - 설정 예시: [samples/collect/site.example.ini](../samples/collect/site.example.ini)
 - 비밀번호는 설정 파일에 쓸 수 없습니다(쓰면 오류). 실행 시 입력하거나 `--password-env 변수명`.
+- SAT(5022)에서 PIN 을 묻는 계정: 화면은 비밀번호 옆 'SAT PIN' 칸, 명령은 비밀번호 다음 질문 또는 `--pin-env 변수명`. 비밀번호처럼 저장하지 않습니다. 묻지 않는 계정이면 빈칸으로 둡니다. 틀리면 다시 보내지 않고 멈춥니다
 - 처음 접속하는 장비는 호스트 키 지문을 보여 주고 `yes` 입력 시 설정 파일 옆 `known_hosts` 에 저장합니다.
   `host_key = strict` 면 저장된 키가 없을 때 접속하지 않습니다.
 - 명령 하나가 실패해도 나머지는 계속 실행하고, 끝에 실패 목록을 보여 줍니다(종료 코드 1).
@@ -76,7 +77,8 @@ pbx-ops.exe collect --config site.ini --analyze --template 양식.xlsx   REM 수
 허용 셸 명령은 `src/pbx_ops/collect/safety.py` 한 곳에서 관리합니다.
 
 ## sunt 화면 방식
-- 로그인 후 "Terminal Type (...): [513]" 에 `sunt` 응답 → 24행 `Command: ` 프롬프트
+- 로그인 후 계정에 따라 "Pin: " 질문 → PIN 전송 (사내 CM 로그에서 확인한 순서)
+- 이어서 "Terminal Type (...): [513]" 에 `sunt` 응답 → 24행 `Command: ` 프롬프트
 - 명령마다 23행 안내가 "press NEXT PAGE to continue" 면 그 화면(1~22행)을 저장하고 다음 페이지 키 전송
 - 24행에 `Command: ` 가 다시 그려지면 명령 끝. 23행 메시지("Command successfully completed", "... is an invalid entry" 등)로 성공/실패 판단
 - 페이지 상한(기본 200)을 넘으면 취소 키(F1)로 중단

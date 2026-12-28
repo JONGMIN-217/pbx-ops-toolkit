@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from . import ossi, safety
+from .login import wait_terminal_prompt
 from .transport import Channel, CollectError
 
 TERMINAL_PROMPT = re.compile(r"Terminal Type.*?:", re.I | re.S)
@@ -16,14 +17,17 @@ def _ends_with_t(buf: str) -> bool:
 
 
 class SatSession:
-    def __init__(self, channel: Channel, terminal: str = "ossi", timeout: float = 30.0) -> None:
+    def __init__(self, channel: Channel, terminal: str = "ossi", timeout: float = 30.0,
+                 pin: str = "") -> None:
         self.ch = channel
         self.terminal = terminal
         self.timeout = timeout
+        self._pin = pin
 
     def login(self) -> None:
         """터미널 타입 질문에 응답하고 OSSI 준비 상태(t)까지 기다린다."""
-        self.ch.read_until(lambda b: bool(TERMINAL_PROMPT.search(b)), self.timeout)
+        pin, self._pin = self._pin, ""
+        wait_terminal_prompt(self.ch, TERMINAL_PROMPT, self.timeout, pin)
         self.ch.send(self.terminal + "\r")
         self.ch.read_until(_ends_with_t, self.timeout)
 
