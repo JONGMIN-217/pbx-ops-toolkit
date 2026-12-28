@@ -17,6 +17,50 @@ from ..collect.vault import Secrets
 
 _CM, _AUTO = "cm", "auto"
 _GRAY = "#666"
+HIDDEN = "●"
+SHOW_MS = 10_000  # 보기를 누른 뒤 다시 가릴 때까지
+
+
+class RevealButton(ttk.Button):
+    """비밀번호·PIN 칸을 잠깐 보여 준다. 다시 누르거나 10초가 지나면 가린다."""
+
+    def __init__(self, master):
+        super().__init__(master, text="비밀번호 보기", command=self.toggle)
+        self.entries: list[ttk.Entry] = []
+        self._timer: str | None = None
+
+    @property
+    def shown(self) -> bool:
+        return self._timer is not None
+
+    def toggle(self) -> None:
+        if self.shown:
+            self.hide()
+            return
+        self._apply("", "비밀번호 가리기")
+        self._timer = self.after(SHOW_MS, self.hide)
+
+    def hide(self) -> None:
+        if self._timer is not None:
+            self.after_cancel(self._timer)
+            self._timer = None
+        self._apply(HIDDEN, "비밀번호 보기")
+
+    def _apply(self, show: str, text: str) -> None:
+        self.entries = [e for e in self.entries if e.winfo_exists()]  # 뺀 줄 제외
+        for e in self.entries:
+            e.configure(show=show)
+        self.configure(text=text)
+
+    def add(self, entry: ttk.Entry) -> None:
+        entry.configure(show="" if self.shown else HIDDEN)
+        self.entries.append(entry)
+
+    def destroy(self) -> None:
+        if self._timer is not None:
+            self.after_cancel(self._timer)
+            self._timer = None
+        super().destroy()
 
 
 def _headings(frame: ttk.Frame, names: tuple[str, ...]) -> None:
@@ -58,6 +102,9 @@ class SolutionEditor(ttk.Frame):
         self.table.pack(anchor="w")
         _headings(self.table, ("솔루션", "이름", "주소(IP)", "포트", "계정", "비밀번호", "SAT PIN"))
         self.rows: list[EditRow] = []
+        add = ttk.Frame(self)
+        add.pack(anchor="w", pady=(4, 0))
+        self.reveal = RevealButton(add)
         secrets = secrets or {}
 
         def put(kind: str, key: str, **values: str) -> None:
@@ -70,12 +117,11 @@ class SolutionEditor(ttk.Frame):
         for d in form.devices:
             put(d.type, d.name, name=d.name, host=d.host, port=str(d.port), username=d.username)
 
-        add = ttk.Frame(self)
-        add.pack(anchor="w", pady=(4, 0))
         ttk.Label(add, text="솔루션 추가:").pack(side="left")
         for kind, label in [(_AUTO, "G450 자동 찾기")] + [(k, p.label) for k, p in PROFILES.items()]:
             ttk.Button(add, text=label, width=len(label) + 3,
                        command=lambda k=kind: self.add(k)).pack(side="left", padx=2)
+        self.reveal.pack(side="left", padx=(16, 2))
 
     @property
     def cm(self) -> EditRow:
@@ -104,8 +150,9 @@ class SolutionEditor(ttk.Frame):
             if key in row.fixed:
                 w = ttk.Label(self.table, text=row.fixed[key], foreground=_GRAY)
             else:
-                w = ttk.Entry(self.table, textvariable=row.vars[key], width=width,
-                              show="●" if key in ("password", "pin") else "")
+                w = ttk.Entry(self.table, textvariable=row.vars[key], width=width)
+                if key in ("password", "pin"):
+                    self.reveal.add(w)
             w.grid(row=r, column=c, sticky="w", padx=2, pady=1)
             row.widgets.append(w)
         if row.kind != _CM:
@@ -153,22 +200,30 @@ class SolutionRuns(ttk.Frame):
     def __init__(self, master):
         super().__init__(master)
         self.rows: dict[str, RunRow] = {}
+        self.reveal: RevealButton | None = None
 
     def show(self, logins: list[Login], secrets: Secrets) -> None:
         for w in self.winfo_children():
             w.destroy()
         self.rows = {n.key: RunRow(n, *secrets.get(n.key, ("", ""))) for n in logins}
+        self.reveal = None
         if not logins:
             self.configure(height=1)
             return
         _headings(self, ("수집", "솔루션", "주소", "계정", "비밀번호", "SAT PIN", "상태"))
+        self.reveal = RevealButton(self)
+        self.reveal.grid(row=len(self.rows) + 1, column=4, sticky="w", padx=2, pady=(2, 0))
         for r, row in enumerate(self.rows.values(), 1):
             ttk.Checkbutton(self, variable=row.on).grid(row=r, column=0)
             for c, text in enumerate((row.login.label, row.login.host, row.login.username), 1):
                 ttk.Label(self, text=text).grid(row=r, column=c, sticky="w", padx=(2, 12))
-            ttk.Entry(self, textvariable=row.password, show="●", width=18).grid(row=r, column=4, padx=2, pady=1)
+            password = ttk.Entry(self, textvariable=row.password, width=18)
+            password.grid(row=r, column=4, padx=2, pady=1)
+            self.reveal.add(password)
             if row.login.key == CM_LOGIN:
-                ttk.Entry(self, textvariable=row.pin, show="●", width=10).grid(row=r, column=5, padx=2)
+                pin = ttk.Entry(self, textvariable=row.pin, width=10)
+                pin.grid(row=r, column=5, padx=2)
+                self.reveal.add(pin)
             ttk.Label(self, textvariable=row.state).grid(row=r, column=6, sticky="w", padx=(8, 2))
 
     def secrets(self) -> Secrets:

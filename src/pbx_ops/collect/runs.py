@@ -16,6 +16,7 @@ class Run:
     files: list[str] = field(default_factory=list)  # 성공한 명령의 결과 파일
     failures: list[tuple[str, str, str]] = field(default_factory=list)  # (어디, 명령, 이유)
     stopped: bool = False
+    version: str = ""  # 수집한 프로그램 버전 (예: 0.1.147)
     commands: list[dict] = field(default_factory=list)  # manifest 의 명령 기록 그대로
 
 
@@ -25,7 +26,7 @@ def load(folder: str | Path) -> Run | None:
     try:
         d = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
         run = Run(folder, d["site"], datetime.fromisoformat(d["collected_at"]), stopped=bool(d.get("stopped")),
-                  commands=d["commands"])
+                  version=str(d.get("tool", "")).removeprefix("pbx-ops ").strip(), commands=d["commands"])
         for c in d["commands"]:
             if c["ok"]:
                 run.files += [str(folder / f) for f in c["files"]

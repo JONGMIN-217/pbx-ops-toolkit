@@ -29,14 +29,28 @@ jobs:
           pip install -e . pytest openpyxl pyinstaller paramiko tkinterdnd2
       - name: Test
         run: python -m pytest -q
+      - name: Version
+        id: version
+        shell: bash
+        env:
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: echo "version=$(python packaging/write_build_info.py "$GITHUB_RUN_NUMBER" "$COMMIT")" >> "$GITHUB_OUTPUT"
       - name: Build exe
         run: |
-          pyinstaller --onefile --name pbx-ops --paths src --hidden-import paramiko packaging/pbx_ops_entry.py
-          pyinstaller --onefile --windowed --name pbx-ops-gui --paths src --hidden-import paramiko --collect-all tkinterdnd2 packaging/pbx_ops_gui_entry.py
+          pyinstaller --onefile --name pbx-ops --version-file build/version_pbx-ops.txt --paths src --hidden-import paramiko packaging/pbx_ops_entry.py
+          pyinstaller --onefile --windowed --name pbx-ops-gui --version-file build/version_pbx-ops-gui.txt --paths src --hidden-import paramiko --collect-all tkinterdnd2 packaging/pbx_ops_gui_entry.py
       - name: Smoke test
         shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          ./dist/pbx-ops.exe --version
+          $v = ./dist/pbx-ops.exe --version
+          $v
+          if (-not "$v".StartsWith("$env:VERSION (")) { throw "버전이 다름: $v" }
+          foreach ($f in "pbx-ops", "pbx-ops-gui") {
+            $p = (Get-Item "dist/$f.exe").VersionInfo.ProductVersion
+            if ($p -ne $env:VERSION) { throw "$f.exe 파일 속성 버전이 다름: $p" }
+          }
           ./dist/pbx-ops.exe sat samples/cm_sat/real/list_station.txt samples/cm_sat/real/display_alarms.txt
           ./dist/pbx-ops.exe holiday samples/holiday/kr_2027.txt
           ./dist/pbx-ops.exe collect --config samples/collect/site.example.ini --dry-run
@@ -51,7 +65,7 @@ jobs:
           (Get-FileHash dist/pbx-ops-gui.exe -Algorithm SHA256).Hash | Out-File -Encoding ascii dist/pbx-ops-gui.exe.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: pbx-ops-windows
+          name: pbx-ops-windows-${{ steps.version.outputs.version }}
           path: |
             dist/pbx-ops.exe
             dist/pbx-ops.exe.sha256

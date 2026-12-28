@@ -9,3 +9,4 @@ dist/
 raw/
 *.raw.txt
 *.spec
+src/pbx_ops/_build.py

@@ -321,6 +321,29 @@ def test_inspect_loads_latest_collection_of_site(tmp_path, monkeypatch):
         app.root.destroy()
 
 
+def test_result_from_another_version_is_marked(tmp_path, monkeypatch):
+    import json
+
+    from pbx_ops import __version__
+    from pbx_ops.collect import runs
+
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    folder = _saved_run(tmp_path, "site-a")
+    app = _app()
+    try:
+        tab = app.inspect
+        assert __version__ in app.root.title()
+        tab.load_run(runs.load(folder))
+        assert "버전 모름" in tab.run_note.cget("text") and "다시 하세요" in tab.run_note.cget("text")
+        data = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+        data["tool"] = f"pbx-ops {__version__}"
+        (folder / "manifest.json").write_text(json.dumps(data), encoding="utf-8")
+        tab.load_run(runs.load(folder))
+        assert f"버전 {__version__}" in tab.run_note.cget("text") and "다시" not in tab.run_note.cget("text")
+    finally:
+        app.root.destroy()
+
+
 def test_collect_done_fills_inspect_tab(tmp_path, monkeypatch):
     from pbx_ops.collect import runs, sites
 
@@ -415,6 +438,44 @@ def test_each_solution_has_its_own_password(tmp_path, monkeypatch):
         monkeypatch.setattr("pbx_ops.gui.app.messagebox.askyesno", lambda *a, **k: True)
         tab.delete_site()
         assert list(tab.sites_dir.iterdir()) == [] and tab.solutions.rows == {}
+    finally:
+        app.root.destroy()
+
+
+def test_reveal_button_shows_then_hides(tmp_path, monkeypatch):
+    from pbx_ops.collect import sites, vault
+    from pbx_ops.gui import solutions
+    from pbx_ops.gui.app import SiteDialog
+
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    monkeypatch.setattr(vault, "available", lambda: False)
+    monkeypatch.setattr(solutions, "SHOW_MS", 50)
+    app = _app()
+
+    def marks(button):
+        return {str(e.cget("show")) for e in button.entries}
+
+    try:
+        tab = app.collect
+        form = sites.SiteForm(name="a", host="192.0.2.10", username="u", gateway_user="g")
+        sites.save(form, tab.sites_dir)
+        tab.refresh_sites("a")
+        dlg = SiteDialog(tab, form, on_save=tab._save_site)
+        for button in (tab.solutions.reveal, dlg.solutions.reveal):
+            assert len(button.entries) == 3 and marks(button) == {"●"}  # CM 비밀번호·PIN, G450 비밀번호
+            button.toggle()
+            assert marks(button) == {""}
+            button.toggle()
+            assert marks(button) == {"●"}
+            button.toggle()
+            app.root.after(120, lambda: app.root.quit())
+            app.root.mainloop()
+            assert marks(button) == {"●"} and not button.shown
+        button.toggle()
+        row = dlg.solutions.add("aes")
+        assert marks(button) == {""}
+        dlg.solutions.remove(row)
+        dlg.destroy()  # 보이는 채로 닫아도 오류 없음
     finally:
         app.root.destroy()
 

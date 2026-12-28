@@ -21,7 +21,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from .. import __version__
+from .. import __version__, version_label
 # PyInstaller 가 찾을 수 있게 정적 import
 from ..cm_sat import cli as sat_cli
 from ..holiday import builtin as holiday_builtin
@@ -333,7 +333,9 @@ class InspectTab(ttk.Frame):
             self._apply_site(NO_SITE)
         self.run = run
         self.date.set(run.when.date().isoformat())
-        note = f"자동 수집 결과 사용: {run.site} {run.when:%Y-%m-%d %H:%M}"
+        note = f"자동 수집 결과 사용: {run.site} {run.when:%Y-%m-%d %H:%M}, 버전 {run.version or '모름'} 로 수집"
+        if run.version != __version__:
+            note += f"  ※ 지금 프로그램({__version__})과 다른 버전의 결과입니다. 자동 수집을 다시 하세요."
         if run.failures:
             note += f"  (실패한 명령 {len(run.failures)}개는 표에 '수집 실패'로 표시)"
         self.run_note.configure(text=note)
@@ -1144,7 +1146,7 @@ def open_path(path: str) -> None:
 class App:
     def __init__(self) -> None:
         self.root = _make_root()
-        self.root.title(f"PBX 점검 도구 {__version__}")
+        self.root.title(f"PBX 점검 도구 {version_label()}")
         self.root.geometry("960x720")
         self.root.minsize(760, 560)
         style = ttk.Style(self.root)

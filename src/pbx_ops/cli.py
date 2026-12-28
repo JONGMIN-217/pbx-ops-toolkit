@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import sys
 
-from . import __version__
+from . import version_label
 # PyInstaller 가 찾을 수 있게 정적 import (동적 import 는 exe 에 빠짐)
 from .cm_sat import cli as sat_cli
 from .holiday import cli as holiday_cli
@@ -29,7 +29,7 @@ COMMANDS = {
 
 
 def usage() -> str:
-    lines = [f"pbx-ops {__version__} - 교환기 점검 도구", "", "사용법: pbx-ops <명령> [옵션]", ""]
+    lines = [f"pbx-ops {version_label()} - 교환기 점검 도구", "", "사용법: pbx-ops <명령> [옵션]", ""]
     lines += [f"  {name:<8} {desc}" for name, (desc, _) in COMMANDS.items()]
     lines += ["", "명령별 도움말: pbx-ops <명령> --help"]
     return "\n".join(lines)
@@ -67,7 +67,7 @@ def main(argv: list[str] | None = None) -> int:
             input("Enter 키를 누르면 닫힙니다.")
         return 0
     if argv[0] in ("-V", "--version"):
-        print(__version__)
+        print(version_label())
         return 0
     name, rest = argv[0], argv[1:]
     if name not in COMMANDS:
