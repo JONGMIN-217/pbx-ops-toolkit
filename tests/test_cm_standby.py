@@ -1,0 +1,132 @@
+"""CM 이중화: Standby 에서는 server·statapp 만, SAT 명령은 Active 에서만.
+
+출력은 Avaya 공개 문서 형식으로 만든 가상 값이다 (이중화 CM 실샘플 확인 전)."""
+
+from datetime import datetime
+
+import pytest
+
+from pbx_ops import items
+from pbx_ops.cm_shell import duplex
+from pbx_ops.collect.config import ConfigError, parse_config
+from pbx_ops.collect.runner import collect
+from pbx_ops.collect.transport import FakeTransport
+from pbx_ops.gui.model import build_view
+from sunt_fake import FakeSuntChannel
+
+WHEN = datetime(2026, 12, 28, 15, 0)
+SERVER = """\
+SERVER STATUS
+
+Cluster ID:         001
+Duplication:        full
+Standby Busied:     no
+Standby Refreshed:  yes
+Standby Shadowing:  on
+Duplication Link:   up
+
+cm-a                          cm-b
+ID: 001 (1)                   ID: 001 (2)
+Mode: Active                  Mode: Standby
+Major Alarms: no              Major Alarms: no
+Server Hardware: okay         Server Hardware: okay
+Processes: okay               Processes: okay
+"""
+ACTIVE = "Watchdog        17/17 UP\nTraceLogger      3/ 3 UP\nCommunicaMgr    88/88 UP\n"
+STANDBY = "Watchdog        17/17 UP\nTraceLogger      3/ 3 UP STANDBY\nCommunicaMgr    88/88 UP STANDBY\n"
+CONFIG = """
+[site]
+name = lab
+host = 192.0.2.10
+username = u
+timeout = 1
+[sat]
+commands =
+    list station
+[shell]
+commands =
+    df -h
+[device cm2]
+type = cm2
+host = 192.0.2.11
+username = u2
+"""
+
+
+def _cm(statapp):
+    shell = {"server": SERVER, "df -h": "Filesystem Size Used Avail Use% Mounted on\n/dev/sda1 10G 1G 9G 10% /\n"}
+    return FakeTransport(FakeSuntChannel(), {**shell, **({"statapp": statapp} if statapp else {})})
+
+
+def _run(tmp_path, first, second, **kw):
+    a, b, asked = _cm(first), _cm(second), []
+
+    def connect(d):
+        asked.append(d)
+        return b
+
+    res = collect(parse_config(CONFIG), a, tmp_path, now=WHEN, log=lambda m: None, connect=connect, **kw)
+    return res, a, b, asked
+
+
+def _sat_used(cm):
+    return any("list station" in s for s in cm.channel.fake.sent)
+
+
+def test_role():
+    assert [duplex.role(t) for t in (ACTIVE, STANDBY, "", "garbage")] == ["active", "standby", "", ""]
+
+
+def test_standby_runs_only_server_and_statapp(tmp_path):
+    res, a, b, _ = _run(tmp_path, ACTIVE, STANDBY)
+    assert res.counts()[1] == 0
+    assert _sat_used(a) and not _sat_used(b)
+    assert b.executed == ["server", "statapp"]
+    rows = [i for i in build_view([str(p) for p in res.out_dir.glob("*.txt")]).items if "Standby" in i.item]
+    assert [(i.item, i.status) for i in rows] == [("CM Standby (cm2)", "OK")]
+
+
+def test_roles_swapped_after_interchange(tmp_path):
+    res, a, b, asked = _run(tmp_path, STANDBY, ACTIVE)
+    assert res.counts()[1] == 0
+    assert _sat_used(b) and not _sat_used(a)
+    assert a.executed == ["statapp", "server", "statapp"] and b.executed == ["df -h"]
+    assert (asked[0].sat_port, asked[0].port, asked[0].login_key) == (5022, 22, "cm2")
+    assert a.closed and b.closed
+    assert (res.out_dir / "cm_standby_CM.txt").exists()
+    assert res.state("cm2") == "완료"
+
+
+def test_unknown_role_keeps_registered_order(tmp_path):
+    res, a, b, _ = _run(tmp_path, "", STANDBY)
+    assert _sat_used(a) and not _sat_used(b)
+
+
+def test_sat_is_not_run_on_standby_when_active_is_not_selected(tmp_path):
+    res, a, b, _ = _run(tmp_path, STANDBY, ACTIVE, only={""})
+    assert not _sat_used(a) and not b.executed
+    assert "Standby" in next(r.error for r in res.results if r.kind == "sat")
+
+
+def test_single_cm_site_is_not_asked_for_its_role(tmp_path):
+    a = _cm(STANDBY)
+    collect(parse_config(CONFIG.split("[device")[0]), a, tmp_path, now=WHEN, log=lambda m: None)
+    assert _sat_used(a) and a.executed == ["df -h"]
+
+
+@pytest.mark.parametrize("text, reason", [
+    (SERVER + STANDBY.replace("3/ 3 UP STANDBY", "0/ 3 DOWN"), "TraceLogger 0/3 DOWN"),
+    (SERVER.replace("Mode: Active ", "Mode: Standby") + STANDBY, "한 대씩이 아님"),
+    (SERVER.replace("Link:   up", "Link:   down") + STANDBY, "Duplication Link"),
+    (SERVER + ACTIVE, "Active 로 동작 중"),
+    (STANDBY, "server 결과를 읽지 못함"),
+    ("알 수 없는 출력", "statapp 결과를 읽지 못함"),
+])
+def test_problem_is_reported(text, reason):
+    item = items.other_item("cm_standby_cm2.txt", text, WHEN)
+    assert item.status == "확인필요" and reason in item.detail
+
+
+def test_only_one_standby():
+    with pytest.raises(ConfigError, match="한 대만"):
+        parse_config(CONFIG + "[device cm3]\ntype = cm2\nhost = 192.0.2.12\nusername = u\n")

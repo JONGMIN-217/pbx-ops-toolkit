@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Callable
@@ -19,7 +19,8 @@ from .config import SiteConfig
 from .sat import SatSession
 from .sunt import SuntSession
 from . import certs, gateways, runs, safety, shell, trunks
-from .devices import CM_LOGIN, GATEWAY_LOGIN, PROFILES, Device
+from ..cm_shell import duplex
+from .devices import CM_LOGIN, GATEWAY_LOGIN, PROFILES, STANDBY, Device
 from .transport import CollectError, Stopped, Transport
 
 
@@ -103,16 +104,19 @@ def collect(cfg: SiteConfig, transport: Transport, out_root: str | Path = "out",
             now: datetime | None = None, log: Callable[[str], None] = print,
             pin: str = "", connect: Callable[[Device], Transport] | None = None,
             only: set[str] | None = None,
-            progress: Callable[[str, str], None] = lambda login, state: None) -> CollectResult:
+            progress: Callable[[str, str], None] = lambda login, state: None,
+            standby_pin: str = "") -> CollectResult:
     """CM 을 먼저, 이어서 cfg.devices 를 차례로 수집한다.
 
     pin: 5022 접속 때 묻는 SAT PIN (묻지 않는 계정이면 빈칸). 파일·로그에 남기지 않는다.
+    standby_pin: 절체로 CM Standby 줄의 서버가 Active 일 때 쓰는 PIN.
     connect: 장비 → 접속 (cfg.devices 가 있을 때 필요). 한 장비가 실패해도 다음 장비로 넘어간다.
     only: 수집할 솔루션(Login.key). 나머지는 같은 날 앞 수집의 결과를 가져와 폴더 하나로 완성한다.
     progress: 솔루션마다 상태가 바뀔 때 (Login.key, 상태).
     중지(Stopped)하면 받은 것까지만 저장하고 끝낸다."""
     now = now or datetime.now()
     before = None
+    duplicated = any(d.type == STANDBY for d in cfg.devices)
     if only is not None:
         before = runs.latest(out_root, cfg.name)
         rest = {n.key for n in cfg.logins} - only
@@ -124,9 +128,21 @@ def collect(cfg: SiteConfig, transport: Transport, out_root: str | Path = "out",
         _carry_over(before, rest, out, result, log)
 
     current = CM_LOGIN
+    registered = transport  # CM 줄에 등록한 서버
+    swapped = False
     try:
         if cfg.sat_plan or cfg.shell_commands:
             progress(CM_LOGIN, "수집 중")
+        if cfg.sat_plan and duplicated and _role(cfg, transport, log) == "standby":
+            other = next((d for d in cfg.devices if d.type == STANDBY), None)
+            if other is None or connect is None:
+                why = "등록한 CM 이 지금 Standby 입니다. CM Standby 도 함께 골라 다시 수집하세요"
+                result.results += [CommandResult("sat", c, False, error=why) for c in cfg.sat_plan]
+                log(f"  실패: {why}")
+                cfg = replace(cfg, sat_commands=[], gateway_user="")
+            else:  # 절체된 상태: 두 서버의 역할을 바꾼다
+                log(f"[CM] SAT·셸 명령은 {other.name} ({other.host}) 에서 실행합니다")
+                transport, pin, swapped = connect(replace(other, sat_port=cfg.port)), standby_pin, True
         if cfg.sat_plan:
             _collect_sat(cfg, transport, out, now, result, log, pin)
         for cmd in cfg.shell_commands:
@@ -156,7 +172,11 @@ def collect(cfg: SiteConfig, transport: Transport, out_root: str | Path = "out",
         for device in cfg.devices:
             current = device.login_key
             progress(current, "수집 중")
-            _collect_device(cfg, device, connect, out, result, log)
+            if device.type == STANDBY and swapped:
+                _collect_device(cfg, replace(device, name="CM", login=device.login_key), lambda d: registered,
+                                out, result, log)
+            else:
+                _collect_device(cfg, device, connect, out, result, log)
             progress(current, result.state(current))
     except Stopped:
         result.stopped = True
@@ -164,8 +184,22 @@ def collect(cfg: SiteConfig, transport: Transport, out_root: str | Path = "out",
         log("중지했습니다. 받은 결과까지만 저장합니다.")
     finally:
         transport.close()
+        registered.close()
         _write_manifest(cfg, out, now, result)
     return result
+
+
+def _role(cfg: SiteConfig, transport: Transport, log) -> str:
+    """CM 줄에 등록한 서버의 지금 역할: 'active' | 'standby' | '' (알 수 없음)."""
+    try:
+        role = duplex.role(transport.exec("statapp", cfg.timeout))
+    except Stopped:
+        raise
+    except CollectError as e:
+        log(f"[CM] Active/Standby 를 확인하지 못함: {e}")
+        return ""
+    log("[CM] " + (role.capitalize() if role else "Active/Standby 를 알 수 없음, 등록한 대로 진행"))
+    return role
 
 
 def _carry_over(before: runs.Run, logins: set[str], out: Path, result: CollectResult, log) -> None:
@@ -236,14 +270,19 @@ def _collect_device(cfg: SiteConfig, device: Device, connect, out: Path, result:
     left = list(device.profile.commands)
     try:
         transport = connect(device)
-        sess = shell.ShellSession(transport.open_channel(), cfg.timeout)
-        sess.login()
+        if device.profile.interactive:
+            sess = shell.ShellSession(transport.open_channel(), cfg.timeout)
+            sess.login()
+            run = sess.run
+        else:
+            def run(cmd: str) -> str:
+                return transport.exec(cmd, cfg.timeout)
         for group in device.profile.groups:
             got: list[tuple[str, str]] = []
             try:
                 for cmd in group.commands:
                     log(f"[{device.label}] {cmd}")
-                    output = sess.run(cmd)
+                    output = run(cmd)
                     left.remove(cmd)
                     why = shell.failed(output)
                     if why:

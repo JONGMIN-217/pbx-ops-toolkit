@@ -49,7 +49,8 @@ pbx-ops.exe collect --config site.ini --analyze --template 양식.xlsx   REM 수
 - [추가]로 사이트 이름·CM 주소·계정·포트·명령을 넣으면 점검 PC 사용자 폴더(`%APPDATA%\pbx-ops\sites\<이름>.ini`)에 저장. 설정 파일을 손으로 만들 필요 없음
 - 기본 명령이 채워져 있음 (list station, display alarms, list registered-ip-stations, list trunk-group, status media-gateways, display holiday-table 1 / server, statapp, almdisplay, tlscertmanage -l, df -h, chronyc sources -v, 백업 폴더 목록). 트렁크는 `status trunk all` 로 전체 조회(아래)
 - 변경 명령은 저장 단계에서 거절
-- 솔루션(CM, G450 자동 찾기, G450, AES, SM, Astra CTI, 녹취)마다 한 줄에 주소·포트·계정·비밀번호를 넣음. SAT PIN 은 CM 줄에만 있음. 비밀번호는 서로 물려쓰지 않음
+- '솔루션별 실행 명령'에서 솔루션마다 실행하는 명령을 봄. CM 은 고칠 수 있고 나머지는 정해져 있음
+- 솔루션(CM, G450 자동 찾기, G450, AES, SM, Astra CTI, 녹취)마다 한 줄에 주소·포트·계정·비밀번호를 넣음. SAT PIN 은 CM·CM Standby 줄에만 있음. 비밀번호는 서로 물려쓰지 않음
 - 비밀번호·PIN 저장: 윈도우 암호화(DPAPI)로 설정 파일 옆 `<이름>.secrets` 에 저장. 같은 PC 의 같은 윈도우 계정에서만 풀림. 칸을 비우고 저장하면 지워지고, 사이트를 삭제하면 같이 삭제. '설정 파일 직접 선택'으로 연 설정은 저장하지 않음
 - [비밀번호 보기]를 누르면 비밀번호·PIN 이 보이고, 다시 누르거나 10초가 지나면 가려짐
 - 자동 수집 탭에서 수집할 솔루션을 체크로 고름. 솔루션마다 상태(대기·수집 중·완료·일부 실패·실패)가 나옴
@@ -60,6 +61,7 @@ pbx-ops.exe collect --config site.ini --analyze --template 양식.xlsx   REM 수
 
 | 종류 (`type`) | 실행하는 조회 명령 | 결과 파일 |
 |---|---|---|
+| CM Standby (`cm2`) | `server`, `statapp` | `cm_standby_<이름>.txt` |
 | G450 (`g450`) | `show system`, `show mgc`, `show faults` | `g450_<이름>.txt` |
 | AES (`aes`) | `swversion`, `statapp` | `aes_<이름>.txt` |
 | SM (`sm`) | `swversion`, `statapp` | `sm_<이름>.txt` |
@@ -72,6 +74,14 @@ pbx-ops.exe collect --config site.ini --analyze --template 양식.xlsx   REM 수
 - 한 장비가 실패해도 다음 장비로 넘어갑니다. 장비 종류를 잘못 골라 결과가 읽히지 않으면 실패로 표시합니다
 - SMGR 은 웹에서만 점검하므로 수집 대상이 아닙니다
 - 상태: 실샘플 출력을 돌려주는 가상 장비로만 시험했습니다. 로그인 화면과 G450 페이지 안내 문구는 실장비에서 확인이 필요합니다
+
+### CM Standby (이중화)
+- 솔루션 추가에서 'CM Standby'를 넣으면 그 서버에서는 셸(22)로 `server`, `statapp` 만 실행합니다. SAT 명령은 Active 에서만 실행합니다
+- 등록한 뒤 절체될 수 있어, SAT 명령 전에 CM 줄 서버의 `statapp` 으로 역할을 확인합니다(프로세스 대부분이 `UP STANDBY` 면 Standby). 반대로 되어 있으면 SAT·셸 명령은 CM Standby 줄의 서버에서, `server`·`statapp` 은 CM 줄의 서버에서 실행합니다. 이때 SAT PIN 은 CM Standby 줄의 값을 씁니다
+- 역할을 알 수 없으면 등록한 대로 진행하고 로그에 남깁니다
+- 명령 버전의 CM Standby PIN 은 실행 시 입력하거나 `--pin-env VAR` 이면 `VAR_STANDBY` 에서 읽습니다
+- 정기점검 표에 'CM Standby' 한 줄이 나옵니다. 프로세스 DOWN, Active·Standby 한 대씩이 아님, 이중화 링크 이상, 결과를 읽지 못함은 확인필요입니다
+- 상태: 출력 형식은 Avaya 공개 문서 기준입니다. 이중화 CM 실샘플로 확인이 필요합니다
 
 ### G450 자동 찾기
 사이트 [수정] 창에서 'G450 자동 찾기'를 추가하고 게이트웨이 공통 계정·비밀번호를 넣으면 주소를 등록하지 않아도 됩니다(설정 파일: `[gateways] username = …`).

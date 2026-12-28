@@ -11,6 +11,7 @@ from typing import Callable
 
 from ..astra import mprc
 from ..aura import status as aura
+from ..cm_shell import duplex
 from ..g450 import show as g450
 from ..linux import resources
 from ..report_fill import vtm
@@ -30,6 +31,7 @@ class Profile:
     label: str
     groups: tuple[Group, ...]
     linux: bool = True
+    interactive: bool = True  # False: 대화형 화면 없이 명령만 실행 (CM 셸)
 
     @property
     def commands(self) -> tuple[str, ...]:
@@ -40,7 +42,9 @@ def _aura(product: str) -> Callable[[str], bool]:
     return lambda text: aura.product(text, aura.split_commands(text)[1]) == product
 
 
+STANDBY = "cm2"  # 이중화 CM 의 다른 한 대. SAT 는 Active 에서만 실행한다
 PROFILES: dict[str, Profile] = {
+    STANDBY: Profile("CM Standby", (Group("cm_standby", duplex.COMMANDS, duplex.looks_like),), interactive=False),
     "g450": Profile("G450", (Group("g450", ("show system", "show mgc", "show faults"), g450.looks_like_g450),),
                     linux=False),
     "aes": Profile("AES", (Group("aes", ("swversion", "statapp"), _aura("AES")),)),
@@ -63,6 +67,7 @@ class Device:
     username: str
     port: int = 22
     login: str = ""  # 비밀번호를 찾는 이름 (빈칸이면 name). CM 에서 찾은 gateway 는 모두 GATEWAY_LOGIN
+    sat_port: int = 0  # SAT 접속에 쓸 때만 (0 이면 port)
 
     @property
     def profile(self) -> Profile:
@@ -85,3 +90,4 @@ class Login:
     label: str
     host: str
     username: str
+    pin: bool = False  # SAT PIN 칸이 있는 솔루션 (CM 과 CM Standby)

@@ -24,7 +24,7 @@ commands =
 zero_ok = ham, dbproxy   ; Astra CTI: 이 사이트에서 쓰지 않아 0(미기동)이어도 되는 프로세스
 
 [device g450-1]          ; CM 외 장비마다 한 구역. 이름은 영문·숫자·-_
-type = g450              ; g450 | aes | sm | astra | vtm (명령은 종류마다 정해져 있음, devices.py)
+type = g450              ; cm2(CM Standby) | g450 | aes | sm | astra | vtm (명령은 종류마다 정해져 있음, devices.py)
 host = 192.0.2.20
 port = 22
 username = inspector
@@ -43,7 +43,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from . import backup, safety
-from .devices import CM_LOGIN, GATEWAY_LOGIN, PROFILES, Device, Login
+from .devices import CM_LOGIN, GATEWAY_LOGIN, PROFILES, STANDBY, Device, Login
 from .gateways import COMMAND as GATEWAY_LIST
 
 HOST_KEY_MODES = ("ask", "accept-new", "strict")
@@ -87,8 +87,8 @@ class SiteConfig:
     def logins(self) -> list[Login]:
         """비밀번호를 넣을 곳: CM, G450 공통 계정, 등록한 장비 순."""
         auto = [Login(GATEWAY_LOGIN, "G450 자동 찾기", "CM 에서 찾음", self.gateway_user)] if self.gateway_user else []
-        return ([Login(CM_LOGIN, "CM", self.host, self.username)] + auto
-                + [Login(d.login_key, d.label, d.host, d.username) for d in self.devices])
+        return ([Login(CM_LOGIN, "CM", self.host, self.username, pin=True)] + auto
+                + [Login(d.login_key, d.label, d.host, d.username, pin=d.type == STANDBY) for d in self.devices])
 
     def select(self, keys: set[str]) -> "SiteConfig":
         """고른 솔루션만 남긴 설정."""
@@ -143,6 +143,8 @@ def _devices(cp: configparser.ConfigParser) -> tuple[list[Device], list[str]]:
         except ValueError:
             errors.append(f"장비 '{name}' 의 포트는 숫자로 입력하세요")
         out.append(d)
+    if sum(d.type == STANDBY for d in out) > 1:
+        errors.append("CM Standby 는 한 대만 등록할 수 있습니다")
     return out, errors
 
 

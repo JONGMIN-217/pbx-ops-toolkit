@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 from . import pipeline, trunks
-from .devices import CM_LOGIN, Device
+from .devices import CM_LOGIN, STANDBY, Device
 from .config import ConfigError, load_config
 from .runner import collect, plan
 from .transport import CollectError, ParamikoTransport
@@ -97,6 +97,11 @@ def main(argv: list[str] | None = None) -> int:
         print("비밀번호가 없습니다: " + ", ".join(n.label for n in missing), file=sys.stderr)
         return 2
 
+    standby_pin = ""
+    if cfg.sat_plan and any(d.type == STANDBY for d in cfg.devices):
+        standby_pin = (os.environ.get(f"{args.pin_env}_STANDBY", "") if args.pin_env or args.password_env
+                       else getpass.getpass("CM Standby SAT PIN (묻지 않는 계정이면 Enter): "))
+
     known = args.known_hosts or str(Path(args.config).resolve().parent / "known_hosts")
     try:
         transport = ParamikoTransport(cfg.host, cfg.username, password, cfg.port, cfg.shell_port,
@@ -108,10 +113,10 @@ def main(argv: list[str] | None = None) -> int:
         password = ""
 
     def connect(d: Device) -> ParamikoTransport:
-        return ParamikoTransport(d.host, d.username, passwords[d.login_key], d.port, d.port,
+        return ParamikoTransport(d.host, d.username, passwords[d.login_key], d.sat_port or d.port, d.port,
                                  cfg.host_key, known, cfg.timeout, _confirm)
 
-    res = collect(cfg, transport, args.out, pin=pin, connect=connect)
+    res = collect(cfg, transport, args.out, pin=pin, connect=connect, standby_pin=standby_pin)
     ok, bad = res.counts()
     print(f"\n저장: {res.out_dir}  (성공 {ok} / 실패 {bad})")
     for line in res.failure_lines():
