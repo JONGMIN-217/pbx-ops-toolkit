@@ -16,15 +16,15 @@ pbx-report-fill --template 양식.xlsx --dry-run *.txt    # 바꿀 칸만 확인
 현장 기준 (2026-12-09 사용자 확인)
 - Status 는 '정상' 같은 글자 대신 **OK**(기본) 또는 **✓**(`--mark check`)만 쓴다.
 - 알람: MAJOR 가 아닌 알람은 보고하지 않는다. MAJOR 도 현장에서 해결하고 보고서에는 쓰지 않는다.
-  → 알람 칸은 OK, MAJOR 가 있으면 **화면에만** "현장에서 해결 후 작성" 경고.
+  → MAJOR 가 남아 있으면 알람 칸을 비우고 경고, 해결 후 다시 수집하면 OK (2026-12-28 변경).
 - 그 외 항목에 이상이 있으면 칸을 **비워 두고** 화면에 사유를 보여 준다 (사람이 확인 후 작성).
 
 | Commend 열에 있는 글자 | 넣는 출력 | 이상 없을 때 | 이상 있을 때 |
 |---|---|---|---|
 | `display alarms` | display alarms | OK | OK + 화면 경고(MAJOR) |
 | `status station` | list station (+ list registered-ip-stations) | OK | 비워 둠 + 화면 사유 |
-| `list trunk-group` | status trunk (없으면 list trunk-group) | OK | 비워 둠 + 화면 사유 |
-| `test singnaling-group` (SM Link) | list trunk-group + status trunk 의 SIP 그룹 | 모두 in-service 면 OK (사용자 12-28) | 비워 둠 + 화면 사유. 일부 그룹만 확인했으면 OK 를 골라 두고 확인필요 |
+| `list trunk-group` | status trunk (list trunk-group 만 있으면 비워 둠) | OK | 비워 둠 + 화면 사유 |
+| `test singnaling-group` (SM Link) | list trunk-group + status trunk 의 SIP 그룹 | 모두 in-service 면 OK (사용자 12-28) | 비워 둠 + 화면 사유. 일부 그룹만 확인했으면 비워 두고 확인필요 |
 | `list media-gateway` | status media-gateways | OK (busy-out·MINOR 알람은 참고) | 링크 down·MAJOR 면 비워 둠 + 화면 사유 |
 | `show faults` (양식 오타 `show faluts` 도 찾음) | G450 CLI 출력 (show system/mgc/faults, 여러 대 가능) | OK | 한 대라도 미등록·링크 down·활성 고장·ALM LED 켜짐이면 비워 둠 + 화면 사유 |
 
@@ -126,3 +126,11 @@ python -m pbx_ops.report_fill --site 사이트이름 --date 2026-12-22 출력파
 ## 다음 단계
 - 녹취(VTM) 시트 실샘플로 형식 확인
 - CTI·녹취 시트
+
+## OK 를 표시하는 기준 (사용자 2026-12-28)
+결과를 모두 읽고 정상임을 확인한 항목만 OK 입니다. 정기점검 표와 점검 문서에 같이 적용합니다.
+- 명령 실패, 빈 결과, 해석 못 한 줄이 있는 결과, 필요한 명령이 빠진 결과(G450 은 `show system`·`show mgc`·`show faults` 모두, AES·SM 은 `statapp`)는 **확인필요**. 점검 문서 칸은 비워 둠
+- 내선은 `list registered-ip-stations` 가 있어야 OK (IP 단말 등록 확인). 트렁크는 모든 그룹의 `status trunk` 가 있어야 OK
+- 미해결 MAJOR 알람이 있으면 알람 칸도 비워 둠. 해결 후 다시 수집
+- 정상 기준이 없는 명령(`list trunk-group`, `display holiday-table`, CM `server`·`statapp`·`almdisplay` 등)은 **판정 안 함**. 표에 한 줄로 나오고, 고르면 원문을 보여 줌
+- 녹취 재기동·포트 칸은 값을 고르지 않고 근거만 보여 줌

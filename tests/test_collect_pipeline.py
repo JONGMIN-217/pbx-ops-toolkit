@@ -48,7 +48,7 @@ def test_pipeline_analysis_and_report(tmp_path, template):  # noqa: F811
     assert "list station" in post.analysis.read_text(encoding="utf-8")
     assert post.report == res.out_dir / "점검보고서_20261210.xlsx"
     ws = openpyxl.load_workbook(post.report)["점검내역"]
-    assert ws["G50"].value == "OK"  # 내선 행
+    assert ws["G50"].value is None  # 내선 행: 등록 목록을 수집하지 않아 비움
     assert ws["G30"].value is None  # display alarms 는 수집 안 했으니 그대로
     assert ws["H10"].value == "2026-12-10"  # 점검 일자 = 수집 날짜
     assert any("보고서:" in m and "칸" in m for m in post.messages)
@@ -59,7 +59,7 @@ def test_pipeline_check_mark_and_custom_output(tmp_path, template):  # noqa: F81
     dest = tmp_path / "결과.xlsx"
     post = pipeline.run(res, template=str(template), report_out=str(dest), mark="check")
     assert post.report == dest and post.analysis is None
-    assert openpyxl.load_workbook(dest)["점검내역"]["G50"].value == "✓"
+    assert openpyxl.load_workbook(dest)["점검내역"]["G50"].value is None
 
 
 def test_pipeline_no_sat_results(tmp_path, template):  # noqa: F811
@@ -124,7 +124,7 @@ def test_analysis_json_and_cert_item(tmp_path):
     assert post.ok and post.analysis_json == res.out_dir / "analysis.json"
     data = json.loads(post.analysis_json.read_text(encoding="utf-8"))
     status = {i["item"]: i["status"] for i in data["items"]}
-    assert status == {"내선": "OK", "인증서": "확인필요"}
+    assert status == {"내선": "확인필요", "인증서": "확인필요"}
     md = post.analysis.read_text(encoding="utf-8")
     assert "| 인증서 | tlscertmanage -l + openssl | 확인필요 |" in md
 

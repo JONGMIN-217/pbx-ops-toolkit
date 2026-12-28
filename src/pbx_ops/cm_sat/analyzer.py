@@ -19,6 +19,7 @@ from .rules import (
     check_capacity,
     check_health,
     check_registered,
+    check_registration_unknown,
     check_software,
     check_stations,
     check_media_gateways,
@@ -138,6 +139,9 @@ def judge(result: AnalysisResult, opts: RuleOptions) -> AnalysisResult:
         result.findings += check_unregistered(p["list station"].records, p["list registered-ip-stations"].records)
     elif "list station" in p or "list registered-ip-stations" in p:
         result.notes.append("list station 과 list registered-ip-stations 를 함께 넣으면 미등록 IP 단말까지 교차 점검합니다.")
+
+        if "list station" in p:
+            result.findings += check_registration_unknown(p["list station"].records)
 
     for cmd, pr in p.items():
         if pr.unparsed:

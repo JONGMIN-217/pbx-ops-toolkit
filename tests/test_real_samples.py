@@ -92,12 +92,12 @@ def test_trunk_group_real():
     by = {x["group"]: x for x in p.records}
     assert by["2"]["name"] == "00-0000-0000(Corp.Fax KT)" and by["2"]["type"] == "co"
     assert by["96"]["members"] == 255 and by["99"]["name"] == "H.323 OFFICE6 TO LAB8"
-    # 멤버 0 그룹은 참고(정보)만 → 항목은 OK
+    # 멤버 0 그룹은 참고(정보)만. 설정 목록이라 정상 기준이 없음 → OK 가 아니라 판정 안 함
     assert [f.target for f in r.findings] == ["트렁크 그룹 99 (H.323 OFFICE6 TO LAB8)"]
     assert r.findings[0].severity == Severity.INFO
     it = item_summaries(r)[0]
-    assert (it.item, it.status) == ("트렁크 그룹", "OK")
-    assert it.detail == "트렁크 그룹 11개 (sip 1, co 2, isdn 8), 멤버 0개 그룹 1 (참고)"
+    assert (it.item, it.status) == ("트렁크 그룹", "판정 안 함")
+    assert it.detail == "트렁크 그룹 11개 (sip 1, co 2, isdn 8), 멤버 0개 그룹 1 (참고) — 정상 기준이 없는 명령, 직접 확인"
 
 
 def test_media_gateways_real():

@@ -126,7 +126,7 @@ def item_summary(text: str):
     if st and not count:
         problems.append("statapp 결과를 읽지 못함 (출력 형식 확인)")
     if not st:
-        parts.append("statapp 없음 (버전만 확인)")
+        problems.append("statapp 결과 없음 (버전만 확인)")
     detail = ", ".join(parts)
     if problems:
         return ItemSummary(command, label, CHECK, count, len(problems), detail + " — 확인: " + ", ".join(problems))

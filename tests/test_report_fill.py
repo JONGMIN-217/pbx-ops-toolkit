@@ -1,3 +1,4 @@
+import re
 import zipfile
 from pathlib import Path
 
@@ -62,11 +63,11 @@ def test_fill_end_to_end(template, tmp_path, capsys):
     assert main(args) == 0
     printed = capsys.readouterr().out
     ws = openpyxl.load_workbook(out)["점검내역"]
-    # 알람: 보고서에는 OK 만, MAJOR 는 화면에만 경고
-    assert ws["G30"].value == "OK" and ws["H30"].value is None
+    # 알람: MAJOR 가 남아 있으면 비우고 화면에 경고
+    assert ws["G30"].value is None and ws["H30"].value is None
     assert "MAJOR 알람 PLAT-ALM @ SERVER" in printed
-    # 내선: 이상 없음(포트 미할당은 정보) → OK, Remark 는 기본으로 안 넣음
-    assert ws["G50"].value == "OK" and ws["H50"].value is None
+    # 내선: 등록 목록이 없어 IP 단말 등록을 확인하지 못함 → 비움
+    assert ws["G50"].value is None and "등록 여부를 확인하지 못함" in printed and ws["H50"].value is None
     # 트렁크(가상 샘플, OOS 포함): 칸 비워 두고 화면에 사유
     assert ws["G52"].value is None
     assert "G52 칸은 비워 둠" in printed and "0001/004" in printed
@@ -76,18 +77,29 @@ def test_fill_end_to_end(template, tmp_path, capsys):
     assert ws["G10"].value == "고객사명"
 
 
+def healthy(tmp_path):
+    """실샘플에서 IP 단말과 MAJOR 알람 줄을 뺀 정상 출력."""
+    station, alarms = tmp_path / "list_station.txt", tmp_path / "display_alarms.txt"
+    lines = (REAL / "list_station.txt").read_text(encoding="utf-8").splitlines()
+    ip = {i for i, ln in enumerate(lines) if re.search(r"\bS\d{6}\b", ln)}  # 단말 하나가 두 줄
+    station.write_text("\n".join(ln for i, ln in enumerate(lines) if i not in ip and i - 1 not in ip), encoding="utf-8")
+    lines = (REAL / "display_alarms.txt").read_text(encoding="utf-8").splitlines()
+    alarms.write_text("\n".join(ln for ln in lines if "MAJOR" not in ln), encoding="utf-8")
+    return [str(station), str(alarms)]
+
+
 def test_check_mark_and_remark_option(template, tmp_path):
     out = tmp_path / "out.xlsx"
     main(["--template", str(template), "-o", str(out), "--mark", "check", "--remark",
-          str(REAL / "list_station.txt"), str(REAL / "display_alarms.txt")])
+          *healthy(tmp_path)])
     ws = openpyxl.load_workbook(out)["점검내역"]
     assert ws["G30"].value == "✓" and ws["H30"].value is None  # 알람 Remark 는 항상 비움
-    assert ws["G50"].value == "✓" and ws["H50"].value == "내선 25개 (IP 18, 포트 미할당 1)"
+    assert ws["G50"].value == "✓" and ws["H50"].value == "내선 7개 (IP 0, 포트 미할당 1)"
 
 
 def test_other_parts_unchanged(template, tmp_path):
     out = tmp_path / "out.xlsx"
-    main(["--template", str(template), "-o", str(out), str(REAL / "display_alarms.txt")])
+    main(["--template", str(template), "-o", str(out), healthy(tmp_path)[1]])
     a, b = zipfile.ZipFile(template), zipfile.ZipFile(out)
     with zipfile.ZipFile(template) as z:
         target = sheet_paths(z)["점검내역"]
@@ -97,7 +109,7 @@ def test_other_parts_unchanged(template, tmp_path):
 
 
 def test_dry_run_writes_nothing(template, tmp_path, capsys):
-    assert main(["--template", str(template), "--dry-run", str(REAL / "display_alarms.txt")]) == 0
+    assert main(["--template", str(template), "--dry-run", healthy(tmp_path)[1]]) == 0
     assert "G30: OK" in capsys.readouterr().out
     assert not list(tmp_path.glob("*_작성.xlsx"))
 
@@ -121,10 +133,11 @@ def test_fill_with_fields_and_export_data(template, tmp_path):
     assert main(["--template", str(template), "-o", str(out),
                  str(REAL / "export_data" / "station.txt"), str(REAL / "fields" / "display_alarms.txt")]) == 0
     ws = openpyxl.load_workbook(out)["점검내역"]
-    assert ws["G30"].value == "OK" and ws["G50"].value == "OK"
+    # 형식이 달라도 같은 판정: MAJOR 있음, 등록 목록 없음 → 둘 다 비움
+    assert ws["G30"].value is None and ws["G50"].value is None
 
 
-def test_trunk_row_uses_list_trunk_group_when_no_status_trunk():
+def test_trunk_row_is_blank_when_no_status_trunk():
     from pathlib import Path
 
     from pbx_ops.cm_sat import analyze_text
@@ -134,8 +147,8 @@ def test_trunk_row_uses_list_trunk_group_when_no_status_trunk():
     result = analyze_text(real.read_text(encoding="utf-8"))
     cells = {"F10": "#list trunk-group", "F11": "#display alarms"}
     updates, warns = plan_updates(cells, result, Layout(), mark="OK", with_remark=True)
-    assert updates["G10"] == "OK"  # 멤버 0 그룹은 참고라 이상 아님
-    assert updates["H10"].startswith("트렁크 그룹 11개")
+    assert "G10" not in updates  # 그룹 목록만으로는 정상인지 알 수 없음
+    assert any("status trunk 결과가 없어" in w for w in warns)
     assert "G11" not in updates  # 알람 출력 없음 → 건드리지 않음
 
 

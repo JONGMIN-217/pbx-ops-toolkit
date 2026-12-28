@@ -124,6 +124,13 @@ def parse_df(text: str) -> list[dict]:
     return rows
 
 
+def unread_df(text: str) -> bool:
+    """머리글 뒤에 사용률 형식으로 읽히지 않은 줄이 있는지."""
+    lines = text.splitlines()
+    head = next((i for i, line in enumerate(lines) if _DF_HEAD.match(line)), len(lines))
+    return any("%" in line and not re.search(r"\s\d+%\s+/\S*\s*$", line) for line in lines[head + 1:])
+
+
 def item_summary(text: str):
     """정기점검 항목 한 줄 (cm_sat.summary.ItemSummary)."""
     from ..cm_sat.summary import CHECK, OK, ItemSummary
@@ -145,6 +152,12 @@ def item_summary(text: str):
         parts.append("디스크 " + ", ".join(f"{d['mount']} {d['use']}%" for d in disks))
         problems += [f"디스크 {d['mount']} {d['use']}%" for d in disks if d["use"] >= DISK_WARN]
     used = [c for c in ("top", "free", "df") if c in cmds]
+    if "top" in used and not cpu:
+        problems.append("top 결과를 읽지 못함")
+    if "free" in used and (not mem or mem["ratio"] is None):
+        problems.append("free 결과를 읽지 못함")
+    if "df" in used and (not disks or unread_df(cmds["df"])):
+        problems.append("df 결과 일부를 읽지 못함" if disks else "df 결과를 읽지 못함")
     label = f"서버 자원 ({host})" if host else "서버 자원"
     detail = ", ".join(parts)
     from .checks import summaries  # 녹취 서버: 재기동·DB·포트 요약도 상세에 (판정은 안 함)
