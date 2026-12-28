@@ -32,7 +32,7 @@ def _app():
 def test_tabs_and_inspect_flow():
     app = _app()
     try:
-        assert len(app.nb.tabs()) == 4
+        assert [app.nb.tab(t, "text").strip() for t in app.nb.tabs()] == ["자동 수집", "정기점검", "holiday-table", "VM 배포"]
         app.inspect.add_files([str(ROOT / "samples/cm_sat/virtual/status_trunk.txt")])
         assert app.inspect.table.rows()[0][:3] == ("트렁크", "status trunk", "확인필요")
         app.holiday.holidays.set(str(ROOT / "samples/holiday/kr_2027.txt"))

@@ -389,6 +389,8 @@ def _run_sunt(sess: SuntSession, cmd: str, out: Path, result: CollectResult, log
     except CollectError as e:
         r = CommandResult("sat", cmd, False, error=str(e))
         log(f"  실패: {e}")
+        if sess.received:  # 원인 확인용. 분석에는 쓰지 않는다
+            _unique(out, file_stem(cmd) + "_failed", ".sunt.log").write_bytes(sess.received.encode("latin-1", "replace"))
     else:
         stem = file_stem(cmd)
         raw_p = _unique(out, stem, ".sunt.log")

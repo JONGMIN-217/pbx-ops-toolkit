@@ -89,3 +89,12 @@ def test_faults_only_without_prompt(tmp_path):
     p.write_text(only, encoding="utf-8")
     rows = build_view([str(p)]).rows()
     assert rows == [("G450 장비", "show faults", "OK", "고장 없음")]
+
+
+def test_fault_group_title_is_not_a_fault():
+    """실장비 화면(2026-12-28)처럼 묶음 제목이 있는 show faults."""
+    t = FULL.replace("No Fault Messages", "-- Hardware Faults --\n + Multiple fans outage, 12/27-19:46:47.00\n"
+                                          " + MGP power warning, 12/27-19:46:47.00")
+    it = show.item_summary(t)
+    assert "활성 고장 2건: + Multiple fans outage" in it.detail and "Hardware Faults" not in it.detail
+    assert it.status == "확인필요" and "FAN 정상" not in it.detail

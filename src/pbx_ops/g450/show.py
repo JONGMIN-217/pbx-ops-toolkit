@@ -117,6 +117,8 @@ def parse_faults(text: str) -> dict:
             m = re.search(r"ALM LED is (\w+)", line)
             d["led"] = m.group(1).lower() if m else ""
             continue
+        if section == "faults" and re.fullmatch(r"--.*--", line):
+            continue  # '-- Hardware Faults --' 같은 묶음 제목
         if section == "faults" and line != "No Fault Messages":
             d["faults"].append(line)
         elif section == "indications" and line != "None":
@@ -213,7 +215,10 @@ def item_summary(text: str):
     if "show mgc" in cmds:
         parts += _mgc_parts(parse_mgc(cmds["show mgc"]), problems)
     if "show faults" in cmds:
-        parts += _fault_parts(parse_faults(cmds["show faults"]), problems)
+        faults = parse_faults(cmds["show faults"])
+        if any("fan" in f.lower() for f in faults["faults"]) and "FAN 정상" in parts:
+            parts.remove("FAN 정상")  # FAN Tray 는 꽂혀 있어도 고장일 수 있음
+        parts += _fault_parts(faults, problems)
     used = [c for c in ("show system", "show mgc", "show faults") if c in cmds]
     command = "show " + "/".join(c.split()[1] for c in used) if used else COMMAND
     label = f"{model} 장비 ({host})" if host else f"{model} 장비"

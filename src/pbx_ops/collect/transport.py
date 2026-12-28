@@ -81,6 +81,14 @@ def open_socket(host: str, port: int, timeout: float, stopped: Callable[[], bool
     raise last
 
 
+class NoReply(CollectError):
+    """응답 대기 시간 초과. received: 그때까지 받은 원문."""
+
+    def __init__(self, received: str, message: str):
+        super().__init__(message)
+        self.received = received
+
+
 class Channel:
     """수신 버퍼를 가진 대화형 채널 기본형. 하위 클래스는 _send / _recv 만 구현."""
 
@@ -113,7 +121,7 @@ class Channel:
                 out, self._buf = self._buf, ""
                 if stopping:
                     raise Stopped()
-                raise CollectError(f"응답 대기 시간 초과 ({timeout:.0f}초). 받은 내용 끝부분: '{readable(out)[-120:]}'")
+                raise NoReply(out, f"응답 대기 시간 초과 ({timeout:.0f}초). 받은 내용 끝부분: '{readable(out)[-120:]}'")
             chunk = self._recv(min(left, 0.5))
             if chunk:
                 self._buf += chunk
