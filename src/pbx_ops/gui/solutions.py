@@ -11,7 +11,7 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import ttk
 
-from ..collect.devices import CM_LOGIN, GATEWAY_LOGIN, PROFILES, Device, Login
+from ..collect.devices import CM_LOGIN, GATEWAY_LOGIN, PROFILES, STANDBY, Device, Login
 from ..collect.sites import SiteForm
 from ..collect.vault import Secrets
 
@@ -68,6 +68,35 @@ def _headings(frame: ttk.Frame, names: tuple[str, ...]) -> None:
         ttk.Label(frame, text=name, foreground=_GRAY).grid(row=0, column=c, sticky="w", padx=2)
 
 
+class CommandTabs(ttk.Notebook):
+    """솔루션마다 실행하는 명령. CM 만 고칠 수 있고 나머지는 정해져 있다 (collect/devices.py)."""
+
+    def __init__(self, master, sat: list[str], shell: list[str]):
+        super().__init__(master)
+        cm = ttk.Frame(self, padding=6)
+        self.add(cm, text="CM (Active)")
+        self.sat = self._editor(cm, 0, "SAT 명령 (한 줄에 하나)", sat)
+        self.shell = self._editor(cm, 1, "셸 명령 (한 줄에 하나)", shell)
+        cm.rowconfigure(1, weight=1)
+        for profile in PROFILES.values():
+            page = ttk.Frame(self, padding=6)
+            self.add(page, text=profile.label)
+            note = "정해진 조회 명령 (바꿀 수 없음)"
+            if profile is PROFILES[STANDBY]:
+                note += " · SAT 명령은 Active 에서만 실행"
+            ttk.Label(page, text=note, foreground=_GRAY).pack(anchor="w")
+            ttk.Label(page, text="\n".join(profile.commands), justify="left").pack(anchor="w", pady=(4, 0))
+
+    @staticmethod
+    def _editor(master, column: int, title: str, lines: list[str]) -> tk.Text:
+        ttk.Label(master, text=title).grid(row=0, column=column, sticky="w", padx=4)
+        text = tk.Text(master, height=11, width=40)
+        text.insert("1.0", "\n".join(lines))
+        text.grid(row=1, column=column, sticky="nsew", padx=4)
+        master.columnconfigure(column, weight=1)
+        return text
+
+
 class EditRow:
     KEYS = (("name", 11), ("host", 15), ("port", 6), ("username", 12), ("password", 14), ("pin", 9))
 
@@ -85,6 +114,8 @@ class EditRow:
         """입력 칸 대신 글자로 보여 줄 칸."""
         if self.kind == _CM:
             return {"name": ""}
+        if self.kind == STANDBY:
+            return {}
         return {"name": "", "host": "CM 에서 찾음", "pin": ""} if self.kind == _AUTO else {"pin": ""}
 
     def get(self, key: str) -> str:
@@ -128,15 +159,16 @@ class SolutionEditor(ttk.Frame):
         return self.rows[0]
 
     def add(self, kind: str) -> EditRow:
-        """빈 줄을 넣는다. G450 자동 찾기는 한 줄만."""
-        same = next((r for r in self.rows if r.kind == _AUTO), None)
-        if kind == _AUTO and same:
+        """빈 줄을 넣는다. G450 자동 찾기와 CM Standby 는 한 줄만."""
+        same = next((r for r in self.rows if r.kind == kind), None)
+        if kind in (_AUTO, STANDBY) and same:
             return same
         used = {r.get("name").lower() for r in self.rows}
         n = 1
         while f"{kind}{n}" in used:
             n += 1
-        row = EditRow(kind, {"name": "" if kind == _AUTO else f"{kind}{n}", "port": "22"})
+        name = {_AUTO: "", STANDBY: STANDBY}.get(kind, f"{kind}{n}")
+        row = EditRow(kind, {"name": name, "port": "22"})
         self._insert(row)
         return row
 
@@ -220,7 +252,7 @@ class SolutionRuns(ttk.Frame):
             password = ttk.Entry(self, textvariable=row.password, width=18)
             password.grid(row=r, column=4, padx=2, pady=1)
             self.reveal.add(password)
-            if row.login.key == CM_LOGIN:
+            if row.login.pin:
                 pin = ttk.Entry(self, textvariable=row.pin, width=10)
                 pin.grid(row=r, column=5, padx=2)
                 self.reveal.add(pin)

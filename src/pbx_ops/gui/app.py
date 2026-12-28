@@ -38,10 +38,10 @@ from ..deploycheck import core as deploy
 from ..vmpatch import cli as vmpatch_cli
 from ..collect import backup, runs
 from ..collect import vault
-from ..collect.devices import CM_LOGIN, Device
+from ..collect.devices import CM_LOGIN, STANDBY, Device
 from .model import COLUMNS, InspectionView, build_view
 from .review_dialog import ReviewDialog
-from .solutions import Secrets, SolutionEditor, SolutionRuns
+from .solutions import CommandTabs, Secrets, SolutionEditor, SolutionRuns
 
 CYCLE_LABELS = {k: v[0] for k, v in backup.CYCLES.items()}  # monthly → 매월
 NO_SITE = "(선택 안 함)"
@@ -637,20 +637,17 @@ class SiteDialog(tk.Toplevel):
         self.solutions = SolutionEditor(box, form, secrets)
         self.solutions.grid(row=r, column=1, sticky="w", pady=(8, 2))
         r += 1
-        ttk.Label(box, text="SAT 명령 (한 줄에 하나)").grid(row=r, column=0, sticky="nw", pady=(8, 2))
-        self.sat = tk.Text(box, height=6, width=40)
-        self.sat.insert("1.0", "\n".join(form.sat_commands))
-        self.sat.grid(row=r, column=1, sticky="nsew", pady=(8, 2))
-        ttk.Label(box, text="셸 명령 (한 줄에 하나)").grid(row=r + 1, column=0, sticky="nw", pady=2)
-        self.shell = tk.Text(box, height=6, width=40)
-        self.shell.insert("1.0", "\n".join(form.shell_commands))
-        self.shell.grid(row=r + 1, column=1, sticky="nsew", pady=2)
+        ttk.Label(box, text="솔루션별 실행 명령").grid(row=r, column=0, sticky="nw", pady=(8, 2))
+        self.commands = CommandTabs(box, form.sat_commands, form.shell_commands)
+        self.commands.grid(row=r, column=1, sticky="nsew", pady=(8, 2))
+        self.sat, self.shell = self.commands.sat, self.commands.shell
+        box.rowconfigure(r, weight=1)
         ttk.Label(box, text="조회 명령만 저장됩니다 (list/display/status, 허용된 셸 명령). 비밀번호·PIN 은 윈도우 암호화로 이 PC 에만 저장합니다.",
-                  foreground="#666").grid(row=r + 2, column=0, columnspan=2, sticky="w", pady=(4, 0))
+                  foreground="#666").grid(row=r + 1, column=0, columnspan=2, sticky="w", pady=(4, 0))
         self.error = ttk.Label(box, text="", foreground="#c62828")
-        self.error.grid(row=r + 3, column=0, columnspan=2, sticky="w")
+        self.error.grid(row=r + 2, column=0, columnspan=2, sticky="w")
         btns = ttk.Frame(box)
-        btns.grid(row=r + 4, column=0, columnspan=2, sticky="e", pady=(6, 0))
+        btns.grid(row=r + 3, column=0, columnspan=2, sticky="e", pady=(6, 0))
         ttk.Button(btns, text="저장", command=self.save).pack(side="left")
         ttk.Button(btns, text="취소", command=self.destroy).pack(side="left", padx=4)
         box.columnconfigure(1, weight=1)
@@ -793,8 +790,8 @@ class CollectTab(ttk.Frame):
         try:
             cfg = sites.load(name, self.sites_dir)
             self._show(str(path), cfg.logins)
-            self.site_note.configure(text=f"솔루션 {len(cfg.logins)}개  ·  SAT 명령 {len(cfg.sat_commands)}개, "
-                                          f"셸 명령 {len(cfg.shell_commands)}개")
+            self.site_note.configure(text=f"솔루션 {len(cfg.logins)}개  ·  CM: SAT 명령 {len(cfg.sat_commands)}개, "
+                                          f"셸 명령 {len(cfg.shell_commands)}개  ·  그 외 솔루션의 명령은 [수정] 창에서 볼 수 있습니다")
         except Exception as e:
             self._show("", [])
             self.site_note.configure(text=f"설정 오류: {e}")
@@ -956,11 +953,13 @@ class CollectTab(ttk.Frame):
                                           cfg.host_key, known, cfg.timeout, self._confirm_host_key, self._stop)
 
             def connect(d: Device) -> ParamikoTransport:
-                return ParamikoTransport(d.host, d.username, secrets[d.login_key][0], d.port, d.port, cfg.host_key,
-                                         known, cfg.timeout, self._confirm_host_key, self._stop)
+                return ParamikoTransport(d.host, d.username, secrets[d.login_key][0], d.sat_port or d.port, d.port,
+                                         cfg.host_key, known, cfg.timeout, self._confirm_host_key, self._stop)
 
+            standby = next((d.login_key for d in cfg.devices if d.type == STANDBY), None)
             res = collect(cfg, transport, outdir, log=lambda m: self._q.put(("log", m)), pin=pin,
-                          connect=connect, only=only, progress=lambda k, state: self._q.put(("state", k, state)))
+                          connect=connect, only=only, progress=lambda k, state: self._q.put(("state", k, state)),
+                          standby_pin=secrets.get(standby, ("", ""))[1])
             ok, bad = res.counts()
             head = "중지함 (받은 결과까지만 저장)" if res.stopped else "저장"
             log.write(f"{head}: {res.out_dir}  (성공 {ok} / 실패 {bad})\n")

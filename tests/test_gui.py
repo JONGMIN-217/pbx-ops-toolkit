@@ -499,3 +499,34 @@ def test_passwords_are_kept_per_site(tmp_path, monkeypatch):
         assert not list(tab.sites_dir.glob("*.secrets"))
     finally:
         app.root.destroy()
+
+
+def test_site_dialog_shows_commands_of_every_solution(tmp_path, monkeypatch):
+    from pbx_ops.collect import sites, vault
+    from pbx_ops.collect.devices import PROFILES
+    from pbx_ops.gui.app import SiteDialog
+
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    monkeypatch.setattr(vault, "available", lambda: False)
+    app = _app()
+    try:
+        form = sites.SiteForm(name="a", host="192.0.2.10", username="u", sat_commands=["list station"], shell_commands=["df -h"])
+        saved = []
+        dlg = SiteDialog(app.collect, form, on_save=lambda *a: saved.append(a))
+        tabs = dlg.commands
+        assert [tabs.tab(t, "text") for t in tabs.tabs()] == ["CM (Active)"] + [p.label for p in PROFILES.values()]
+        for tab_id, profile in zip(tabs.tabs()[1:], PROFILES.values()):
+            shown = [w.cget("text") for w in tabs.nametowidget(tab_id).winfo_children()]
+            assert "\n".join(profile.commands) in shown
+        row = dlg.solutions.add("cm2")
+        assert dlg.solutions.add("cm2") is row  # 한 대만
+        row.vars["host"].set("192.0.2.11")
+        row.vars["username"].set("u2")
+        row.vars["pin"].set("1234")
+        got = dlg.form()
+        assert (got.sat_commands, got.shell_commands) == (["list station"], ["df -h"])
+        assert [(d.name, d.type) for d in got.devices] == [("cm2", "cm2")]
+        assert dlg.solutions.secrets()["cm2"] == ("", "1234")
+        dlg.destroy()
+    finally:
+        app.root.destroy()
