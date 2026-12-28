@@ -258,16 +258,16 @@ def test_screen_only_lines_are_read():
 
 @pytest.mark.parametrize("output, ok", [
     ("/etc/opt/ecs/certs/CA/all-ca.crt\n", True),
-    ("\n[stderr]\nsudo: a password is required\n", False),
+    ("Sorry, user inspector is not allowed to execute this\n", False),
     ("", False),
 ])
 def test_aliased_command_runs_by_its_real_path(output, ok):
     """tlscertmanage 는 CM 에 별칭으로 등록돼 있다 (사내 CM 2026-12-28)."""
-    real = "sudo -n /opt/ecs/sys/tlscertmanage -l"
+    real = "sudo /opt/ecs/sys/tlscertmanage -l"
     cm = FakeTransport(FakeSuntChannel(), {real: output})
     if ok:
         assert shell.exec_command(cm, "tlscertmanage -l", 1) == output
     else:
-        with pytest.raises(shell.CollectError, match="password|출력 없음"):
+        with pytest.raises(shell.CollectError, match="not allowed|출력 없음"):
             shell.exec_command(cm, "tlscertmanage -l", 1)
     assert cm.executed == [real]
