@@ -128,3 +128,13 @@ def test_one_gateway_failure_does_not_stop_the_next(tmp_path):
     collect(parse_config(CONFIG), FakeTransport(FakeSuntChannel(FakeCm())), tmp_path, now=WHEN, log=lambda m: None,
             connect=connect)
     assert tried == ["mg1-GW-1", "mg2-GW-2"]
+
+
+def test_real_sample():
+    from pathlib import Path
+
+    p = Path(__file__).resolve().parents[1] / "samples/cm_sat/real/list_media_gateway.txt"
+    got = gateways.parse(p.read_text(encoding="utf-8"))
+    assert [(g.num, g.name, g.address, g.type, g.registered) for g in got.gateways] == [
+        ("1", "GW-001", "192.0.2.205", "g450", True)]
+    assert build_view([str(p)], now=WHEN).items[0].status == "OK"
