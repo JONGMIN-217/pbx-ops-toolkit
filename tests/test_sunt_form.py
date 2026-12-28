@@ -15,6 +15,7 @@ from sunt_fake import CLEAR_BODY, ESC, FORM, PROMPT, FakeSunt, FakeSuntChannel
 def _fast(monkeypatch):
     monkeypatch.setattr(sunt, "RECOVER_WAIT", 0.2)
     monkeypatch.setattr(sunt, "PAGE_QUIET", 0.05)
+    monkeypatch.setattr(sunt, "CLEAR_WAIT", 0.1)
 
 
 def session(fake):
@@ -97,3 +98,76 @@ def test_page_that_does_not_advance_is_a_failure():
     with pytest.raises(CollectError, match="넘어가지 않음"):
         s.run("display capacity")
     assert s.run("list station").ok
+
+
+class RealCm(FakeSunt):
+    """2026-12-28 사내 CM 의 동작: 알람 결과의 페이지 안내 문구가 다르고, 오류 뒤 친 글자가 명령줄에 남는다."""
+
+    alarm_pages = 3
+    ends_with_prompt = redraws = True
+    left, page = "", 0
+
+    def _alarm_page(self):
+        n = min(self.page, self.alarm_pages)
+        body = f"{CLEAR_BODY}{ESC}[3;34HALARM REPORT{ESC}[8;1HS00005{n}   DIG-IP-S  n 501{n}"
+        if self.ends_with_prompt and n == self.alarm_pages:
+            self.page = 0
+            return f"{body}{ESC}7{ESC}[23;0H{ESC}[0;7mCommand successfully completed{ESC}[0m{ESC}8{PROMPT}"
+        return f"{body}{ESC}7{ESC}[23;0H{ESC}[0;7mpress CANCEL to abort or NEXT PAGE for next page{ESC}[0m{ESC}8"
+
+    def feed(self, data):
+        if self.in_form and data == self.SUBMIT or self.page and data == self.NEXT:
+            self.sent.append(data)
+            self.in_form = False
+            self.page += 1
+            return self._alarm_page()
+        if data in (self.CANCEL, sunt.CLEAR_FIELD) and not self.in_form:
+            self.sent.append(data)
+            self.page = 0
+            if not self.redraws and data == self.CANCEL:
+                return ""  # 취소 키로는 명령줄이 지워지지 않는 장비
+            self.left = ""
+            return PROMPT
+        if data.endswith("\r") and not self.in_form:
+            line = self.left + data[:-1]
+            bad = "long" if data == "list configuration software long\r" else data.split()[0] if self.left else ""
+            if bad:
+                self.sent.append(data)
+                self.left = line[:-4] if bad == "long" else self.left
+                return (f"{ESC}7{ESC}[23;0H{ESC}[0;7m\"{bad}\" is an invalid identifier; please press HELP{ESC}[0m{ESC}8"
+                        f"{PROMPT}{self.left}")
+            if data == "list configuration software\r":
+                self.sent.append(data)
+                return (f"{CLEAR_BODY}{ESC}[3;5HSOFTWARE VERSION{ESC}7{ESC}[23;0H{ESC}[0;7mCommand successfully completed"
+                        f"{ESC}[0m{ESC}8{PROMPT}")
+        return super().feed(data)
+
+
+@pytest.mark.parametrize("ends", [True, False])
+def test_alarm_report_pages(ends):
+    fake = RealCm()
+    fake.ends_with_prompt = ends  # False: 마지막 쪽에서도 같은 안내가 나오면 취소로 나온다
+    s = session(fake)
+    res = s.run("display alarms")
+    assert res.ok and [p.split("S00005")[1][0] for p in res.pages] == ["1", "2", "3"]
+    assert s.run("list station").ok
+
+
+@pytest.mark.parametrize("redraws", [True, False])
+def test_error_text_does_not_stick_to_next_command(redraws):
+    fake = RealCm()
+    fake.redraws = redraws
+    s = session(fake)
+    res = s.run("list configuration software long")
+    assert res.ok and "SOFTWARE VERSION" in res.screen_text()  # long 없이 다시 실행
+    assert not s.run("list nothing").ok
+    assert s.run("list station").ok
+
+
+def test_raw_of_failed_command_is_kept(tmp_path):
+    fake = FakeSunt()
+    fake.submit_works = False
+    cfg = parse_config("[site]\nname = lab\nhost = h\nusername = u\ntimeout = 0.5\n[sat]\ncommands =\n    display alarms\n")
+    res = collect(cfg, FakeTransport(FakeSuntChannel(fake)), tmp_path, log=lambda m: None)
+    assert "options control" in (res.out_dir / "display_alarms_failed.sunt.log").read_text(encoding="latin-1")
+    assert res.failed[0].files == []
