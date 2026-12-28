@@ -150,13 +150,13 @@ class NoPath(FakeTransport):
     def exec(self, command, timeout):
         self.executed.append(command)
         name = next(c for c in self.shell if c in command)
-        how = "login" if "bash -lc" in command else "alias" if "bash -ilc" in command else "path"
+        how = "login" if "bash -lc" in command else "path"
         if self.found == how and "PATH=" in command:
             return f"배너\n__PBX_OPS__\n{self.shell[name]}\n[stderr]\nstty: 오류\n"
         return ("__PBX_OPS__\n" if "PATH=" in command else "\n[stderr]\n") + f"bash: {name}: command not found\n"
 
 
-@pytest.mark.parametrize("found, tries", [("path", 2), ("login", 3), ("alias", 4)])
+@pytest.mark.parametrize("found, tries", [("path", 2), ("login", 3)])
 def test_command_path_is_added_when_not_found(found, tries):
     cm = NoPath(found)
     assert shell.exec_command(cm, "statapp", 1).strip() == STANDBY.strip()
@@ -254,3 +254,20 @@ def test_screen_only_lines_are_read():
     assert not soft.parsed["list configuration software"].unparsed
     mg = analyze_text("status media-gateways\n  ALARM SUMMARY    BUSY-OUT SUMMARY     H.248 LINK SUMMARY\n    Major:    0       Trunks:    0\n  1  0| 0| 2|up\n")
     assert not mg.parsed["status media-gateways"].unparsed
+
+
+@pytest.mark.parametrize("output, ok", [
+    ("/etc/opt/ecs/certs/CA/all-ca.crt\n", True),
+    ("\n[stderr]\nsudo: a password is required\n", False),
+    ("", False),
+])
+def test_aliased_command_runs_by_its_real_path(output, ok):
+    """tlscertmanage 는 CM 에 별칭으로 등록돼 있다 (사내 CM 2026-12-28)."""
+    real = "sudo -n /opt/ecs/sys/tlscertmanage -l"
+    cm = FakeTransport(FakeSuntChannel(), {real: output})
+    if ok:
+        assert shell.exec_command(cm, "tlscertmanage -l", 1) == output
+    else:
+        with pytest.raises(shell.CollectError, match="password|출력 없음"):
+            shell.exec_command(cm, "tlscertmanage -l", 1)
+    assert cm.executed == [real]

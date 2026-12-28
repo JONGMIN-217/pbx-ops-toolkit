@@ -359,6 +359,7 @@ def _collect_sat(cfg, transport, out, now, result, log, pin="") -> None:
 def _collect_cert_dates(cfg, transport, out, now, list_text, result, log) -> None:
     """tlscertmanage -l 에 나온 인증서마다 openssl 로 만료일을 읽어 요약 파일 하나로 저장."""
     targets = [(p, "CA") for p in certs.cert_paths(list_text)]
+    found = []
     for d in certs.id_dirs(list_text):  # 서버/애플리케이션 인증서
         try:
             ls_out = transport.exec(safety.check_shell(certs.ls_command(d)), cfg.timeout)
@@ -366,12 +367,15 @@ def _collect_cert_dates(cfg, transport, out, now, list_text, result, log) -> Non
             raise
         except (safety.NotAllowed, CollectError) as e:
             log(f"  {d} 목록 실패: {e}")
+            found.append(certs.CertDate(d, kind="ID", error=str(e)))
             continue
+        if certs.ls_error(ls_out):
+            log(f"  {d} 목록 실패: {certs.ls_error(ls_out)}")
+            found.append(certs.CertDate(d, kind="ID", error=certs.ls_error(ls_out)))
         targets += [(p, "체인" if "chain" in p.rsplit("/", 1)[-1].lower() else "ID")
                     for p in certs.ls_cert_files(d, ls_out)]
-    if not targets:
+    if not targets and not found:
         return
-    found = []
     for path, kind in targets:
         cmd = certs.date_command(path)
         try:
