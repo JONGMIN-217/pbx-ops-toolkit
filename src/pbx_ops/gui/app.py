@@ -767,7 +767,7 @@ class CollectTab(ttk.Frame):
         self._q: queue.Queue = queue.Queue()
         self.refresh_sites()
 
-    # ---- 사이트 목록 (점검 PC 사용자 폴더, 비밀번호 저장 안 함)
+    # ---- 사이트 목록 (점검 PC 사용자 폴더, 비밀번호는 vault 가 암호문으로)
     def refresh_sites(self, select: str | None = None) -> None:
         names = list(sites.list_sites(self.sites_dir))
         self.site_box.configure(values=names)
