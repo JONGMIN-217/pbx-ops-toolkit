@@ -24,6 +24,7 @@ pbx-report-fill --template 양식.xlsx --dry-run *.txt    # 바꿀 칸만 확인
 | `display alarms` | display alarms | OK | OK + 화면 경고(MAJOR) |
 | `status station` | list station (+ list registered-ip-stations) | OK | 비워 둠 + 화면 사유 |
 | `list trunk-group` | status trunk (없으면 list trunk-group) | OK | 비워 둠 + 화면 사유 |
+| `test singnaling-group` (SM Link) | list trunk-group + status trunk 의 SIP 그룹 | 모두 in-service 면 OK (사용자 12-28) | 비워 둠 + 화면 사유. 일부 그룹만 확인했으면 OK 를 골라 두고 확인필요 |
 | `list media-gateway` | status media-gateways | OK (busy-out·MINOR 알람은 참고) | 링크 down·MAJOR 면 비워 둠 + 화면 사유 |
 | `show faults` (양식 오타 `show faluts` 도 찾음) | G450 CLI 출력 (show system/mgc/faults, 여러 대 가능) | OK | 한 대라도 미등록·링크 down·활성 고장·ALM LED 켜짐이면 비워 둠 + 화면 사유 |
 

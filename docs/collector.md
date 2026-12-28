@@ -46,8 +46,23 @@ pbx-ops.exe collect --config site.ini --analyze --template 양식.xlsx   REM 수
 
 ## 화면에서 쓰기 (`pbx-ops-gui.exe` → 자동 수집 탭)
 - [추가]로 사이트 이름·CM 주소·계정·포트·명령을 넣으면 점검 PC 사용자 폴더(`%APPDATA%\pbx-ops\sites\<이름>.ini`)에 저장. 설정 파일을 손으로 만들 필요 없음
-- 기본 명령이 채워져 있음 (list station, display alarms, list registered-ip-stations, list trunk-group, status media-gateways, display holiday-table 1 / server, statapp, almdisplay, tlscertmanage -l, df -h, chronyc sources -v, 백업 폴더 목록). 트렁크는 사이트마다 그룹 번호를 넣어 추가
+- 기본 명령이 채워져 있음 (list station, display alarms, list registered-ip-stations, list trunk-group, status media-gateways, display holiday-table 1 / server, statapp, almdisplay, tlscertmanage -l, df -h, chronyc sources -v, 백업 폴더 목록). 트렁크는 `status trunk all` 로 전체 조회(아래)
 - 변경 명령은 저장 단계에서 거절. 비밀번호는 저장하지 않고 [점검 시작] 때만 입력
+
+## 트렁크 그룹 전체 조회
+그룹 번호를 몰라도 되고, 일부만 뽑을 필요가 없습니다. SAT 명령에 한 줄만 넣습니다.
+
+| 설정에 적는 줄 | 하는 일 |
+|---|---|
+| `status trunk all` | `list trunk-group` 에서 찾은 모든 그룹에 `status trunk <번호>` 실행 (새 사이트 기본값) |
+| `status trunk sip` | SIP 그룹만 (SM 연결 확인) |
+
+- 이 두 줄은 CM 명령이 아니라 수집기가 풀어서 실행하는 표시입니다. CM 에는 `list trunk-group`, `status trunk <번호>` 만 보냅니다
+- 멤버 0개 그룹은 건너뜁니다. 이미 조회한 그룹은 다시 조회하지 않습니다
+- 한 그룹이 실패해도 다음 그룹으로 넘어갑니다. 두 그룹이 연속 응답 없으면 나머지는 조회하지 않고 실패로 남깁니다
+- 정기점검 탭의 '트렁크' 항목을 고르면 그룹별 상태가 비정상, 확인 안 함, 정상 순으로 나옵니다
+- 전에 만든 사이트 설정에는 이 줄이 없습니다. 사이트 [수정]에서 SAT 명령에 추가하세요
+- `terminal = sunt` 에서만 됩니다. 가상 화면으로 시험했고 실장비에서는 아직 확인하지 않았습니다
 
 ## 안전 장치
 | 항목 | 내용 |

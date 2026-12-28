@@ -12,6 +12,7 @@ from pathlib import Path
 from ..cm_sat.analyzer import AnalysisResult, analyze_texts
 from ..cm_sat.models import Finding
 from ..cm_sat.summary import ItemSummary, item_summaries
+from ..cm_sat.trunk_groups import ordered
 from ..collect import backup
 from ..g450 import show as g450_show
 from ..linux import chrony
@@ -51,6 +52,9 @@ class InspectionView:
         for f in found:
             lines.append(f"- [{f.severity.label}] {f.target}  {f.item}={f.value}")
             lines.append(f"    {f.reason}")
+        trunk = self.result.parsed.get("status trunk") if self.result and it.command == "status trunk" else None
+        if trunk and trunk.meta.get("groups"):
+            lines += ["", "그룹별 상태"] + [f"  {g.label}: {g.text()}" for g in ordered(trunk.meta["groups"])]
         return "\n".join(lines)
 
     def summary_line(self) -> str:

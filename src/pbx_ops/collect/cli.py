@@ -14,7 +14,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import pipeline
+from . import pipeline, trunks
 from .config import ConfigError, load_config
 from .runner import collect, plan
 from .transport import CollectError, ParamikoTransport
@@ -66,7 +66,7 @@ def main(argv: list[str] | None = None) -> int:
     steps = plan(cfg)
     print(f"사이트: {cfg.name}  (SAT 포트 {cfg.port}, 셸 포트 {cfg.shell_port})")
     for kind, cmd in steps:
-        print(f"  [{kind}] {cmd}")
+        print(f"  [{kind}] {cmd}{trunks.describe(cmd)}")
     if args.dry_run:
         print("--dry-run: 접속하지 않았습니다.")
         return 0

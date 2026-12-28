@@ -14,10 +14,10 @@ from pathlib import Path
 
 from .config import ConfigError, SiteConfig, load_config, parse_config
 
-# 기본 점검 명령 (예시 설정과 같은 구성. 트렁크 그룹 번호는 사이트마다 달라 기본에서 뺌)
+# 기본 점검 명령 (예시 설정과 같은 구성. status trunk all = 트렁크 그룹마다 조회, trunks.py)
 DEFAULT_SAT = ["list station", "display alarms", "list registered-ip-stations", "list trunk-group",
                "status media-gateways", "display holiday-table 1", "display capacity", "status health",
-               "list configuration software long"]
+               "list configuration software long", "status trunk all"]
 DEFAULT_SHELL = ["server", "statapp", "almdisplay", "tlscertmanage -l", "df -h", "chronyc sources -v", "ls -l /var/home/ftp/pub/"]
 
 
