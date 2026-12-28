@@ -118,7 +118,8 @@ def exec_command(transport: Transport, cmd: str, timeout: float) -> str:
     if not missing:
         return output
     body = f"{_CM_PATH}; echo {_MARK}; {cmd} 2>&1"  # 표시 앞의 로그인 배너와 오류 출력은 버린다
-    for retry in (body, f"TERM=vt100 timeout {max(int(timeout), 1)} bash -lc {shlex.quote(body)} </dev/null"):
+    login = f"TERM=vt100 timeout {max(int(timeout), 1)} bash {{}} {shlex.quote(body)} </dev/null"
+    for retry in (body, login.format("-lc"), login.format("-ilc")):  # -i: 별칭으로 등록된 명령까지
         got = transport.exec(retry, timeout)
         if _MARK not in got:
             continue

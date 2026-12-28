@@ -19,6 +19,7 @@ from ..models import ParseResult
 
 _KV = re.compile(r"^\s*(Memory Resident|Disk Resident|Disk Second Copy):\s*(.*?)\s*$")
 _BLOCK = re.compile(r"^\s*(SOFTWARE VERSION|TRANSLATION DATE)\s*$")
+_TITLE = re.compile(r"^\s*SOFTWARE VERSIONS\s*$")  # 자동 수집 화면에만 있는 제목 줄
 
 
 def parse(lines: list[str]) -> ParseResult:
@@ -27,7 +28,7 @@ def parse(lines: list[str]) -> ParseResult:
     block = "SOFTWARE VERSION"  # 제목 줄이 구간 분리에 쓰여 빠질 수 있음
     seen = False
     for line in lines:
-        if not line.strip():
+        if not line.strip() or _TITLE.match(line):
             continue
         m = _BLOCK.match(line)
         if m:

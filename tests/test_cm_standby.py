@@ -1,6 +1,6 @@
 """CM 이중화: Standby 에서는 server·statapp 만, SAT 명령은 Active 에서만.
 
-출력은 Avaya 공개 문서 형식으로 만든 가상 값이다 (이중화 CM 실샘플 확인 전)."""
+출력 형식은 사내 이중화 CM 실출력(2026-12-28)이고 서버 이름은 가상이다."""
 
 import os
 import shutil
@@ -19,24 +19,29 @@ from sunt_fake import FakeSuntChannel
 
 WHEN = datetime(2026, 12, 28, 15, 0)
 SERVER = """\
-SERVER STATUS
+                                SERVER STATUS
 
-Cluster ID:         001
-Duplication:        full
-Standby Busied:     no
-Standby Refreshed:  yes
-Standby Shadowing:  on
-Duplication Link:   up
+                                Cluster ID: 001
+                               Duplication: sw
+                            Standby Busied? no
+                         Standby Refreshed? yes
+                         Standby Shadowing: on
+                          Duplication Link: up
+       Elapsed Time since Init/Interchange: 0d 01:57:45
 
-cm-a                          cm-b
-ID: 001 (1)                   ID: 001 (2)
-Mode: Active                  Mode: Standby
-Major Alarms: no              Major Alarms: no
-Server Hardware: okay         Server Hardware: okay
-Processes: okay               Processes: okay
+               cm-a                                    cm-b
+
+                ID: 001 (1)                             ID: 002 (2)
+              Mode: Active                            Mode: Standby
+      Major Alarms: no                        Major Alarms: no
+      Minor Alarms: yes                       Minor Alarms: yes
+Processor Ethernet: up                  Processor Ethernet: up
+       PE Priority: high                       PE Priority: high
+   Server Hardware: okay                   Server Hardware: okay
+         Processes: okay                         Processes: okay
 """
 ACTIVE = "Watchdog        17/17 UP\nTraceLogger      3/ 3 UP\nCommunicaMgr    88/88 UP\n"
-STANDBY = "Watchdog        17/17 UP\nTraceLogger      3/ 3 UP STANDBY\nCommunicaMgr    88/88 UP STANDBY\n"
+STANDBY = "Watchdog        17/17 UP STANDBY\nTraceLogger      3/ 3 UP STANDBY\nCommunicaMgr    88/88 UP STANDBY\n"
 CONFIG = """
 [site]
 name = lab
@@ -119,8 +124,8 @@ def test_single_cm_site_is_not_asked_for_its_role(tmp_path):
 
 @pytest.mark.parametrize("text, reason", [
     (SERVER + STANDBY.replace("3/ 3 UP STANDBY", "0/ 3 DOWN"), "TraceLogger 0/3 DOWN"),
-    (SERVER.replace("Mode: Active ", "Mode: Standby") + STANDBY, "한 대씩이 아님"),
-    (SERVER.replace("Link:   up", "Link:   down") + STANDBY, "Duplication Link"),
+    (SERVER.replace("Mode: Active", "Mode: Standby") + STANDBY, "한 대씩이 아님"),
+    (SERVER.replace("Link: up", "Link: down") + STANDBY, "Duplication Link"),
     (SERVER + ACTIVE, "Active 로 동작 중"),
     (STANDBY, "server 결과를 읽지 못함"),
     ("알 수 없는 출력", "statapp 결과를 읽지 못함"),
@@ -145,13 +150,13 @@ class NoPath(FakeTransport):
     def exec(self, command, timeout):
         self.executed.append(command)
         name = next(c for c in self.shell if c in command)
-        login = "bash -lc" in command
-        if self.found == ("login" if login else "path") and "PATH=" in command:
+        how = "login" if "bash -lc" in command else "alias" if "bash -ilc" in command else "path"
+        if self.found == how and "PATH=" in command:
             return f"배너\n__PBX_OPS__\n{self.shell[name]}\n[stderr]\nstty: 오류\n"
         return ("__PBX_OPS__\n" if "PATH=" in command else "\n[stderr]\n") + f"bash: {name}: command not found\n"
 
 
-@pytest.mark.parametrize("found, tries", [("path", 2), ("login", 3)])
+@pytest.mark.parametrize("found, tries", [("path", 2), ("login", 3), ("alias", 4)])
 def test_command_path_is_added_when_not_found(found, tries):
     cm = NoPath(found)
     assert shell.exec_command(cm, "statapp", 1).strip() == STANDBY.strip()
@@ -189,3 +194,63 @@ def test_retry_runs_in_a_real_shell(tmp_path, monkeypatch):
     assert shell.exec_command(t, "statapp", 5) == "Watchdog 17/17 UP\n"
     t.skip_path = True
     assert shell.exec_command(t, "statapp", 5) == "Watchdog 17/17 UP\n"
+
+
+def _item(name, text):
+    return items.other_item(name, text, WHEN)
+
+
+def test_active_server_items():
+    assert (_item("shell_server.txt", SERVER).status, _item("shell_statapp.txt", ACTIVE).status) == ("OK", "OK")
+
+
+@pytest.mark.parametrize("name, text, reason", [
+    ("shell_server.txt", SERVER.replace("Busied? no", "Busied? yes"), "Standby Busied: yes"),
+    ("shell_server.txt", SERVER.replace("Refreshed? yes", "Refreshed? no"), "Standby Refreshed: no"),
+    ("shell_server.txt", SERVER.replace("Major Alarms: no", "Major Alarms: yes", 1), "Major Alarms: yes/no"),
+    ("shell_server.txt", SERVER.replace("Standby Shadowing: on", ""), "Standby Shadowing 을 읽지 못함"),
+    ("shell_statapp.txt", STANDBY, "Active 가 아니라 Standby"),
+    ("shell_statapp.txt", ACTIVE.replace("88/88", "80/88"), "CommunicaMgr 80/88 UP"),
+    ("shell_statapp.txt", "Watchdog  17/17 UP\n", "CommunicaMgr 줄이 없음"),
+])
+def test_active_problem_is_reported(name, text, reason):
+    item = _item(name, text)
+    assert item.status == "확인필요" and reason in item.detail
+
+
+ALARMS = """\
+CommunicaMgr ALARMS
+===================
+
+No CommunicaMgr Alarms
+
+SERVER ALARMS
+=============
+
+ID   Source     EvtID  Lvl  Ack  Date
+0    _PE        2      MIN  Y    Mon Dec 28 13:52:41 KST 2026
+"""
+
+
+@pytest.mark.parametrize("text, status", [
+    (ALARMS, "OK"),
+    (ALARMS.replace("MIN", "MAJ"), "확인필요"),
+    (ALARMS.replace("No CommunicaMgr Alarms", "알 수 없는 줄"), "확인필요"),
+    (ALARMS[:ALARMS.index("SERVER")], "확인필요"),
+])
+def test_almdisplay(text, status):
+    assert _item("shell_almdisplay.txt", text).status == status
+
+
+def test_screen_only_lines_are_read():
+    """자동 수집 화면에만 있고 ASA 저장 파일에는 없는 줄 (실장비 2026-12-28)."""
+    from pbx_ops.cm_sat import analyze_text
+
+    health = "status health\n   OCC:   0%\n   ALARMS:Maj:   {}   Min:   1  Wrn:  20\n   Logins:01 BUSYOUT:Trk:   0  Stn:   0 Oth:   0\n"
+    ok, bad = analyze_text(health.format(0)), analyze_text(health.format(2))
+    assert not ok.parsed["status health"].unparsed and not ok.findings
+    assert bad.findings[0].item == "MAJOR 알람"
+    soft = analyze_text("list configuration software-versions\n      SOFTWARE VERSIONS\n    SOFTWARE VERSION\n       Memory Resident: R020\n")
+    assert not soft.parsed["list configuration software"].unparsed
+    mg = analyze_text("status media-gateways\n  ALARM SUMMARY    BUSY-OUT SUMMARY     H.248 LINK SUMMARY\n    Major:    0       Trunks:    0\n  1  0| 0| 2|up\n")
+    assert not mg.parsed["status media-gateways"].unparsed

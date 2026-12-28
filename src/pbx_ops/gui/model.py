@@ -70,6 +70,9 @@ def _unjudged(name: str, text: str) -> ItemSummary:
         return ItemSummary("-", f"수집 실패 ({name})", CHECK, 0, 1, missing)
     if not text.strip():
         return ItemSummary("-", f"빈 결과 ({name})", CHECK, 0, 1, "받은 내용이 없음")
+    if name.lower().startswith("display_holiday_table"):
+        return ItemSummary("display holiday-table", f"공휴일 테이블 ({name})", UNJUDGED, 0, 0,
+                           "정상 기준이 없는 명령, 아래 원문을 직접 확인")
     return ItemSummary("-", name, UNJUDGED, 0, 0, "정상 여부를 판단하는 기능이 없는 결과, 아래 원문을 직접 확인")
 
 
@@ -89,6 +92,8 @@ def build_view(paths: list[str], now: datetime | None = None,
             continue
         item = items.other_item(Path(p).name, text, now, cycle, astra_zero_ok)
         if item:
+            if item.command in ("server", "statapp", "almdisplay", "server/statapp"):
+                view.raw[item.item] = text
             extra.append(item)
         elif not analyze_texts([(Path(p).name, text)]).parsed:
             row = _unjudged(Path(p).name, text)

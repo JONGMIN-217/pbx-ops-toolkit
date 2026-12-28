@@ -17,6 +17,7 @@ import re
 from ..models import ParseResult
 
 _OCC = re.compile(r"\bOCC:\s*(\d+)%")
+_ALARMS = re.compile(r"ALARMS:\s*Maj:\s*(\d+)\s+Min:\s*(\d+)\s+Wrn:\s*(\d+)")  # 자동 수집 화면에만 있는 줄
 _LOGINS = re.compile(r"Logins:\s*(\d+)")
 _BUSY = re.compile(r"(Trk|Stn|Oth):\s*(\d+)")
 _OVERLOAD = re.compile(r"^\s*(Entry|Exit) Time of Most Recent Traffic Overload Interval:\s*(.*?)\s*$")
@@ -28,7 +29,7 @@ _FOOTER = re.compile(r"Use 'Status Media-Gateways'", re.I)
 def parse(lines: list[str]) -> ParseResult:
     res = ParseResult(command="status health")
     rec: dict = {"occ": None, "logins": None, "busy_trk": 0, "busy_stn": 0, "busy_oth": 0,
-                 "overload_entry": "", "overload_exit": ""}
+                 "overload_entry": "", "overload_exit": "", "major": 0}
     cabinets = []
     seen = False
     for line in lines:
@@ -45,6 +46,9 @@ def parse(lines: list[str]) -> ParseResult:
         hit = False
         if (m := _OCC.search(line)):
             rec["occ"] = int(m.group(1))
+            hit = True
+        if (m := _ALARMS.search(line)):
+            rec["major"] = int(m.group(1))
             hit = True
         if (m := _LOGINS.search(line)):
             rec["logins"] = int(m.group(1))

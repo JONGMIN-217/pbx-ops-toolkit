@@ -10,7 +10,7 @@ from datetime import datetime
 from .astra import mprc as astra_mprc
 from .aura import status as aura_status
 from .cm_shell import duplex
-from .collect import backup, certs, gateways
+from .collect import backup, certs, gateways, shell
 from .g450 import show as g450_show
 from .linux import chrony
 from .linux import resources as linux_res
@@ -21,6 +21,9 @@ def other_item(name: str, text: str, now: datetime, cycle: str = backup.DEFAULT_
     """name: 파일 이름 (어느 서버의 결과인지 구분하는 데만 씀)."""
     if name.lower().startswith("cm_standby_"):
         return duplex.item_summary(text)
+    judge = duplex.ACTIVE_ITEMS.get(name.lower())
+    if judge and text.strip() and not shell.no_command(text):
+        return judge(text)
     if backup.looks_like_listing(text):
         return backup.item_summary(text, now, cycle)
     if gateways.looks_like(text):
