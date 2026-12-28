@@ -148,10 +148,15 @@ def readable(raw: str) -> str:
     return " ".join(_ESC.sub(" ", raw).split())
 
 
+SUDO_PROMPT = "PBX_OPS_SUDO:"  # sudo 가 비밀번호를 묻는 것을 다른 출력과 헷갈리지 않게
+
+
 class Transport(Protocol):
     def open_channel(self) -> Channel: ...
 
     def exec(self, command: str, timeout: float) -> str: ...
+
+    def exec_sudo(self, command: str, timeout: float) -> str: ...
 
     def close(self) -> None: ...
 
@@ -314,6 +319,42 @@ class ParamikoTransport:
         text, e = got.decode("utf-8", "replace"), errs.decode("utf-8", "replace")
         return text + (f"\n[stderr]\n{e}" if e.strip() else "")
 
+    def exec_sudo(self, command: str, timeout: float) -> str:
+        """sudo 로 실행한다. sudo 가 비밀번호를 물을 때만 로그인 비밀번호를 한 번 보낸다 (틀려도 다시 보내지 않음: 계정 잠금 방지).
+
+        PuTTY 로 치는 것과 같게 터미널을 붙인다. 이때 sudo 는 입력한 비밀번호를 화면에 되돌리지 않는다."""
+        client = self._client(self.shell_port)
+        got, sent = b"", False
+        prompt = SUDO_PROMPT.encode()
+        try:
+            chan = client.get_transport().open_session(timeout=timeout)
+            try:
+                chan.get_pty(term="vt100", width=200, height=1000)
+                chan.exec_command(f"sudo -p {SUDO_PROMPT} {command}")
+                deadline = time.monotonic() + timeout
+                while True:
+                    if self._stop.is_set():
+                        raise Stopped()
+                    if chan.recv_ready():
+                        got += chan.recv(65536)
+                        deadline = time.monotonic() + timeout
+                        if got.count(prompt) > 1:
+                            raise CollectError("sudo 비밀번호가 맞지 않음 (로그인 비밀번호를 보냄)")
+                        if prompt in got and not sent:
+                            chan.sendall(self._password.encode("utf-8") + b"\n")
+                            sent = True
+                        continue
+                    if (chan.eof_received or chan.closed) and not chan.recv_ready():
+                        break
+                    if time.monotonic() >= deadline:
+                        raise CollectError(f"응답 대기 시간 초과 ({timeout:.0f}초)")
+                    time.sleep(0.05)
+            finally:
+                chan.close()
+        except (OSError, EOFError, self._pm.SSHException) as ex:
+            raise CollectError(f"명령 실행 실패: {ex}") from ex
+        return got.split(prompt)[-1].decode("utf-8", "replace").replace("\r\n", "\n").lstrip("\n")
+
     def close(self) -> None:
         for c in self._clients.values():
             c.close()
@@ -358,6 +399,9 @@ class FakeTransport:
         if command not in self.shell:
             raise CollectError(f"모의 응답 없음: {command}")
         return self.shell[command]
+
+    def exec_sudo(self, command: str, timeout: float) -> str:
+        return self.exec("sudo " + command, timeout)
 
     def close(self) -> None:
         self.closed = True

@@ -9,6 +9,7 @@ import pytest
 
 paramiko = pytest.importorskip("paramiko")
 
+from pbx_ops.collect import shell  # noqa: E402
 from pbx_ops.collect.config import parse_config  # noqa: E402
 from pbx_ops.collect.runner import collect  # noqa: E402
 from pbx_ops.collect.transport import CollectError, ParamikoTransport  # noqa: E402
@@ -69,7 +70,28 @@ def _sat_loop(chan):
             chan.sendall(OSSI.get(first, f"{first}\ne\tunknown\nt\n").encode())
 
 
-MODE = {"sat": "ossi"}
+MODE = {"sat": "ossi", "sudo": PW}
+SENT = []  # sudo 가 받은 비밀번호
+
+
+def _sudo(chan, command):
+    """sudo 처럼: 비밀번호를 묻고, 틀리면 다시 묻는다. MODE["sudo"] 가 None 이면 묻지 않는다."""
+    prompt = command.split()[2]
+    if MODE["sudo"] is not None:
+        chan.sendall(b"\r\nWe trust you have received the usual lecture\r\n\r\n" + prompt.encode())
+        while True:
+            line = b""
+            while not line.endswith(b"\n"):
+                data = chan.recv(100)
+                if not data:
+                    return
+                line += data
+            SENT.append(line.decode().strip())
+            if SENT[-1] == MODE["sudo"]:
+                chan.sendall(b"\r\n")
+                break
+            chan.sendall(b"\r\nSorry, try again.\r\n" + prompt.encode())
+    chan.sendall(b"1. /etc/aaa/CA/smgrCA.crt\r\n   issuer\r\n")
 
 
 def _sunt_loop(chan):
@@ -116,7 +138,10 @@ def _serve(sock, key):
             ev, _ = server._slot(chan)
             ev.wait(5)
             cmd = server._slot(chan)[1]
-            if cmd:
+            if cmd and cmd.startswith("sudo "):
+                _sudo(chan, cmd)
+                chan.close()
+            elif cmd:
                 chan.sendall(f"output of {cmd}\n".encode())
                 chan.send_exit_status(0)
                 chan.close()
@@ -271,3 +296,21 @@ def test_stop_while_connecting(monkeypatch):
         tr.open_socket("127.0.0.1", 9, 5, lambda: next(left))
     with pytest.raises(TimeoutError):
         tr.open_socket("127.0.0.1", 9, 0.05, lambda: False)
+
+
+@pytest.mark.parametrize("asks, sent", [(PW, [PW]), (None, [])])
+def test_sudo_uses_the_login_password_only_when_asked(fake_cm, monkeypatch, asks, sent):
+    monkeypatch.setitem(MODE, "sudo", asks)
+    SENT.clear()
+    t = ParamikoTransport("127.0.0.1", USER, PW, fake_cm, fake_cm, "accept-new", None, 5)
+    assert shell.exec_command(t, "tlscertmanage -l", 5) == "1. /etc/aaa/CA/smgrCA.crt\n   issuer\n"
+    assert SENT == sent
+
+
+def test_wrong_sudo_password_is_sent_once(fake_cm, monkeypatch):
+    monkeypatch.setitem(MODE, "sudo", "다른 비밀번호")
+    SENT.clear()
+    t = ParamikoTransport("127.0.0.1", USER, PW, fake_cm, fake_cm, "accept-new", None, 5)
+    with pytest.raises(CollectError, match="sudo 비밀번호가 맞지 않음") as e:
+        shell.exec_command(t, "tlscertmanage -l", 5)
+    assert SENT == [PW] and PW not in str(e.value)

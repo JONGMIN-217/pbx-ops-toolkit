@@ -7,7 +7,7 @@ from pbx_ops.collect.config import parse_config
 from pbx_ops.collect.runner import collect
 from pbx_ops.collect.transport import FakeTransport, ScriptedChannel
 
-TLS = "sudo -n /opt/ecs/sys/tlscertmanage -l"  # CM 별칭의 실제 경로
+TLS = "sudo /opt/ecs/sys/tlscertmanage -l"  # CM 별칭의 실제 경로
 # 사내 CM 의 tlscertmanage -l 출력 형식 (2026-12-10, 경로·issuer 만 있음)
 LIST_OUT = """
 The following CA certificates are installed in /etc/aaa/CA:
