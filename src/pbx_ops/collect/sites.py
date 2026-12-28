@@ -41,12 +41,14 @@ class SiteForm:
     cycle: str = "monthly"  # 점검 주기 monthly(매월) | quarterly(분기)
     astra_zero_ok: str = ""  # Astra CTI 에서 0 이어도 되는 프로세스 (쉼표 구분)
     devices: list[Device] = field(default_factory=list)  # CM 외 장비
+    gateway_user: str = ""  # CM 에서 찾은 G450 에 쓸 계정 (빈칸이면 찾지 않음)
+    gateway_port: str = "22"
 
     @classmethod
     def from_config(cls, cfg: SiteConfig) -> "SiteForm":
         return cls(cfg.name, cfg.host, cfg.username, str(cfg.port), str(cfg.shell_port),
                    list(cfg.sat_commands), list(cfg.shell_commands), cfg.cycle,
-                   ", ".join(cfg.astra_zero_ok), list(cfg.devices))
+                   ", ".join(cfg.astra_zero_ok), list(cfg.devices), cfg.gateway_user, str(cfg.gateway_port))
 
 
 def render_ini(form: SiteForm) -> str:
@@ -69,6 +71,8 @@ def render_ini(form: SiteForm) -> str:
         + (f"\n[astra]\nzero_ok = {form.astra_zero_ok.strip()}\n" if form.astra_zero_ok.strip() else "")
         + "".join(f"\n[device {d.name}]\ntype = {d.type}\nhost = {d.host}\nport = {d.port}\nusername = {d.username}\n"
                   for d in form.devices)
+        + (f"\n[gateways]\nusername = {form.gateway_user.strip()}\nport = {form.gateway_port}\n"
+           if form.gateway_user.strip() else "")
     )
 
 
@@ -81,6 +85,8 @@ def validate(form: SiteForm) -> SiteConfig:
         raise ConfigError("Astra 프로세스 목록에 ; # 를 넣을 수 없습니다 (쉼표로 구분)")
     if any(ch in form.host for ch in " ;#\n"):
         raise ConfigError("주소에 공백이나 ; # 를 넣을 수 없습니다")
+    if any(ch in form.gateway_user.strip() for ch in " ;#\n"):
+        raise ConfigError("G450 계정에 공백이나 ; # 를 넣을 수 없습니다")
     for d in form.devices:
         if any(ch in d.name + d.host + d.username for ch in " ;#[]\n"):
             raise ConfigError(f"장비 '{d.name}' 의 이름·주소·계정에 공백이나 ; # [ ] 를 넣을 수 없습니다")

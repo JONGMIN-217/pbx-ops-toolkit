@@ -17,8 +17,8 @@ from . import ossi
 from .config import SiteConfig
 from .sat import SatSession
 from .sunt import SuntSession
-from . import certs, runs, safety, shell, trunks
-from .devices import Device
+from . import certs, gateways, runs, safety, shell, trunks
+from .devices import PROFILES, Device
 from .transport import CollectError, Stopped, Transport
 
 
@@ -70,7 +70,8 @@ class CollectResult:
 
 
 def plan(cfg: SiteConfig) -> list[tuple[str, str]]:
-    return ([("sat", c) for c in cfg.sat_commands] + [("shell", c) for c in cfg.shell_commands]
+    auto = [("G450 (CM 에서 찾은 장비마다)", c) for c in PROFILES["g450"].commands] if cfg.gateway_user else []
+    return ([("sat", c) for c in cfg.sat_plan] + [("shell", c) for c in cfg.shell_commands] + auto
             + [(d.label, c) for d in cfg.devices for c in d.profile.commands])
 
 
@@ -97,7 +98,7 @@ def collect(cfg: SiteConfig, transport: Transport, out_root: str | Path = "out",
     result = CollectResult(out_dir=out, when=now)
 
     try:
-        if cfg.sat_commands:
+        if cfg.sat_plan:
             _collect_sat(cfg, transport, out, now, result, log, pin)
         for cmd in cfg.shell_commands:
             log(f"[shell] {cmd}")
@@ -115,7 +116,7 @@ def collect(cfg: SiteConfig, transport: Transport, out_root: str | Path = "out",
             if cmd == certs.LIST_COMMAND:
                 _collect_cert_dates(cfg, transport, out, now, text, result, log)
         transport.close()
-        for device in cfg.devices:
+        for device in _found_gateways(cfg, out, result, log) + cfg.devices:
             _collect_device(cfg, device, connect, out, result, log)
     except Stopped:
         result.stopped = True
@@ -124,6 +125,39 @@ def collect(cfg: SiteConfig, transport: Transport, out_root: str | Path = "out",
         transport.close()
         _write_manifest(cfg, out, now, result)
     return result
+
+
+def _found_gateways(cfg: SiteConfig, out: Path, result: CollectResult, log) -> list[Device]:
+    """list media-gateway 결과에서 접속할 G450·G430. 접속할 수 없는 것은 실패로 남긴다."""
+    if not cfg.gateway_user:
+        return []
+
+    def fail(where: str, why: str) -> None:
+        result.results.append(CommandResult("device", "show system 등", False, error=why, device=where))
+        log(f"  {where}: {why}")
+
+    got = next((r for r in result.results if r.kind == "sat" and r.ok and r.command.lower() == gateways.COMMAND), None)
+    text = "".join((out / f).read_text(encoding="utf-8") for f in got.files if f.endswith(".txt")) if got else ""
+    if not gateways.looks_like(text):
+        fail("G450 자동 찾기", f"CM 에서 {gateways.COMMAND} 결과를 받지 못해 찾지 못함")
+        return []
+    listed = gateways.parse(text)
+    if listed.unparsed:
+        fail("G450 자동 찾기", f"해석 못 한 줄 {len(listed.unparsed)}개: 빠진 장비가 있을 수 있음")
+    manual = {d.host for d in cfg.devices}
+    found = []
+    for g in listed.gateways:
+        d = gateways.to_device(g, cfg.gateway_user, cfg.gateway_port)
+        if g.address in manual:
+            continue  # 직접 등록한 장비로 수집
+        if g.type not in gateways.SUPPORTED:
+            fail(f"{g.type.upper()} {d.name}", "G450·G430 이 아니라 수집하지 않음")
+        elif not g.registered or not g.address:
+            fail(d.label, "CM 에 등록되지 않은 상태라 접속하지 않음" if not g.registered else "IPv4 주소가 없음")
+        else:
+            found.append(d)
+    log(f"CM 에서 찾은 게이트웨이 {len(listed.gateways)}대 중 {len(found)}대에 접속")
+    return found
 
 
 def _collect_device(cfg: SiteConfig, device: Device, connect, out: Path, result: CollectResult, log) -> None:
@@ -186,12 +220,12 @@ def _collect_sat(cfg, transport, out, now, result, log, pin="") -> None:
     except Stopped:
         raise
     except CollectError as e:
-        for cmd in cfg.sat_commands:
+        for cmd in cfg.sat_plan:
             result.results.append(CommandResult("sat", cmd, False, error=f"SAT 접속 실패: {e}"))
         log(f"[sat] 접속 실패: {e}")
         return
     try:
-        for cmd in cfg.sat_commands:
+        for cmd in cfg.sat_plan:
             if trunks.is_sweep(cmd):
                 result.results.append(CommandResult("sat", cmd, False, error="terminal = sunt 에서만 지원"))
                 continue
@@ -265,13 +299,13 @@ def _collect_sunt(cfg, transport, out, result, log, pin="") -> None:
     except Stopped:
         raise
     except CollectError as e:
-        for cmd in cfg.sat_commands:
+        for cmd in cfg.sat_plan:
             result.results.append(CommandResult("sat", cmd, False, error=f"SAT 접속 실패: {e}"))
         log(f"[sat] 접속 실패: {e}")
         return
     try:
-        sweeps = [c for c in cfg.sat_commands if trunks.is_sweep(c)]
-        for cmd in cfg.sat_commands:
+        sweeps = [c for c in cfg.sat_plan if trunks.is_sweep(c)]
+        for cmd in cfg.sat_plan:
             if cmd not in sweeps:
                 _run_sunt(sess, cmd, out, result, log)
         for cmd in sweeps:  # 그룹 목록이 필요해 마지막에

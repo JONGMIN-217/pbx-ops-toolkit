@@ -86,16 +86,16 @@ def main(argv: list[str] | None = None) -> int:
             return 2
     else:
         password = getpass.getpass(f"{cfg.username} 비밀번호: ")
-        if cfg.sat_commands and not pin:
+        if cfg.sat_plan and not pin:
             pin = getpass.getpass("SAT PIN (묻지 않는 계정이면 Enter): ")
 
     given = {}
-    for d in cfg.devices:
+    for d in cfg.logins:
         if args.password_env:
             given[d.name] = os.environ.get(f"{args.password_env}_{d.name}", "")
         else:
             given[d.name] = getpass.getpass(f"{d.label} ({d.username}) 비밀번호 (같은 계정의 앞 장비와 같으면 Enter): ")
-    passwords, missing = resolve_passwords(cfg.username, password, cfg.devices, given)
+    passwords, missing = resolve_passwords(cfg.username, password, cfg.logins, given)
     if missing:
         print("비밀번호가 없습니다: " + ", ".join(d.label for d in missing), file=sys.stderr)
         return 2
@@ -111,7 +111,7 @@ def main(argv: list[str] | None = None) -> int:
         password = ""
 
     def connect(d: Device) -> ParamikoTransport:
-        return ParamikoTransport(d.host, d.username, passwords[d.name], d.port, d.port,
+        return ParamikoTransport(d.host, d.username, passwords[d.login or d.name], d.port, d.port,
                                  cfg.host_key, known, cfg.timeout, _confirm)
 
     res = collect(cfg, transport, args.out, pin=pin, connect=connect)
