@@ -3,7 +3,13 @@
 폐쇄망 점검 PC(Python 미설치)에서 USB 로 반입해 쓰기 위한 실행 파일.
 
 ## 받는 법
-GitHub 레포 → Actions → "build-windows-exe" → 최근 성공한 실행 → Artifacts 의 `pbx-ops-windows` 다운로드 (zip 안에 `pbx-ops.exe`).
+GitHub 레포 → Actions → "build-windows-exe" → 최근 성공한 실행 → Artifacts 의 `pbx-ops-windows-<버전>` 다운로드 (zip 안에 `pbx-ops.exe`, `pbx-ops-gui.exe`).
+
+## 버전 확인
+빌드할 때마다 번호가 올라갑니다 (예: `0.1.147`).
+- 화면 버전: 창 제목에 버전·빌드 시각·커밋. 명령 버전: `pbx-ops.exe --version`
+- 실행하지 않고 보기: exe 우클릭 → 속성 → 자세히
+- 정기점검 탭의 '자동 수집 결과 사용' 줄에 그 결과를 만든 버전이 나옵니다. 지금 프로그램과 다르면 다시 수집하라고 표시합니다
 
 ## 화면 버전 (pbx-ops-gui.exe) - 권장
 같은 zip 안의 `pbx-ops-gui.exe` 를 더블클릭. 명령어 입력 없음.

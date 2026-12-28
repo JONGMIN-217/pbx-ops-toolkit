@@ -321,6 +321,29 @@ def test_inspect_loads_latest_collection_of_site(tmp_path, monkeypatch):
         app.root.destroy()
 
 
+def test_result_from_another_version_is_marked(tmp_path, monkeypatch):
+    import json
+
+    from pbx_ops import __version__
+    from pbx_ops.collect import runs
+
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    folder = _saved_run(tmp_path, "site-a")
+    app = _app()
+    try:
+        tab = app.inspect
+        assert __version__ in app.root.title()
+        tab.load_run(runs.load(folder))
+        assert "버전 모름" in tab.run_note.cget("text") and "다시 하세요" in tab.run_note.cget("text")
+        data = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+        data["tool"] = f"pbx-ops {__version__}"
+        (folder / "manifest.json").write_text(json.dumps(data), encoding="utf-8")
+        tab.load_run(runs.load(folder))
+        assert f"버전 {__version__}" in tab.run_note.cget("text") and "다시" not in tab.run_note.cget("text")
+    finally:
+        app.root.destroy()
+
+
 def test_collect_done_fills_inspect_tab(tmp_path, monkeypatch):
     from pbx_ops.collect import runs, sites
 
