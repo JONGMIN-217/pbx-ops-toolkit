@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 
 from .models import Section
-from .parsers import aesvcs
+from .parsers import aesvcs, systime
 
 # 화면 제목 -> 명령 키
 TITLES: dict[str, str] = {
@@ -47,6 +47,7 @@ COMMAND_ALIASES: dict[str, str] = {
     "list configuration": "list configuration software",  # list configuration software (long)
     "list measurements": "list measurements occupancy summary",  # 지금은 occupancy summary 만 해석
     "test license": "test results",
+    "display time": systime.TIME,
 }
 
 # CLI --type 용 짧은 이름
@@ -65,6 +66,8 @@ SHORT_TYPES: dict[str, str] = {
     "aeslink": aesvcs.LINK,
     "aescti": aesvcs.CTI,
     "aesif": aesvcs.INTERFACE,
+    "time": systime.TIME,
+    "save": systime.SAVE,
 }
 
 _PAGE_SUFFIX = re.compile(r"\s+Page\s+\d+(\s+of\s+\d+)?\s*$", re.I)
@@ -86,6 +89,8 @@ HEADER_SIGNATURES: list[tuple[re.Pattern, str]] = [
     (re.compile(r"^\s*Srvr/\s+AE Services"), aesvcs.LINK),
     (re.compile(r"^\s*CTI\s+Version\s+Mnt"), aesvcs.CTI),
     (re.compile(r"^\s*Local Node\s+Enabled\?"), aesvcs.INTERFACE),
+    (re.compile(r"^\s*Day of the Week:"), systime.TIME),
+    (re.compile(r"^\s*Command Completion Status\s+Error Code"), systime.SAVE),
 ]
 
 _NOISE = [

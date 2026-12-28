@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 from ..cm_sat.analyzer import AnalysisResult
 from ..cm_sat.models import Severity
-from ..cm_sat.parsers import aesvcs
+from ..cm_sat.parsers import aesvcs, systime
 from ..cm_sat.rules import alarm_summary
 from ..cm_sat.summary import detail
 from ..cm_sat.trunk_groups import SIP, GroupState, coverage
@@ -40,6 +40,9 @@ ITEM_RULES = [
     # AES·CTI Link 행 '#test aes link N'·'#test cti-link N': test 대신 status aes 3개로 연결 확인 (사용자 12-28)
     ItemRule("aes_link", re.compile(r"(test|status)\s+aes\w*\s+link", re.I), aesvcs.LINK),
     ItemRule("cti_link", re.compile(r"(test|status)\s+(aes\w*\s+)?cti", re.I), aesvcs.CTI),
+    ItemRule("time", re.compile(r"display\s+time\b", re.I), systime.TIME),
+    # 저장은 조회가 아니라 자동 수집하지 않는다. 작업자가 저장한 결과 파일이 있을 때만 판정
+    ItemRule("save", re.compile(r"save\s+translation", re.I), systime.SAVE),
     # Media Gateway (G450) 연결 상태: '#list media-gateway, #test media-gateway N' 행
     ItemRule("media_gw", re.compile(r"list\s+media-gateway", re.I), "status media-gateways"),
     # Media Gateway (G450) 상태: '#show faults' 행 (양식에 'faluts' 로 오타가 있어도 찾음). G450 CLI 출력에서 판정
@@ -221,7 +224,7 @@ def evaluate(result: AnalysisResult, rule: ItemRule, mark: str = "OK",
 
         issues = issues or [left]
 
-    remark = detail(source, parsed.records, parsed.meta) if rule.key in ("station", "trunk", "media_gw", "health", "software", "cti_link") else ""
+    remark = detail(source, parsed.records, parsed.meta) if rule.key in ("station", "trunk", "media_gw", "health", "software", "cti_link", "time", "save") else ""
     return ItemResult(rule.key, None if issues else mark, remark, warns)
 
 

@@ -19,9 +19,15 @@ from .config import ConfigError, SiteConfig, load_config, parse_config
 # 기본 점검 명령 (예시 설정과 같은 구성. status trunk all = 트렁크 그룹마다 조회, trunks.py)
 DEFAULT_SAT = ["list station", "display alarms", "list registered-ip-stations", "list trunk-group",
                "status media-gateways", "display holiday-table 1", "display capacity", "status health",
-               "list configuration software long", "status aes link", "status aes cti", "status aes interface",
+               "list configuration software long", "display time", "status aes link", "status aes cti", "status aes interface",
                "status trunk all"]
 DEFAULT_SHELL = ["server", "statapp", "almdisplay", "tlscertmanage -l", "df -h", "chronyc sources -v", "ls -l /var/home/ftp/pub/"]
+
+
+def missing_defaults(commands: list[str]) -> list[str]:
+    """사이트의 SAT 명령에 없는 기본 명령 (프로그램을 바꾸면 기본 명령이 늘 수 있음)."""
+    have = {" ".join(c.lower().split()) for c in commands}
+    return [c for c in DEFAULT_SAT if c not in have]
 
 
 def default_dir() -> Path:

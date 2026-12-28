@@ -1,0 +1,22 @@
+# 사내 CM 실출력 (2026-12-28, ASA export screen capture)
+                  Voice System name:                                                                                 
+        DATE                                                                    
+                                                                                
+            Day of the Week: Monday         Month: December                     
+           Day of the Month: 28              Year: 2026                         
+                                                                                
+        TIME                                                                    
+                                                                                
+            Hour: 17  Minute: 22    Second: 55   Type: Standard                 
+                                                                                
+                        Daylight Saving Rule: 0                                 
+                                                                                
+  WARNING: Changing the date or time may impact BCMS, CDR, SCHEDULED EVENTS,    
+           and MEASUREMENTS                                                     
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                

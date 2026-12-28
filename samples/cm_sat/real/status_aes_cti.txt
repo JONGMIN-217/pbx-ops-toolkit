@@ -1,0 +1,22 @@
+# 사내 CM 실출력 (2026-12-28, ASA export screen capture). 마스킹: AES 이름, IP
+             Voice System name:                                                                                 
+CTI   Version  Mnt   AE Services      Service       Msgs     Msgs               
+Link           Busy  Server           State         Sent     Rcvd               
+                                                                                
+1     13       no    aes-01           established   15       15                 
+2     13       no    aes-02           established   15       15                 
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                

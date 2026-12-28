@@ -1,0 +1,22 @@
+# 사내 CM 실출력 (2026-12-28, ASA export screen capture)
+                  Voice System name:                                                                                 
+           Command Completion Status                                 Error Code 
+                                                                                
+           Success, see SMI File Synchronization for LSP/ESS status  0          
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                

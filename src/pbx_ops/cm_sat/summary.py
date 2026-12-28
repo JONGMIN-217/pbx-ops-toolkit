@@ -35,6 +35,8 @@ ITEM_NAMES = {
     "status aes link": "AES 링크",
     "status aes cti": "CTI 링크",
     "status aes interface": "AES 인터페이스",
+    "display time": "서버 시각",
+    "save translation": "번역 저장",
 }
 
 # display capacity 에서 보고서 License 행과 화면 요약에 쓰는 줄 (보고서 설명 칸 글자, section, 이름)
@@ -94,6 +96,13 @@ def detail(command: str, records: list[dict], meta: dict | None = None) -> str:
         if len(active) > len(major):
             parts.append(f"MAJOR 외 {len(active) - len(major)}건 (보고 대상 아님)")
         return ", ".join(parts)
+    if command == "display time":
+        from .rules import seconds_text
+
+        return ", ".join(f"CM {r['time']}" + ("" if r["diff"] is None else f" (수집 PC 와 차이 {seconds_text(r['diff'])})" if r["diff"]
+                                              else " (수집 PC 와 일치)") for r in records)
+    if command == "save translation":
+        return ", ".join(f"{r['status']} (코드 {r['code']})" for r in records)
     if command == "status aes link":
         return f"연결된 링크 {len(records)}개 (" + ", ".join(r["server"] for r in records) + ")"
     if command == "status aes cti":

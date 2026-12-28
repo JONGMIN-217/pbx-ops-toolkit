@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Callable
 
 from .. import __version__
+from ..cm_sat.parsers import systime
 from . import ossi
 from .config import SiteConfig
 from .sat import SatSession
@@ -425,6 +426,7 @@ def _run_sunt(sess: SuntSession, cmd: str, out: Path, result: CollectResult, log
     """명령 하나 실행·저장. (결과, 화면 텍스트). 응답 시간 초과는 files 가 빈 실패로 남긴다."""
     log(f"[sat] {cmd}")
     text = ""
+    sent = datetime.now()
     try:
         res = sess.run(cmd)
     except Stopped:
@@ -441,6 +443,8 @@ def _run_sunt(sess: SuntSession, cmd: str, out: Path, result: CollectResult, log
         files = [raw_p.name]
         if res.pages:
             text = res.screen_text()
+            if cmd.lower() == systime.TIME:
+                text += systime.pc_line(sent, datetime.now())
             txt = _unique(out, stem, ".txt")
             txt.write_text(text, encoding="utf-8")
             files.append(txt.name)
