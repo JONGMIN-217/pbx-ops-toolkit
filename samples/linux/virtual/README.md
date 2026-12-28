@@ -6,4 +6,5 @@ CTI(Astra)·녹취(VTM) 점검서의 CPU·메모리·디스크 행용. 실샘플
 | 파일 | 명령 |
 |---|---|
 | cti_resources.txt | `top -n 1 -b`, `free -h`, `df -h` (프롬프트로 이어 붙임) |
+| chronyc_sources_v.txt | `chronyc sources -v` (chrony 공식 문서 형식, 동기화 1·함께 사용 1·응답 없음 1) |
 | vtm_check.txt | 녹취(VTM) 점검서 명령 전부: `top`, `free -h`, `df -h`, `last -F reboot \| head -5`, `ps -ef \| grep -i sql`, `ss -nlpt` |

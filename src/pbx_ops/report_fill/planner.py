@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from ..astra import mprc as astra_mprc
 from ..cm_sat.analyzer import AnalysisResult, analyze_texts
 from ..g450 import show as g450_show
+from ..linux import chrony
 from ..linux import resources as linux_res
 from . import cti as cti_fill
 from . import vtm as vtm_fill
@@ -33,6 +34,7 @@ class ReportPlan:
     g450_texts: list[str] = field(default_factory=list)
     cti_texts: list[str] = field(default_factory=list)
     vtm_texts: list[str] = field(default_factory=list)
+    ntp_texts: list[tuple[str, str]] = field(default_factory=list)  # chronyc 출력 (파일 이름, 내용)
     cells: dict[str, dict[str, str]] = field(default_factory=dict)  # 시트 이름 → 양식 칸 글자
     rich: dict[str, dict[str, str]] = field(default_factory=dict)  # 시트 이름 → 칸 → 서식 XML(shared string)
     texts: list[tuple[str, str]] = field(default_factory=list)  # (파일 이름, 내용) 원본 그대로
@@ -55,11 +57,12 @@ def split_texts(texts: list[tuple[str, str]]) -> tuple[list[tuple[str, str]], li
 def plan_report(template: str, texts: list[tuple[str, str]], mark: str = "OK", with_remark: bool = False,
                 date: str | None = None, astra_zero_ok: str = "", sheet: str = Layout.sheet) -> ReportPlan:
     sat, g450, cti, vtm = split_texts(texts)
-    result = analyze_texts(sat)
-    if not result.parsed and not g450 and not cti and not vtm:
-        raise PlanError("인식한 SAT·G450·CTI·녹취 출력이 없습니다.")
+    ntp = [(n, t) for n, t in sat if chrony.looks_like(t)]
+    result = analyze_texts([x for x in sat if x not in ntp])
+    if not result.parsed and not g450 and not cti and not vtm and not ntp:
+        raise PlanError("인식한 SAT·G450·CTI·녹취·NTP 출력이 없습니다.")
     plan = ReportPlan(template, Layout(sheet=sheet), result=result, g450_texts=g450, cti_texts=cti, vtm_texts=vtm,
-                      texts=list(texts))
+                      ntp_texts=ntp, texts=list(texts))
     try:
         with zipfile.ZipFile(template) as z:
             paths = sheet_paths(z)
@@ -77,7 +80,7 @@ def plan_report(template: str, texts: list[tuple[str, str]], mark: str = "OK", w
         raise PlanError(f"양식 파일을 열 수 없습니다: {e}") from e
 
     cells = plan.cells[sheet]
-    updates, warnings = plan_updates(cells, result, plan.layout, mark, with_remark, g450)
+    updates, warnings = plan_updates(cells, result, plan.layout, mark, with_remark, g450, ntp)
     if date:
         for coord in header_value_cells(cells, "점검 일자"):
             if not cells.get(coord, "").strip():

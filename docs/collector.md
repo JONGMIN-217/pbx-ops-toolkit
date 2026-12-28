@@ -46,7 +46,7 @@ pbx-ops.exe collect --config site.ini --analyze --template 양식.xlsx   REM 수
 
 ## 화면에서 쓰기 (`pbx-ops-gui.exe` → 자동 수집 탭)
 - [추가]로 사이트 이름·CM 주소·계정·포트·명령을 넣으면 점검 PC 사용자 폴더(`%APPDATA%\pbx-ops\sites\<이름>.ini`)에 저장. 설정 파일을 손으로 만들 필요 없음
-- 기본 명령이 채워져 있음 (list station, display alarms, list registered-ip-stations, list trunk-group, status media-gateways, display holiday-table 1 / server, statapp, almdisplay, tlscertmanage -l, df -h, 백업 폴더 목록). 트렁크는 사이트마다 그룹 번호를 넣어 추가
+- 기본 명령이 채워져 있음 (list station, display alarms, list registered-ip-stations, list trunk-group, status media-gateways, display holiday-table 1 / server, statapp, almdisplay, tlscertmanage -l, df -h, chronyc sources -v, 백업 폴더 목록). 트렁크는 사이트마다 그룹 번호를 넣어 추가
 - 변경 명령은 저장 단계에서 거절. 비밀번호는 저장하지 않고 [점검 시작] 때만 입력
 
 ## 안전 장치

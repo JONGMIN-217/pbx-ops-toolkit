@@ -31,6 +31,7 @@ pbx-report-fill --template 양식.xlsx --dry-run *.txt    # 바꿀 칸만 확인
 | `list configuration software` | list configuration software long | OK | 메모리·디스크 버전/번역 다름, 두 번째 사본 good 아님 → 비워 둠 |
 | `test license` | test 결과 화면 (TEST RESULTS, `LIC-ERR 1484 PASS`) | OK | PASS 아니면 비워 둠 + 화면 사유 |
 | `display errors`, `list history` | display alarms (사용자 기준 12-23: 알람에 이상 없으면 OK) | OK | 미해결 MAJOR 알람이 있으면 비워 둠 |
+| `chronyc sources` (NTP 행) | chronyc sources -v (CM·파일 서버 셸) | 동기화 중(`*`)인 서버가 있으면 OK | 없거나 최근 응답이 없으면 비워 둠 + 화면 사유 |
 | `display capacity` (License 3행) | display capacity | Status 칸의 `U ( ) A ( ) Limited ( )` 에 사용·가용·한도 | 한도 90% 이상이면 값은 넣고 화면에 경고 |
 
 License 3행은 Commend 가 모두 `#display capacity` 라 **설명(E) 칸**으로 구분한다.
@@ -39,6 +40,9 @@ License 3행은 Commend 가 모두 `#display capacity` 라 **설명(E) 칸**으�
 - `Logged-In ACD Agents` → `Logged-In ACD Agents`
 
 양식의 Limited 값(사이트별로 미리 적힌 숫자)과 실제 한도가 다르면 실제 값으로 바꾸고 화면에 알린다. U 칸에 이미 숫자가 있으면 건드리지 않는다.
+
+NTP 행은 CM 행과 파일 서버 행이 따로 있다. 파일 이름에 `파일서버` 또는 `file_server` 가 있으면 파일 서버 행, 없으면 CM 행에 넣는다.
+파일 서버 출력은 반드시 이 이름으로 저장한다. 형식은 chrony 공식 문서 기준이며 실샘플로는 아직 확인하지 않았다.
 
 G450 출력은 SSH 화면 텍스트(프롬프트 `호스트(super)# show ...` 포함)를 그대로 넣으면 된다. 파일 내용으로 자동 구분한다.
 
