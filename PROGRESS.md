@@ -55,7 +55,7 @@
   1. ✅ 양식 등록소·입력 칸 목록·양식 보호 (PR #43, CLI 만)
   2. ✅ 승인 화면 (PR #44): 칸마다 제안 값 + 근거 + 승인, 승인한 칸만 guarded_write. 정상 항목 일괄 승인, 확인필요·수동은 개별. 값은 정해진 것만(사용자 12-22 결정: OK/✓·양식 체크 항목·계산 값, 직접 입력 없음, Remark 제외). 정기점검 탭 [사이트에 등록] 으로 양식 등록
   3. ✅ 사이트 설정 창에서 양식 등록·교체·해제 (PR #45). 점검 주기·Astra 0 허용과 한 창. 이름 바꾸면 양식도 옮김, 사이트 삭제 시 양식도 삭제
-  4. 수동 칸 줄이기: ✅ 1차(PR #46) 명령 이름과 같은 출력 파일이 있으면 원본 앞부분을 근거로 표시('수동(출력)'). ✅ 2차(PR #47) test license 해석·판정(실샘플), display errors·list history 는 알람 기준 OK(사용자 12-23). ✅ 3차(PR #50) `chronyc sources -v` → NTP 두 행(CM / 파일 서버) 판정. chrony 공식 문서 형식, 가상 샘플만. 다음: 남은 5개는 '필요한 실샘플 > 지금 필요한 것' 실샘플 받으면 해석·판정
+  4. 수동 칸 줄이기: ✅ 1차(PR #46) 명령 이름과 같은 출력 파일이 있으면 원본 앞부분을 근거로 표시('수동(출력)'). ✅ 2차(PR #47) test license 해석·판정(실샘플), display errors·list history 는 알람 기준 OK(사용자 12-23). ✅ 3차(PR #50) `chronyc sources -v` → NTP 두 행(CM / 파일 서버) 판정. chrony 공식 문서 형식, 가상 샘플만. ✅ 4차(PR #51) AES·CTI 링크 행은 `status aes link/cti/interface` 출력 원본을 근거로 표시(사용자 12-28: test 는 안 하고 연결만 확인). 다음: 남은 것은 '필요한 실샘플 > 지금 필요한 것' 실샘플 받으면 해석·판정
 - ★ [G] SSH 수집기: v0.2 sunt 화면 방식 머지(PR #12), 실샘플 재생 테스트 PR #13. 다음: ① 사용자 실장비에서 1회 실행 확인 ② 셸 허용 목록: server·statapp·almdisplay·tlscertmanage -l + CA·ID(서버/애플리케이션) 인증서별 openssl 만료일 반영(PR #14). 백업: 웹 Backup Now(Full Backup, sftp, /var/home/ftp/pub) → 폴더의 xln_<호스트>_<HHMMSS>_<YYYYMMDD>.tar.gz 가 백업 파일(사용자 확인 12-11). 다음: `ls -l /var/home/ftp/pub/` 로 최근 백업 날짜를 항목별 요약·GUI 결과에 한 줄 ③ ✅ 수집 → 분석 → 보고서 한 번에 `collect --analyze --template` (PR #15, #14 위에 쌓음). 인증서·백업은 양식에 행이 있어도 웹으로 점검(사용자 12-11) → 보고서 칸 연결 안 함
 - ✅ [F] 다중 형식 파서 머지 완료 (PR #6). (12-10 23:27 실행: 실샘플 없이 열 이름 추측은 위험해 건너뜀) 남은 것: export data 다른 항목(trunk-group, route-pattern 등 사용자가 보여 준 목록) 파서, export data extra 열 활용 점검 항목
 0. [백로그2] 점검 보고서 채우기 v0.1 완료(PR #3). ✅ 점검 일자(--date), ✅ G450 두 행(#list media-gateway ← status media-gateways, #show faults ← G450 show 출력) (PR #36). ✅ display capacity(License 3행)·status health·list configuration software (PR #37). ✅ 표지 확인일자 (PR #38). System Occupancy 행은 채우지 않음(사용자 12-21 '패스', 탭 요약만). ✅ CTI 시트 (PR #41: Master 값·IP, Slave 체크만, 디스크는 / 만 맨 아래 칸에, /data·/log 칸은 양식 그대로 — 사용자 12-21). ✅ 녹취(VTM) 시트 v0.1 (PR #42: top/free/df 는 CTI 와 같은 칸 형식, last·ps·ss 는 칸 비우고 확인 사항·탭 상세에 요약만, 가상 샘플). 다음: 재기동·DB·포트 칸 적는 방식 사용자 확인 → 반영. 참고: '점검내역' 시트의 Commend 열(#display alarms 등) 텍스트로 행을 찾아 Status/Remark 칸만 채움. 양식 구조: 표지 / 점검내역(C:구분 D:Item E:Description F:Commend G:Status H:Remark) / CTI / 녹취 시트
@@ -73,11 +73,11 @@
 ### 지금 필요한 것 (우선순위 순)
 1. `display time` (점검내역 Server Time 행) — 사내 CM, ASA export screen capture
 2. `save translation all` (Save 행) — 결과 화면(Command Completion Status 등)
-3. `status cdr-link`, `test cdr-link primary` (CDR Link Status 행)
-4. `test signaling-group N` (SM Link Status 행, status trunk-group 은 이미 받음)
-5. `test aes link N`, `test cti-link N` (AES·CTI Link 행) — 사내에 링크가 있으면
+3. `status aes link`, `status aes cti`, `status aes interface` (AES·CTI Link 행. 사용자 12-28: test 대신 이 명령으로 연결만 확인)
+4. `status cdr-link` (CDR Link Status 행)
+5. SM Link 행은 test 없이 이미 받은 `status trunk` 로 볼지 사용자 확인 필요
 6. `chronyc sources -v` (NTP Sync 행, CM 셸 및 파일 서버) — 판정은 공식 문서 형식으로 구현함(PR #50). 실출력으로 확인만 필요
-- 위 6개는 승인 화면에서 아직 '수동'인 점검내역 행 중 명령 출력으로 판정할 수 있는 것. 열 이름·정상 화면을 추측하지 않으려고 실샘플을 기다림 (12-23 기준). 육안(FAN·LED·전원)·웹 화면(AES OAM, SM·SMGR 메뉴) 행과 설정 확인 행(list cor·ars·route-pattern 등)은 계속 작업자 확인으로 둠
+- 위 항목은 승인 화면에서 아직 '수동'인 점검내역 행 중 명령 출력으로 판정할 수 있는 것. 열 이름·정상 화면을 추측하지 않으려고 실샘플을 기다림 (12-23 기준). 육안(FAN·LED·전원)·웹 화면(AES OAM, SM·SMGR 메뉴) 행과 설정 확인 행(list cor·ars·route-pattern 등)은 계속 작업자 확인으로 둠
 - (ivr_conf.ini 공휴일 부분은 후보C 보류로 요청 중단, 2026-12-16)
 
 ### 이미 받은 것 (다시 요청하지 않음)
@@ -105,6 +105,9 @@
 ## 실행 기록
 | 일시 (KST) | 백로그 | 내용 | PR |
 |---|---|---|---|
+| 2026-12-28 09:20 | 사용자 답 | SM·AES·CTI 등은 test 를 하지 않고 `status aes link/cti/interface` 로 연결만 확인 → #51 의 "test 모두 PASS 면 OK 제안"을 빼고, AES·CTI 행에 status 출력 원본을 근거로 표시. 판정은 실샘플 대기. #50 머지 확인 | #51 |
+| 2026-12-25 04:27 | 확인만 | #50·#51 머지 대기, 새 실샘플 없음. 남은 할 일은 모두 실샘플·사용자 확인 대기라 새 코드 없음. 실제 양식에 보유 샘플 21개를 한꺼번에 넣어 승인 계획·저장 확인: 자동 24칸·확인필요 12칸, 자동 24칸 저장 정상 | #51 |
+| 2026-12-24 23:27 | 승인 입력 | #50 머지 대기, 새 실샘플 없음. `test …` 행(SM·AES·CTI·CDR Link) 승인 제안: test license 와 같은 TEST RESULTS 화면으로 보고 읽음, 일괄 승인 제외. 양식 오타(singnaling)도 실제 명령 파일과 맞춤. test license 줄 없는 test 결과는 License 행에 영향 없음 | #51 |
 | 2026-12-24 18:27 | 승인 입력 | #48·#49 머지 확인. 새 실샘플 없음 → 6개 중 형식이 공개된 `chronyc sources -v` 만 구현(linux/chrony.py). 동기화 중(*) 서버가 있으면 OK, 없으면 비움·확인필요. CM 행과 파일 서버 행은 파일 이름으로 구분. 정기점검 탭·승인 화면·자동 수집 기본 명령에 연결 | #50 |
 | 2026-12-28 09:40 | 사용자 요청 | 트렁크 그룹 전체 자동 조회(`status trunk all`/`sip`), 그룹별 상태 표시, SM Link 행 = SIP 트렁크 모두 in-service 면 OK (사용자 12-28). 가상 화면으로만 시험, 실장비 확인 필요 | 별도 PR |
 | 2026-12-23 18:27 | 승인 입력 | #47 머지 확인. 실제 양식 기준 남은 수동 칸 정리 → 명령으로 판정 가능한 6개를 '지금 필요한 것' 에 올림(샘플 없이 추측 안 함, 코드 변경 없음) | #48 |

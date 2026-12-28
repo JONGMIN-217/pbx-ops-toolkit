@@ -96,4 +96,4 @@ def test_manual_cell_shows_raw_output_by_file_name(tpl, tmp_path):
     assert any("display_errors.txt" in e for e in err.evidence) and any("ERROR REPORT" in e for e in err.evidence)
     assert ntp.has_output and any("ntp.example" in e for e in ntp.evidence)
     assert review.commend_commands("#test singnaling-group N, #status trunk-group N") == [
-        "test singnaling-group", "status trunk-group"]
+        "test signaling-group", "status trunk-group"]  # 양식 오타는 실제 명령으로

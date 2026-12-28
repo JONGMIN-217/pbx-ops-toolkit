@@ -77,6 +77,7 @@ def _coord_re(coord: str) -> re.Pattern:
 
 _CMD_IN_CELL = re.compile(r"#\s*([A-Za-z][\w-]*(?:\s+[\w-]+)*)")
 RAW_LINES = 15
+_TYPOS = {"singnaling-group": "signaling-group"}  # 양식의 오타 → 실제 명령
 
 
 def file_stem(command: str) -> str:
@@ -85,31 +86,55 @@ def file_stem(command: str) -> str:
 
 
 def commend_commands(text: str) -> list[str]:
-    """'#test singnaling-group N, #status trunk-group N' → ['test singnaling-group', 'status trunk-group']."""
+    """'#test singnaling-group N, #status trunk-group N' → ['test signaling-group', 'status trunk-group']."""
     out = []
     for m in _CMD_IN_CELL.finditer(text or ""):
-        words = [w for w in m.group(1).split() if not re.fullmatch(r"N|\d+|all|primary|-", w, re.I)]
+        words = [_TYPOS.get(w.lower(), w) for w in m.group(1).split() if not re.fullmatch(r"N|\d+|all|primary|-", w, re.I)]
         if len(words) >= 2:
             out.append(" ".join(words))
     return out
 
 
+# AES·CTI 링크는 test 를 하지 않고 status 출력으로 연결만 확인 (사용자 12-28).
+# SAT 는 약어를 받으므로 'status aes …' 와 전체 이름 'status aesvcs …' 파일을 모두 찾는다.
+_LINK_STATUS = {
+    "test aes link": ["status aes link", "status aesvcs link", "status aes interface", "status aesvcs interface"],
+    "test cti-link": ["status aes cti", "status aesvcs cti"],
+}
+
+
+def evidence_commands(text: str) -> list[str]:
+    """Commend 칸 글자 → 근거로 보여 줄 출력의 명령."""
+    out: list[str] = []
+    for cmd in commend_commands(text):
+        out += _LINK_STATUS.get(cmd.lower(), [cmd])
+    return out
+
+
+def files_for(command: str, texts: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """명령 이름과 같은 파일(접두어 일치)."""
+    stem = file_stem(command)
+    out = []
+    for name, text in texts:
+        base = file_stem(re.sub(r"\.(txt|log)$", "", name, flags=re.I))
+        base = re.sub(r"^(shell|report)_", "", base)  # 자동 수집 셸 명령 파일 / ASA 저장 파일(report_…)
+        if base == stem or base.startswith(stem + "_"):
+            out.append((name, text))
+    return out
+
+
 def raw_evidence(commands: list[str], texts: list[tuple[str, str]]) -> list[str]:
-    """명령 이름과 같은 파일(접두어 일치)의 원본 앞부분."""
+    """명령 이름과 같은 파일의 원본 앞부분."""
     from ..cm_sat.preprocess import clean_lines
 
     out: list[str] = []
     for cmd in commands:
-        stem = file_stem(cmd)
-        for name, text in texts:
-            base = re.sub(r"\.(txt|log)$", "", name.lower())
-            base = base[len("shell_"):] if base.startswith("shell_") else base  # 자동 수집 셸 명령 파일
-            if base == stem or base.startswith(stem + "_"):
-                lines = [ln for ln in clean_lines(text) if ln.strip()]
-                out.append(f"── 원본 출력 {name} (자동 판정 없음, 직접 확인) ──")
-                out += lines[:RAW_LINES]
-                if len(lines) > RAW_LINES:
-                    out.append(f"… ({len(lines) - RAW_LINES}줄 더)")
+        for name, text in files_for(cmd, texts):
+            lines = [ln for ln in clean_lines(text) if ln.strip()]
+            out.append(f"── 원본 출력 {name} (자동 판정 없음, 직접 확인) ──")
+            out += lines[:RAW_LINES]
+            if len(lines) > RAW_LINES:
+                out.append(f"… ({len(lines) - RAW_LINES}줄 더)")
     return out
 
 
@@ -196,7 +221,7 @@ def build(plan: ReportPlan, fields: list[Field], mark: str = "OK") -> list[Propo
                 p.category = CHECK
         if p.category == MANUAL and f.sheet == plan.layout.sheet and f.kind == "status":
             cmd_cell = plan.cells[f.sheet].get(f"{plan.layout.command_col}{re.sub(r'[A-Z]', '', f.coord)}", "")
-            raw = raw_evidence(commend_commands(cmd_cell), [t for t in plan.texts if t not in plan.ntp_texts])
+            raw = raw_evidence(evidence_commands(cmd_cell), [t for t in plan.texts if t not in plan.ntp_texts])
             if raw:
                 p.evidence = raw + p.evidence
                 p.has_output = True
