@@ -357,7 +357,8 @@ def _collect_sunt(cfg, transport, out, result, log, pin="") -> None:
     """sunt 화면 방식: 페이지를 넘기며 화면을 텍스트로 모아 ASA screen capture 모양으로 저장."""
     try:
         sess = SuntSession(transport.open_channel(), cfg.timeout,
-                           next_page_key=cfg.next_page_key, cancel_key=cfg.cancel_key, pin=pin)
+                           next_page_key=cfg.next_page_key, cancel_key=cfg.cancel_key,
+                           submit_key=cfg.submit_key, pin=pin)
         sess.login()
     except Stopped:
         raise

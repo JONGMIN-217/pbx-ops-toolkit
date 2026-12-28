@@ -122,8 +122,10 @@ pbx-ops.exe collect --config site.ini --analyze --template 양식.xlsx   REM 수
 - 명령마다 23행 안내가 "press NEXT PAGE to continue" 면 그 화면(1~22행)을 저장하고 다음 페이지 키 전송
 - 24행에 `Command: ` 가 다시 그려지면 명령 끝. 23행 메시지("Command successfully completed", "... is an invalid entry" 등)로 성공/실패 판단
 - 페이지 상한(기본 200)을 넘으면 취소 키(F1)로 중단
+- `display alarms` 처럼 결과 전에 조건 입력 화면이 나오면 기본값 그대로 제출 키(F3) 전송
+- 명령이 응답 시간을 넘기면 취소 키(F1)로 프롬프트에 돌아온 뒤 다음 명령을 실행. 돌아오지 못하면 남은 명령은 보내지 않고 실패로 표시
 - 끝나면 `logoff` → "Proceed With Logoff" 에 `y`
-- 설정: `[sat] terminal = sunt`(기본), `next_page_key = esc[18~`(PuTTY 기본 F7), `cancel_key = esc[11~`(F1). ossi 를 지원하는 장비는 `terminal = ossi`
+- 설정: `[sat] terminal = sunt`(기본), `next_page_key = esc[18~`(PuTTY 기본 F7), `cancel_key = esc[11~`(F1), `submit_key = esc[13~`(F3). ossi 를 지원하는 장비는 `terminal = ossi`
 
 ## 확인 필요
 1. 다음 페이지·취소 키 값: 사용자가 PuTTY 기본(ESC[n~)으로 페이지를 넘기므로 같은 값 사용. 실장비 자동 실행에서 안 넘어가면 `next_page_key` 조정

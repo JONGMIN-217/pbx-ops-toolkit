@@ -67,6 +67,7 @@ class SiteConfig:
     terminal: str = "sunt"
     next_page_key: str = "\x1b[18~"
     cancel_key: str = "\x1b[11~"
+    submit_key: str = "\x1b[13~"
     timeout: float = 30.0
     sat_commands: list[str] = field(default_factory=list)
     shell_commands: list[str] = field(default_factory=list)
@@ -209,6 +210,7 @@ def parse_config(text: str) -> SiteConfig:
             terminal=terminal,
             next_page_key=_key(sat.get("next_page_key", "esc[18~")),
             cancel_key=_key(sat.get("cancel_key", "esc[11~")),
+            submit_key=_key(sat.get("submit_key", "esc[13~")),
             timeout=float(s.get("timeout", "30")),
             sat_commands=sat_cmds,
             shell_commands=shell_cmds,
