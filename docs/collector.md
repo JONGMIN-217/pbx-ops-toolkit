@@ -1,6 +1,6 @@
 # SSH 자동 수집기 (`pbx-ops collect`)
 
-정해진 조회 명령을 CM 에 SSH 로 실행해서 결과를 점검 PC 폴더에 저장합니다.
+정해진 조회 명령을 CM 과 G450·AES·SM·Astra CTI·녹취 서버에 SSH 로 실행해서 결과를 점검 PC 폴더에 저장합니다.
 사람이 ASA 에서 하나씩 export 하던 일을 줄이는 것이 목적이고, 저장된 파일은 이후 분석(`sat`)·보고서 채우기(`report`)에 씁니다.
 
 > 상태: v0.2. SAT 는 **sunt 화면 방식**이 기본입니다 (사내 CM 에 ossi 터미널 타입이 없음, 2026-12-10 확인).
@@ -50,6 +50,35 @@ pbx-ops.exe collect --config site.ini --analyze --template 양식.xlsx   REM 수
 - 기본 명령이 채워져 있음 (list station, display alarms, list registered-ip-stations, list trunk-group, status media-gateways, display holiday-table 1 / server, statapp, almdisplay, tlscertmanage -l, df -h, chronyc sources -v, 백업 폴더 목록). 트렁크는 `status trunk all` 로 전체 조회(아래)
 - 변경 명령은 저장 단계에서 거절. 비밀번호는 저장하지 않고 [점검 시작] 때만 입력
 
+## CM 외 장비
+사이트 [수정] 창의 'CM 외 장비'에서 종류·이름·주소·계정을 넣으면, CM 다음에 차례로 수집합니다. 명령은 종류마다 정해져 있고 바꿀 수 없습니다(`collect/devices.py`).
+
+| 종류 (`type`) | 실행하는 조회 명령 | 결과 파일 |
+|---|---|---|
+| G450 (`g450`) | `show system`, `show mgc`, `show faults` | `g450_<이름>.txt` |
+| AES (`aes`) | `swversion`, `statapp` | `aes_<이름>.txt` |
+| SM (`sm`) | `swversion`, `statapp` | `sm_<이름>.txt` |
+| Astra CTI (`astra`) | `astramprc.sh` / `top -b -n 1`, `free -h`, `df -h` | `astra_<이름>.txt`, `astra_resource_<이름>.txt` |
+| 녹취 (`vtm`) | `top -b -n 1`, `free -h`, `df -h`, `last -F reboot`, `ps -ef \| grep -i sql`, `ss -nlpt` | `vtm_<이름>.txt` |
+
+- PuTTY 처럼 대화형으로 접속해 명령을 치고, 프롬프트가 다시 나오면 다음 명령을 보냅니다. 페이지 안내가 나오면 스페이스로 넘깁니다
+- 저장 파일의 호스트 이름 자리에는 사이트 설정의 장비 이름이 들어갑니다
+- 비밀번호: 장비마다 칸이 있습니다. 앞 장비(CM 포함)와 **계정이 같을 때만** 빈칸으로 두면 같은 비밀번호를 씁니다. 명령 버전에서 `--password-env VAR` 를 쓰면 장비 비밀번호는 `VAR_<장비 이름>` 에서 읽습니다
+- 한 장비가 실패해도 다음 장비로 넘어갑니다. 장비 종류를 잘못 골라 결과가 읽히지 않으면 실패로 표시합니다
+- SMGR 은 받은 출력 샘플이 없어 아직 없습니다
+- 상태: 실샘플 출력을 돌려주는 가상 장비로만 시험했습니다. 로그인 화면과 G450 페이지 안내 문구는 실장비에서 확인이 필요합니다
+
+## 중지와 접속 실패
+- [중지]: 진행 중인 화면을 취소하고 logoff 한 뒤 멈춥니다. 받은 결과는 폴더에 남지만 정기점검 탭에는 넣지 않습니다
+- 접속 실패: 포트마다 한 번만 시도하고(최대 10초) 원인을 한 줄로 보여 줍니다. 로그인 실패는 계정 잠금을 막기 위해 다른 포트로도 다시 시도하지 않습니다
+
+## 정기점검 탭 자동 기입
+- 수집이 끝나면 사이트(점검 주기·Astra 목록·등록 양식), 결과 파일, 점검 일자가 정기점검 탭에 들어갑니다
+- 나중에 정기점검 탭에서 사이트만 골라도 가장 최근 수집 결과를 불러옵니다. 다른 날 결과는 [수집 결과 열기…]
+- 다른 사이트로 바꾸면 앞 사이트의 결과는 빠집니다. 직접 넣은 파일이 있으면 자동으로 섞지 않습니다
+- 실패한 명령은 표에 '수집 실패' 행(확인필요)으로 나옵니다
+- 점검 문서 입력은 그대로 [보고서 입력 승인…]에서 작업자가 승인한 칸만 들어갑니다
+
 ## 트렁크 그룹 전체 조회
 그룹 번호를 몰라도 되고, 일부만 뽑을 필요가 없습니다. SAT 명령에 한 줄만 넣습니다.
 
@@ -90,6 +119,7 @@ pbx-ops.exe collect --config site.ini --analyze --template 양식.xlsx   REM 수
 2. 셸 쪽 명령: status summary=`server`, process status=`statapp`, current alarms=`almdisplay` 확인(허용 목록 반영). 인증서: `tlscertmanage -l` 은 CA 경로·issuer 만 나오므로, 목록의 파일마다 `openssl x509 -noout -subject -enddate -in <경로>` 로 만료일을 읽어 `cert_dates.txt` 로 저장(만료일 빠른 순, 90일 이내 '확인필요'). 서버/애플리케이션 인증서는 같은 저장소의 `ID/` 폴더(`ls -l` 로 .crt/.pem 찾기)에서 읽고 '구분'에 ID 로 표시(`*chain*` 은 '체인'). `default.crt` 는 사용하지 않는 기본 인증서라 제외(모든 사이트가 SMGR 발급 인증서를 server.crt 로 사용). dadmin 으로 openssl 조회 가능 확인(사내 CM). 백업 이력 명령은 확인 중
 
 ## 테스트
+- `tests/test_collect_devices.py`: CM 외 장비 (실샘플 출력을 돌려주는 가상 장비), 중지, 설정, 비밀번호 규칙
 - `tests/test_sunt.py`: 화면 해석기, sunt 세션(여러 페이지·한 페이지·오류·페이지 상한·logoff), 분석기 연결 (가상 sunt 스트림 `tests/sunt_fake.py`), 실샘플 로그 재생 → ASA 화면 캡처 샘플과 레코드 일치
 - `tests/test_collect.py`: 명령 제한, 설정, OSSI 파싱, 모의 채널로 수집 전체 흐름 (paramiko 없이 실행)
 - `tests/test_collect_ssh.py`: 로컬에 띄운 가짜 CM SSH 서버에 paramiko 로 실제 접속, ossi·sunt 둘 다 (paramiko 있을 때만)

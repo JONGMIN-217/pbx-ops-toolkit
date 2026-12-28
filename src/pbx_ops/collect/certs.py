@@ -98,6 +98,33 @@ def summary(certs: list[CertDate], now: datetime, warn_days: int = 90) -> str:
     return "\n".join(lines) + "\n"
 
 
+_ROW = re.compile(r"^(\d{4}-\d\d-\d\d|-)\s+(-?\d+|-)\s+(\S+)\s+(CA|ID|체인)\s+(\S+) \| ?(.*)$")
+_BASE = re.compile(r"^# 인증서 만료일 \((\d{4}-\d\d-\d\d) 기준")
+
+
+def looks_like_summary(text: str) -> bool:
+    return bool(_BASE.match(text))
+
+
+def parse_summary(text: str) -> tuple[list[CertDate], datetime]:
+    """summary() 로 저장한 파일을 다시 읽는다: (인증서 목록, 수집한 날)."""
+    m = _BASE.match(text)
+    if not m:
+        raise ValueError("인증서 만료일 파일이 아님")
+    out = []
+    for line in text.splitlines():
+        r = _ROW.match(line)
+        if r:
+            day, _, _, kind, path, rest = r.groups()
+            c = CertDate(path, kind=kind)
+            if day == "-":
+                c.error = rest
+            else:
+                c.not_after, c.subject = datetime.strptime(day, "%Y-%m-%d"), rest
+            out.append(c)
+    return out, datetime.strptime(m.group(1), "%Y-%m-%d")
+
+
 def item_summary(certs: list[CertDate], now: datetime, warn_days: int = 90):
     """분석 결과 '항목별 요약'에 넣을 인증서 한 줄 (OK / 확인필요)."""
     from ..cm_sat.summary import CHECK, OK, ItemSummary

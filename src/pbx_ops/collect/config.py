@@ -23,6 +23,12 @@ commands =
 [astra]
 zero_ok = ham, dbproxy   ; Astra CTI: 이 사이트에서 쓰지 않아 0(미기동)이어도 되는 프로세스
 
+[device g450-1]          ; CM 외 장비마다 한 구역. 이름은 영문·숫자·-_
+type = g450              ; g450 | aes | sm | astra | vtm (명령은 종류마다 정해져 있음, devices.py)
+host = 192.0.2.20
+port = 22
+username = inspector
+
 비밀번호는 설정 파일에 쓰지 않는다 (실행 시 입력 또는 환경변수).
 """
 
@@ -33,6 +39,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import backup, safety
+from .devices import PROFILES, Device
 
 HOST_KEY_MODES = ("ask", "accept-new", "strict")
 TERMINALS = ("sunt", "ossi")
@@ -60,6 +67,7 @@ class SiteConfig:
     shell_commands: list[str] = field(default_factory=list)
     cycle: str = "monthly"  # 점검 주기 (backup.CYCLES)
     astra_zero_ok: list[str] = field(default_factory=list)  # Astra CTI: 0(미기동)이어도 되는 프로세스
+    devices: list[Device] = field(default_factory=list)  # CM 외 장비
 
 
 class ConfigError(ValueError):
@@ -75,9 +83,43 @@ def _lines(value: str) -> list[str]:
     return [ln.strip() for ln in value.splitlines() if ln.strip() and not ln.strip().startswith(("#", ";"))]
 
 
+def _name_ok(name: str) -> bool:
+    return bool(name) and all(ch.isalnum() or ch in "-_" for ch in name)
+
+
+def _devices(cp: configparser.ConfigParser) -> tuple[list[Device], list[str]]:
+    out: list[Device] = []
+    errors: list[str] = []
+    for section in cp.sections():
+        if section.split(None, 1)[0] != "device":
+            continue
+        name = section[len("device"):].strip()
+        s = cp[section]
+        d = Device(name, s.get("type", "").strip().lower(), s.get("host", "").strip(), s.get("username", "").strip())
+        if not _name_ok(name):
+            errors.append(f"장비 이름은 영문·숫자·-_ 만: '{name}'")
+        elif name.lower() in {o.name.lower() for o in out}:
+            errors.append(f"장비 이름이 겹칩니다: {name}")
+        if d.type not in PROFILES:
+            errors.append(f"[{section}] type 은 {', '.join(PROFILES)} 중 하나")
+        if not d.host or not d.username:
+            errors.append(f"장비 '{name}' 의 주소와 계정이 필요합니다")
+        if "password" in s:
+            errors.append("설정 파일에 password 를 쓰지 마세요 (실행 시 입력)")
+        try:
+            d.port = int(s.get("port", "22"))
+        except ValueError:
+            errors.append(f"장비 '{name}' 의 포트는 숫자로 입력하세요")
+        out.append(d)
+    return out, errors
+
+
 def parse_config(text: str) -> SiteConfig:
     cp = configparser.ConfigParser(inline_comment_prefixes=(";", "#"), interpolation=None)
-    cp.read_string(text)
+    try:
+        cp.read_string(text)
+    except configparser.DuplicateSectionError as e:
+        raise ConfigError(f"같은 구역이 두 번 있습니다: [{e.section}]") from e
     if not cp.has_section("site"):
         raise ConfigError("[site] 섹션이 없습니다")
     s = cp["site"]
@@ -90,7 +132,7 @@ def parse_config(text: str) -> SiteConfig:
     if host_key not in HOST_KEY_MODES:
         raise ConfigError(f"host_key 는 {', '.join(HOST_KEY_MODES)} 중 하나")
     name = s["name"].strip()
-    if not all(ch.isalnum() or ch in "-_" for ch in name):
+    if not _name_ok(name):
         raise ConfigError("site name 은 영문·숫자·-_ 만 (폴더명으로 사용)")
 
     sat = cp["sat"] if cp.has_section("sat") else {}
@@ -114,9 +156,11 @@ def parse_config(text: str) -> SiteConfig:
         cycle = backup.normalize_cycle(s.get("cycle", ""))
     except ValueError as e:
         errors.append(f"[site] {e}")
+    devices, device_errors = _devices(cp)
+    errors += device_errors
     if errors:
         raise ConfigError("\n".join(errors))
-    if not sat_cmds and not shell_cmds:
+    if not sat_cmds and not shell_cmds and not devices:
         raise ConfigError("실행할 명령이 없습니다 ([sat] / [shell] commands)")
     try:
         return SiteConfig(
@@ -134,6 +178,7 @@ def parse_config(text: str) -> SiteConfig:
             shell_commands=shell_cmds,
             cycle=cycle,
             astra_zero_ok=sorted(_words(cp.get("astra", "zero_ok", fallback=""))),
+            devices=devices,
         )
     except ValueError as e:
         raise ConfigError(f"숫자 값 오류: {e}") from e

@@ -21,6 +21,7 @@ from . import backup as backup_mod
 from . import certs as certs_mod
 from ..report_fill import cli as report_cli
 from .runner import CollectResult
+from .. import items
 
 ANALYSIS_NAME = "analysis.md"
 ANALYSIS_JSON = "analysis.json"
@@ -69,7 +70,7 @@ def ntp_files(res: CollectResult) -> list[Path]:
 
 def run(res: CollectResult, analyze: bool = False, template: str | None = None,
         report_out: str | None = None, mark: str = "ok",
-        cycle: str = backup_mod.DEFAULT_CYCLE) -> PipelineResult:
+        cycle: str = backup_mod.DEFAULT_CYCLE, astra_zero_ok=None) -> PipelineResult:
     out = PipelineResult()
     files = [str(p) for p in res.sat_texts() if p.exists()]
     now = res.when or datetime.now()
@@ -77,10 +78,12 @@ def run(res: CollectResult, analyze: bool = False, template: str | None = None,
     extra += backup_items(res, now, cycle)
     ntp = ntp_files(res)
     extra += [chrony.item_summary(p.read_text(encoding="utf-8"), p.name) for p in ntp]
-    if not files and not (analyze and extra):
+    device_files = [p for p in res.device_texts() if p.exists()]
+    extra += [i for p in device_files if (i := items.other_item(p.name, p.read_text(encoding="utf-8"), now, cycle, astra_zero_ok))]
+    if not files and not (analyze and extra) and not device_files:
         if analyze or template:
             out.ok = False
-            out.messages.append("분석할 SAT 결과가 없습니다 (SAT 명령이 모두 실패했거나 설정에 없음).")
+            out.messages.append("분석할 SAT 결과가 없습니다 (명령이 모두 실패했거나 설정에 없음).")
         return out
 
     if analyze:
@@ -94,9 +97,9 @@ def run(res: CollectResult, analyze: bool = False, template: str | None = None,
             out.ok = False
             out.messages.append("분석기가 인식한 SAT 출력이 없습니다.")
 
-    if template and not files:
+    if template and not files and not device_files:
         out.ok = False
-        out.messages.append("보고서: SAT 결과가 없어 만들지 않았습니다.")
+        out.messages.append("보고서: 넣을 결과가 없어 만들지 않았습니다.")
         return out
 
     if template:
@@ -104,7 +107,9 @@ def run(res: CollectResult, analyze: bool = False, template: str | None = None,
         argv = ["--template", template, "-o", str(dest), "--mark", mark]
         if res.when:
             argv += ["--date", res.when.strftime("%Y-%m-%d")]
-        code, text = _run(report_cli.main, argv + files + [str(p) for p in ntp])
+        if astra_zero_ok:
+            argv += ["--astra-zero-ok", ",".join(astra_zero_ok)]
+        code, text = _run(report_cli.main, argv + files + [str(p) for p in ntp + device_files])
         if code == 0 and dest.exists():
             out.report = dest
             filled = [ln for ln in text.splitlines() if _CELL.match(ln)]

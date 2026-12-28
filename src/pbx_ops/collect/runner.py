@@ -17,8 +17,9 @@ from . import ossi
 from .config import SiteConfig
 from .sat import SatSession
 from .sunt import SuntSession
-from . import certs, safety, trunks
-from .transport import CollectError, Transport
+from . import certs, runs, safety, shell, trunks
+from .devices import Device
+from .transport import CollectError, Stopped, Transport
 
 
 def file_stem(command: str) -> str:
@@ -34,12 +35,13 @@ def fields_header(when: datetime) -> str:
 
 @dataclass
 class CommandResult:
-    kind: str  # sat | shell
+    kind: str  # sat | shell | device
     command: str
     ok: bool
     files: list[str] = field(default_factory=list)
     records: int = 0
     error: str = ""
+    device: str = ""  # CM 외 장비 (예: 'G450 g450-1'). CM 이면 빈칸
 
 
 @dataclass
@@ -48,11 +50,19 @@ class CollectResult:
     results: list[CommandResult] = field(default_factory=list)
     when: datetime | None = None
     certs: list = field(default_factory=list)  # certs.CertDate (인증서 만료일)
+    stopped: bool = False  # 사용자가 중지함
 
     def sat_texts(self) -> list[Path]:
         """분석기에 넣을 SAT 결과 파일 (화면/fields 텍스트, 원문 로그 제외)."""
         return [self.out_dir / f for r in self.results if r.kind == "sat" and r.ok
                 for f in r.files if f.endswith(".txt") and not f.endswith(".ossi.txt")]
+
+    def device_texts(self) -> list[Path]:
+        """CM 외 장비의 결과 파일."""
+        return [self.out_dir / f for r in self.results if r.kind == "device" and r.ok for f in r.files]
+
+    def failure_lines(self) -> list[str]:
+        return runs.failure_lines([(r.device or f"CM {r.kind}", r.command, r.error) for r in self.failed])
 
     @property
     def failed(self) -> list[CommandResult]:
@@ -60,7 +70,8 @@ class CollectResult:
 
 
 def plan(cfg: SiteConfig) -> list[tuple[str, str]]:
-    return [("sat", c) for c in cfg.sat_commands] + [("shell", c) for c in cfg.shell_commands]
+    return ([("sat", c) for c in cfg.sat_commands] + [("shell", c) for c in cfg.shell_commands]
+            + [(d.label, c) for d in cfg.devices for c in d.profile.commands])
 
 
 def _unique(out: Path, stem: str, suffix: str) -> Path:
@@ -74,8 +85,12 @@ def _unique(out: Path, stem: str, suffix: str) -> Path:
 
 def collect(cfg: SiteConfig, transport: Transport, out_root: str | Path = "out",
             now: datetime | None = None, log: Callable[[str], None] = print,
-            pin: str = "") -> CollectResult:
-    """pin: 5022 접속 때 묻는 SAT PIN (묻지 않는 계정이면 빈칸). 파일·로그에 남기지 않는다."""
+            pin: str = "", connect: Callable[[Device], Transport] | None = None) -> CollectResult:
+    """CM 을 먼저, 이어서 cfg.devices 를 차례로 수집한다.
+
+    pin: 5022 접속 때 묻는 SAT PIN (묻지 않는 계정이면 빈칸). 파일·로그에 남기지 않는다.
+    connect: 장비 → 접속 (cfg.devices 가 있을 때 필요). 한 장비가 실패해도 다음 장비로 넘어간다.
+    중지(Stopped)하면 받은 것까지만 저장하고 끝낸다."""
     now = now or datetime.now()
     out = Path(out_root) / cfg.name / now.strftime("%Y%m%d_%H%M")
     out.mkdir(parents=True, exist_ok=True)
@@ -88,6 +103,8 @@ def collect(cfg: SiteConfig, transport: Transport, out_root: str | Path = "out",
             log(f"[shell] {cmd}")
             try:
                 text = transport.exec(cmd, cfg.timeout)
+            except Stopped:
+                raise
             except CollectError as e:
                 result.results.append(CommandResult("shell", cmd, False, error=str(e)))
                 log(f"  실패: {e}")
@@ -97,10 +114,67 @@ def collect(cfg: SiteConfig, transport: Transport, out_root: str | Path = "out",
             result.results.append(CommandResult("shell", cmd, True, files=[p.name]))
             if cmd == certs.LIST_COMMAND:
                 _collect_cert_dates(cfg, transport, out, now, text, result, log)
+        transport.close()
+        for device in cfg.devices:
+            _collect_device(cfg, device, connect, out, result, log)
+    except Stopped:
+        result.stopped = True
+        log("중지했습니다. 받은 결과까지만 저장합니다.")
     finally:
         transport.close()
         _write_manifest(cfg, out, now, result)
     return result
+
+
+def _collect_device(cfg: SiteConfig, device: Device, connect, out: Path, result: CollectResult, log) -> None:
+    """장비 하나: 접속 → 묶음마다 명령 실행 → 묶음당 파일 하나."""
+    def fail(commands, why: str) -> None:
+        for c in commands:
+            result.results.append(CommandResult("device", c, False, error=why, device=device.label))
+        log(f"  실패: {why}")
+
+    log(f"[{device.label}] 접속")
+    if connect is None:
+        return fail(device.profile.commands, "접속 정보 없음")
+    transport = None
+    left = list(device.profile.commands)
+    try:
+        transport = connect(device)
+        sess = shell.ShellSession(transport.open_channel(), cfg.timeout)
+        sess.login()
+        for group in device.profile.groups:
+            got: list[tuple[str, str]] = []
+            try:
+                for cmd in group.commands:
+                    log(f"[{device.label}] {cmd}")
+                    output = sess.run(cmd)
+                    left.remove(cmd)
+                    why = shell.failed(output)
+                    if why:
+                        fail([cmd], why)
+                    else:
+                        got.append((cmd, output))
+            finally:  # 중간에 끊겨도 받은 명령은 남긴다
+                if got:
+                    _save_group(device, group, got, out, result, fail)
+    except Stopped:
+        raise
+    except CollectError as e:
+        fail(left, str(e))
+    finally:
+        if transport is not None:
+            transport.close()
+
+
+def _save_group(device: Device, group, got: list[tuple[str, str]], out: Path, result: CollectResult, fail) -> None:
+    text = shell.screen_text(device, got)
+    p = _unique(out, f"{group.stem}_{device.name}", ".txt")
+    p.write_text(text, encoding="utf-8")
+    if group.recognized(text):
+        result.results += [CommandResult("device", c, True, files=[p.name] if n == 0 else [], device=device.label)
+                           for n, (c, _) in enumerate(got)]
+    else:
+        fail([c for c, _ in got], f"{device.profile.label} 출력으로 읽히지 않음: 장비 종류를 확인하세요 ({p.name})")
 
 
 def _collect_sat(cfg, transport, out, now, result, log, pin="") -> None:
@@ -109,6 +183,8 @@ def _collect_sat(cfg, transport, out, now, result, log, pin="") -> None:
     try:
         sess = SatSession(transport.open_channel(), cfg.terminal, cfg.timeout, pin)
         sess.login()
+    except Stopped:
+        raise
     except CollectError as e:
         for cmd in cfg.sat_commands:
             result.results.append(CommandResult("sat", cmd, False, error=f"SAT 접속 실패: {e}"))
@@ -122,6 +198,8 @@ def _collect_sat(cfg, transport, out, now, result, log, pin="") -> None:
             log(f"[sat] {cmd}")
             try:
                 raw, res = sess.run(cmd)
+            except Stopped:
+                raise
             except CollectError as e:
                 result.results.append(CommandResult("sat", cmd, False, error=str(e)))
                 log(f"  실패: {e}")
@@ -148,6 +226,8 @@ def _collect_cert_dates(cfg, transport, out, now, list_text, result, log) -> Non
     for d in certs.id_dirs(list_text):  # 서버/애플리케이션 인증서
         try:
             ls_out = transport.exec(safety.check_shell(certs.ls_command(d)), cfg.timeout)
+        except Stopped:
+            raise
         except (safety.NotAllowed, CollectError) as e:
             log(f"  {d} 목록 실패: {e}")
             continue
@@ -161,6 +241,8 @@ def _collect_cert_dates(cfg, transport, out, now, list_text, result, log) -> Non
         try:
             safety.check_shell(cmd)
             c = certs.parse_openssl(path, transport.exec(cmd, cfg.timeout))
+        except Stopped:
+            raise
         except (safety.NotAllowed, CollectError) as e:
             c = certs.CertDate(path, error=str(e))
         c.kind = kind
@@ -180,6 +262,8 @@ def _collect_sunt(cfg, transport, out, result, log, pin="") -> None:
         sess = SuntSession(transport.open_channel(), cfg.timeout,
                            next_page_key=cfg.next_page_key, cancel_key=cfg.cancel_key, pin=pin)
         sess.login()
+    except Stopped:
+        raise
     except CollectError as e:
         for cmd in cfg.sat_commands:
             result.results.append(CommandResult("sat", cmd, False, error=f"SAT 접속 실패: {e}"))
@@ -202,6 +286,8 @@ def _run_sunt(sess: SuntSession, cmd: str, out: Path, result: CollectResult, log
     text = ""
     try:
         res = sess.run(cmd)
+    except Stopped:
+        raise
     except CollectError as e:
         r = CommandResult("sat", cmd, False, error=str(e))
         log(f"  실패: {e}")
@@ -259,6 +345,7 @@ def _write_manifest(cfg: SiteConfig, out: Path, now: datetime, result: CollectRe
         "tool": f"pbx-ops {__version__}",
         "site": cfg.name,
         "collected_at": now.isoformat(timespec="seconds"),
+        "stopped": result.stopped,
         # 접속 IP·계정·비밀번호는 기록하지 않음
         "commands": [r.__dict__ for r in result.results],
     }

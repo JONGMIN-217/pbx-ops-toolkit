@@ -6,12 +6,78 @@ Transport: open_channel() (SAT 포트), exec(cmd) (셸 포트), close()
 
 from __future__ import annotations
 
+import errno
+import select
+import socket
+import threading
 import time
 from typing import Callable, Protocol
+
+CONNECT_TIMEOUT = 10.0  # TCP 연결 대기 (초). 윈도우 기본 21초를 다 기다리지 않는다
+STOP_GRACE = 3.0        # [중지] 뒤 화면 정리(취소 키·logoff)에 쓰는 시간
 
 
 class CollectError(RuntimeError):
     pass
+
+
+class ConnectError(CollectError):
+    """장비에 붙지 못함. 같은 접속을 명령마다 되풀이하지 않는다."""
+
+
+class Stopped(CollectError):
+    """사용자가 [중지]를 누름."""
+
+    def __init__(self, msg: str = "사용자가 중지함") -> None:
+        super().__init__(msg)
+
+
+def connect_reason(port: int, exc: OSError) -> str:
+    """TCP 연결 실패를 사람이 볼 한 줄로. 모두 로그인 전 단계라 계정·비밀번호와 무관하다."""
+    code = getattr(exc, "winerror", None) or exc.errno
+    if isinstance(exc, socket.gaierror):
+        return "주소를 찾을 수 없음: 사이트 설정의 주소를 확인하세요"
+    if isinstance(exc, TimeoutError) or code in (errno.ETIMEDOUT, 10060):
+        return (f"{port} 포트 응답 없음: 로그인 전 단계라 계정 문제는 아닙니다. "
+                "사이트 설정의 장비 주소부터 확인하고, 맞으면 망 연결(VPN 등)과 방화벽을 확인하세요")
+    if code in (errno.ECONNREFUSED, 10061):
+        return f"{port} 포트 접속 거부: 장비까지는 닿았습니다. 포트 번호와 장비의 SSH 허용 설정을 확인하세요"
+    if code in (errno.ENETUNREACH, errno.EHOSTUNREACH, 10051, 10065):
+        return f"장비로 가는 경로 없음 (포트 {port}): 이 PC의 망 연결과 주소를 확인하세요"
+    return f"접속 실패 (포트 {port}): {exc}"
+
+
+def open_socket(host: str, port: int, timeout: float, stopped: Callable[[], bool]) -> socket.socket:
+    """기다리는 동안에도 중지할 수 있는 TCP 연결."""
+    last: OSError = TimeoutError("timed out")
+    deadline = time.monotonic() + timeout
+    for family, kind, proto, _, addr in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM):
+        s = socket.socket(family, kind, proto)
+        try:
+            s.setblocking(False)
+            code = s.connect_ex(addr)
+            if code not in (0, errno.EINPROGRESS, errno.EWOULDBLOCK, 10035):
+                raise OSError(code, errno.errorcode.get(code, str(code)))
+            while True:
+                if stopped():
+                    raise Stopped()
+                # 윈도우는 연결 실패를 세 번째 목록(예외)으로 알려 준다
+                _, ok, bad = select.select([], [s], [s], 0.2)
+                if ok or bad:
+                    code = s.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR)
+                    if code:
+                        raise OSError(code, errno.errorcode.get(code, str(code)))
+                    s.setblocking(True)
+                    return s
+                if time.monotonic() >= deadline:
+                    raise TimeoutError("timed out")
+        except OSError as e:
+            s.close()
+            last = e
+        except Stopped:
+            s.close()
+            raise
+    raise last
 
 
 class Channel:
@@ -19,6 +85,7 @@ class Channel:
 
     def __init__(self) -> None:
         self._buf = ""
+        self.stopped: Callable[[], bool] = lambda: False
 
     def _send(self, data: str) -> None:  # pragma: no cover - 하위 구현
         raise NotImplementedError
@@ -35,15 +102,32 @@ class Channel:
     def read_until(self, done: Callable[[str], bool], timeout: float) -> str:
         """done(누적 텍스트) 이 참이 되거나 timeout 까지 읽고 버퍼를 비운다."""
         deadline = time.monotonic() + timeout
+        stopping = False
         while not done(self._buf):
+            if not stopping and self.stopped():
+                stopping = True
+                deadline = min(deadline, time.monotonic() + STOP_GRACE)
             left = deadline - time.monotonic()
             if left <= 0:
                 out, self._buf = self._buf, ""
+                if stopping:
+                    raise Stopped()
                 raise CollectError(f"응답 대기 시간 초과 ({timeout:.0f}초). 받은 내용 끝부분: {out[-200:]!r}")
             chunk = self._recv(min(left, 0.5))
             if chunk:
                 self._buf += chunk
         out, self._buf = self._buf, ""
+        return out
+
+    def drain(self, settle: float) -> str:
+        """settle 초 동안 조용해질 때까지 이어 오는 내용을 마저 받는다."""
+        end = time.monotonic() + settle
+        out = ""
+        while time.monotonic() < end:
+            chunk = self._recv(0.05)
+            if chunk:
+                out += chunk
+                end = time.monotonic() + settle
         return out
 
 
@@ -71,7 +155,7 @@ class _ParamikoChannel(Channel):
             if self._chan.recv_ready():
                 return self._chan.recv(65536).decode("latin-1")
             if self._chan.closed or self._chan.exit_status_ready():
-                raise CollectError("SAT 세션이 끊겼습니다")
+                raise CollectError("장비가 접속을 끊었습니다")
             time.sleep(0.05)
         return ""
 
@@ -84,7 +168,8 @@ class ParamikoTransport:
 
     def __init__(self, host: str, username: str, password: str, sat_port: int, shell_port: int,
                  host_key: str = "ask", known_hosts: str | None = None, timeout: float = 30.0,
-                 confirm: Callable[[str], bool] | None = None) -> None:
+                 confirm: Callable[[str], bool] | None = None,
+                 stop: threading.Event | None = None) -> None:
         try:
             import paramiko  # 선택 의존성
         except ImportError as e:  # pragma: no cover - 환경 의존
@@ -95,6 +180,9 @@ class ParamikoTransport:
         self.host_key, self.known_hosts, self.timeout = host_key, known_hosts, timeout
         self._confirm = confirm
         self._clients: dict[int, object] = {}
+        self._stop = stop or threading.Event()
+        self._errors: dict[int, str] = {}  # 포트 → 접속 실패 이유
+        self._auth_error = ""              # 로그인 실패는 포트와 관계없이 다시 시도하지 않음 (계정 잠금 방지)
 
     def _policy(self):
         pm = self._pm
@@ -116,6 +204,20 @@ class ParamikoTransport:
     def _client(self, port: int):
         if port in self._clients:
             return self._clients[port]
+        if self._stop.is_set():
+            raise Stopped()
+        if self._auth_error or port in self._errors:
+            raise ConnectError(self._auth_error or self._errors[port])
+        try:
+            self._clients[port] = self._connect(port)
+        except Stopped:
+            raise
+        except ConnectError as e:
+            self._errors[port] = str(e)
+            raise
+        return self._clients[port]
+
+    def _connect(self, port: int):
         import os
 
         c = self._pm.SSHClient()
@@ -123,23 +225,76 @@ class ParamikoTransport:
             c.load_host_keys(self.known_hosts)
         c.set_missing_host_key_policy(self._policy())
         try:
-            c.connect(self.host, port=port, username=self.username, password=self._password,
+            sock = open_socket(self.host, port, min(self.timeout, CONNECT_TIMEOUT), self._stop.is_set)
+        except OSError as e:
+            raise ConnectError(connect_reason(port, e)) from e
+        done = threading.Event()
+
+        def close_on_stop() -> None:  # 로그인 응답을 기다리는 중에도 중지
+            while not done.wait(0.2):
+                if self._stop.is_set():
+                    sock.close()
+                    return
+
+        threading.Thread(target=close_on_stop, daemon=True).start()
+        try:
+            c.connect(self.host, port=port, username=self.username, password=self._password, sock=sock,
                       timeout=self.timeout, allow_agent=False, look_for_keys=False)
-        except self._pm.AuthenticationException as e:
-            raise CollectError("로그인 실패 (계정/비밀번호 확인)") from e
-        except (OSError, self._pm.SSHException) as e:
-            raise CollectError(f"접속 실패 (포트 {port}): {e}") from e
-        self._clients[port] = c
+        except Exception as e:
+            c.close()
+            sock.close()
+            if self._stop.is_set():
+                raise Stopped() from e
+            if isinstance(e, self._pm.AuthenticationException):
+                self._auth_error = "로그인 실패 (계정/비밀번호 확인)"
+                raise ConnectError(self._auth_error) from e
+            if isinstance(e, CollectError):  # 호스트 키를 확인하지 않음
+                raise ConnectError(str(e)) from e
+            if isinstance(e, (OSError, EOFError, self._pm.SSHException)):
+                raise ConnectError(f"SSH 접속 실패 (포트 {port}): {e}") from e
+            raise
+        finally:
+            done.set()
         return c
 
     def open_channel(self) -> Channel:
-        chan = self._client(self.sat_port).invoke_shell(term="vt100", width=200, height=1000)
-        return _ParamikoChannel(chan)
+        client = self._client(self.sat_port)
+        try:
+            chan = _ParamikoChannel(client.invoke_shell(term="vt100", width=200, height=1000))
+        except (OSError, EOFError, self._pm.SSHException) as e:
+            raise CollectError(f"화면을 열지 못함: {e}") from e
+        chan.stopped = self._stop.is_set
+        return chan
 
     def exec(self, command: str, timeout: float) -> str:
-        _, out, err = self._client(self.shell_port).exec_command(command, timeout=timeout)
-        text = out.read().decode("utf-8", "replace")
-        e = err.read().decode("utf-8", "replace")
+        client = self._client(self.shell_port)
+        got, errs = b"", b""
+        try:
+            chan = client.exec_command(command, timeout=timeout)[1].channel
+            deadline = time.monotonic() + timeout
+            while True:
+                if self._stop.is_set():
+                    chan.close()
+                    raise Stopped()
+                more = False
+                while chan.recv_ready():
+                    got, more = got + chan.recv(65536), True
+                while chan.recv_stderr_ready():
+                    errs, more = errs + chan.recv_stderr(65536), True
+                if more:
+                    deadline = time.monotonic() + timeout
+                    continue
+                if chan.eof_received or chan.closed:
+                    if not chan.recv_ready() and not chan.recv_stderr_ready():
+                        break
+                    continue
+                if time.monotonic() >= deadline:
+                    chan.close()
+                    raise CollectError(f"응답 대기 시간 초과 ({timeout:.0f}초)")
+                time.sleep(0.05)
+        except (OSError, EOFError, self._pm.SSHException) as ex:
+            raise CollectError(f"명령 실행 실패: {ex}") from ex
+        text, e = got.decode("utf-8", "replace"), errs.decode("utf-8", "replace")
         return text + (f"\n[stderr]\n{e}" if e.strip() else "")
 
     def close(self) -> None:

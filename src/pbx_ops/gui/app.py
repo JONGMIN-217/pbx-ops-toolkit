@@ -33,9 +33,12 @@ from ..report_fill import review as report_review
 from ..report_fill.registry import RegistryError, TemplateStore
 from ..textio import read_text_any
 from ..collect import sites
+from ..collect.config import load_config
 from ..deploycheck import core as deploy
 from ..vmpatch import cli as vmpatch_cli
-from ..collect import backup
+from ..collect import backup, runs
+from ..collect.devices import Device, resolve_passwords
+from .device_editor import DeviceEditor
 from .model import COLUMNS, InspectionView, build_view
 from .review_dialog import ReviewDialog
 
@@ -184,6 +187,10 @@ class FileList(ttk.Frame):
             self.files = paths[:1]
         self._refresh()
 
+    def replace(self, paths: list[str]) -> None:
+        self.files = [p for p in paths if os.path.isfile(p)]
+        self._refresh()
+
     def clear(self) -> None:
         self.files = []
         self._refresh()
@@ -211,7 +218,7 @@ def path_row(master, label: str, var: tk.StringVar, filetypes, save: bool = Fals
 class ResultTable(ttk.Frame):
     """항목별 결과 표 (항목 / 명령 / 상태 / 확인 내용). 확인필요는 빨간 글씨."""
 
-    WIDTHS = (110, 190, 80, 520)
+    WIDTHS = (175, 170, 80, 475)
 
     def __init__(self, master, on_select=None):
         super().__init__(master)
@@ -257,7 +264,7 @@ class InspectTab(ttk.Frame):
     def __init__(self, master, app: "App"):
         super().__init__(master, padding=10)
         self.app = app
-        self.files = FileList(self, "ASA 에서 저장한 출력 파일을 여기에 끌어다 놓으세요 (여러 개 가능)",
+        self.files = FileList(self, "아래에서 사이트를 고르면 최근 자동 수집 결과를 불러옵니다. ASA 출력 파일은 여기에 끌어다 놓으세요",
                               on_change=self.analyze)
         self.files.pack(fill="x")
         # 사이트(선택): 고르면 점검 주기·Astra '0이어도 되는 프로세스'를 사이트 설정에서 가져옴
@@ -271,7 +278,11 @@ class InspectTab(ttk.Frame):
         self.site_box.bind("<<ComboboxSelected>>", lambda _e: self.pick_site(self.site.get()))
         ttk.Label(srow, text="   Astra 0이어도 되는 프로세스").pack(side="left")
         self.astra_ok = tk.StringVar()
-        ent = ttk.Entry(srow, textvariable=self.astra_ok, width=30)
+        ttk.Button(srow, text="수집 결과 열기…", command=self.browse_run).pack(side="right")
+        self.run: runs.Run | None = None  # 화면에 불러온 자동 수집 결과
+        self.run_note = ttk.Label(self, text="", foreground="#1a5fb4")
+        self.run_note.pack(anchor="w")
+        ent = ttk.Entry(srow, textvariable=self.astra_ok, width=24)
         ent.pack(side="left", padx=(2, 0))
         ent.bind("<Return>", lambda _e: self.analyze())
         ent.bind("<FocusOut>", lambda _e: self.analyze())
@@ -312,7 +323,52 @@ class InspectTab(ttk.Frame):
     def _refresh_sites(self) -> None:
         self.site_box.configure(values=[NO_SITE] + list(sites.list_sites(self.app.collect.sites_dir)))
 
+    # ---------------------------------------------------------------- 자동 수집 결과
+    def load_run(self, run: runs.Run) -> None:
+        """수집 결과로 화면을 채운다: 사이트(양식·주기), 파일, 점검 일자."""
+        if run.site in sites.list_sites(self.app.collect.sites_dir):
+            self._apply_site(run.site)
+        else:
+            self._apply_site(NO_SITE)
+        self.run = run
+        self.date.set(run.when.date().isoformat())
+        note = f"자동 수집 결과 사용: {run.site} {run.when:%Y-%m-%d %H:%M}"
+        if run.failures:
+            note += f"  (실패한 명령 {len(run.failures)}개는 표에 '수집 실패'로 표시)"
+        self.run_note.configure(text=note)
+        self.files.replace(run.files)
+
+    def browse_run(self) -> None:
+        folder = filedialog.askdirectory(initialdir=self.app.collect.outdir.get())
+        if not folder:
+            return
+        run = runs.load(folder)
+        if run is None or not run.files:
+            messagebox.showinfo("정기점검", "자동 수집 결과 폴더(날짜_시각)를 골라 주세요.")
+            return
+        self.load_run(run)
+
     def pick_site(self, name: str) -> None:
+        """사이트를 고르면 설정과 함께 가장 최근 자동 수집 결과를 불러온다. 직접 넣은 파일이 있으면 그대로 둔다."""
+        if self.run is not None and self.run.site != name:
+            self._drop_run()  # 다른 사이트의 결과가 섞이지 않게
+        latest = None
+        if not self.files.files and name and name != NO_SITE:
+            latest = runs.latest(self.app.collect.outdir.get(), name)
+        if latest is not None:
+            self.load_run(latest)
+            return
+        self._apply_site(name)
+        self.analyze()
+
+    def _drop_run(self) -> None:
+        mine = set(self.run.files)
+        self.run = None
+        self.run_note.configure(text="")
+        self.date.set(_dt.date.today().isoformat())
+        self.files.replace([f for f in self.files.files if f not in mine])
+
+    def _apply_site(self, name: str) -> None:
         """사이트 설정의 점검 주기·Astra 목록을 화면 값으로. (선택 안 함)이면 그대로 둠."""
         self.site.set(name)
         if name and name != NO_SITE:
@@ -324,7 +380,6 @@ class InspectTab(ttk.Frame):
             self.cycle.set(CYCLE_LABELS.get(cfg.cycle, self.cycle.get()))
             self.astra_ok.set(", ".join(cfg.astra_zero_ok))
         self._show_registered()
-        self.analyze()
 
     # ---------------------------------------------------------------- 사이트 양식 (등록 양식은 수정 불가)
     def _registered(self):
@@ -375,6 +430,8 @@ class InspectTab(ttk.Frame):
 
     def analyze(self) -> None:
         if not self.files.files:
+            self.run = None
+            self.run_note.configure(text="")
             self.view = InspectionView()
             self.table.set_rows([])
             self.out.set("")
@@ -382,7 +439,8 @@ class InspectTab(ttk.Frame):
             return
         try:
             self.view = build_view(list(self.files.files), cycle=backup.normalize_cycle(self.cycle.get()),
-                                   astra_zero_ok=self.astra_ok.get())
+                                   astra_zero_ok=self.astra_ok.get(), now=self.run.when if self.run else None,
+                                   failures=self.run.failures if self.run else ())
         except Exception as e:  # 화면이 죽지 않게
             self.view = InspectionView(errors=[f"분석 오류: {type(e).__name__}: {e}"])
         self.table.set_rows(self.view.rows())
@@ -573,6 +631,10 @@ class SiteDialog(tk.Toplevel):
             ttk.Button(trow, text="양식 파일 선택…", command=self.pick_template).pack(side="right", padx=4)
             self._tpl_text()
             r += 1
+        ttk.Label(box, text="CM 외 장비\n(명령은 종류별로 정해져 있음)").grid(row=r, column=0, sticky="nw", pady=(8, 2))
+        self.devices = DeviceEditor(box, form.devices)
+        self.devices.grid(row=r, column=1, sticky="nsew", pady=(8, 2))
+        r += 1
         ttk.Label(box, text="SAT 명령 (한 줄에 하나)").grid(row=r, column=0, sticky="nw", pady=(8, 2))
         self.sat = tk.Text(box, height=6, width=40)
         self.sat.insert("1.0", "\n".join(form.sat_commands))
@@ -598,7 +660,7 @@ class SiteDialog(tk.Toplevel):
         v = {k: var.get() for k, var in self.vars.items()}
         return sites.SiteForm(v["name"], v["host"], v["username"], v["port"], v["shell_port"],
                               lines(self.sat), lines(self.shell), backup.normalize_cycle(self.cycle.get()),
-                              self.astra_ok.get())
+                              self.astra_ok.get(), list(self.devices.devices))
 
     # ---- 점검 문서 양식 (등록 양식은 고치지 않음, 저장 버튼을 눌러야 반영)
     def _tpl_text(self) -> None:
@@ -642,6 +704,8 @@ class SiteDialog(tk.Toplevel):
         return None
 
     def save(self) -> None:
+        if not self.devices.finish():
+            return
         form = self.form()
         err = self.on_save(form)
         if not err:
@@ -674,7 +738,6 @@ class CollectTab(ttk.Frame):
         self.site_note = ttk.Label(self, text="", foreground="#666")
         self.site_note.pack(anchor="w", pady=(2, 0))
         self.sites_dir = sites.default_dir()
-        self.refresh_sites()
         row = ttk.Frame(self)
         row.pack(fill="x", pady=4)
         ttk.Label(row, text="비밀번호", width=16).pack(side="left")
@@ -683,6 +746,9 @@ class CollectTab(ttk.Frame):
         ttk.Entry(row, textvariable=self.pin, show="●", width=14).pack(side="left", padx=(4, 0))
         ttk.Label(row, text="  저장 안 함. PIN 을 안 묻는 계정은 빈칸",
                   foreground="#666").pack(side="left")
+        self.dev_box = ttk.Frame(self)  # CM 외 장비의 비밀번호 칸 (사이트마다 다시 만듦)
+        self.dev_box.pack(fill="x")
+        self.device_vars: dict[str, tk.StringVar] = {}
         row2 = ttk.Frame(self)
         row2.pack(fill="x")
         ttk.Label(row2, text="저장 폴더", width=16).pack(side="left")
@@ -692,12 +758,16 @@ class CollectTab(ttk.Frame):
         btns.pack(fill="x", pady=6)
         self.start_btn = ttk.Button(btns, text="점검 시작", command=self.start)
         self.start_btn.pack(side="left")
+        self.stop_btn = ttk.Button(btns, text="중지", command=self.stop, state="disabled")
+        self.stop_btn.pack(side="left", padx=(6, 0))
+        self._stop = threading.Event()
         ttk.Button(btns, text="실행할 명령만 보기", command=self.dry_run).pack(side="left", padx=6)
         self.progress = ttk.Progressbar(btns, mode="indeterminate", length=200)
         self.progress.pack(side="left", padx=10)
         self.out = OutputBox(self)
         self.out.pack(fill="both", expand=True)
         self._q: queue.Queue = queue.Queue()
+        self.refresh_sites()
 
     # ---- 사이트 목록 (점검 PC 사용자 폴더, 비밀번호 저장 안 함)
     def refresh_sites(self, select: str | None = None) -> None:
@@ -710,6 +780,7 @@ class CollectTab(ttk.Frame):
         elif not names:
             self.site.set("")
             self.config.set("")
+            self._show_devices([])
             self.site_note.configure(text="등록된 사이트가 없습니다. [추가]로 만드세요 (저장 위치: "
                                           f"{self.sites_dir})")
 
@@ -721,16 +792,39 @@ class CollectTab(ttk.Frame):
         self.config.set(str(path))
         try:
             cfg = sites.load(name, self.sites_dir)
+            self._show_devices(cfg.devices)
+            more = f"  ·  CM 외 장비 {len(cfg.devices)}대" if cfg.devices else ""
             self.site_note.configure(text=f"{cfg.host}  ·  계정 {cfg.username}  ·  SAT 명령 {len(cfg.sat_commands)}개, "
-                                          f"셸 명령 {len(cfg.shell_commands)}개")
+                                          f"셸 명령 {len(cfg.shell_commands)}개{more}")
         except Exception as e:
             self.site_note.configure(text=f"설정 오류: {e}")
+
+    def _show_devices(self, devices: list[Device]) -> None:
+        for w in self.dev_box.winfo_children():
+            w.destroy()
+        self.device_vars = {d.name: tk.StringVar() for d in devices}
+        if not devices:
+            self.dev_box.configure(height=1)
+            return
+        for i, d in enumerate(devices):
+            r, c = divmod(i, 2)
+            ttk.Label(self.dev_box, text=f"{d.label} ({d.username})").grid(row=r, column=c * 2, sticky="w", padx=(0, 6))
+            ttk.Entry(self.dev_box, textvariable=self.device_vars[d.name], show="●", width=18).grid(
+                row=r, column=c * 2 + 1, sticky="w", padx=(0, 16), pady=1)
+        ttk.Label(self.dev_box, text="앞 장비(CM 포함)와 계정·비밀번호가 같으면 빈칸으로 두세요", foreground="#666").grid(
+            row=(len(devices) + 1) // 2, column=0, columnspan=4, sticky="w")
 
     def _pick_ini(self) -> None:
         p = filedialog.askopenfilename(filetypes=[("설정", "*.ini"), ("모든 파일", "*.*")])
         if p:
             self.site.set("")
             self.config.set(p)
+            try:
+                self._show_devices(load_config(p).devices)
+            except (sites.ConfigError, OSError) as e:
+                self._show_devices([])
+                self.site_note.configure(text=f"설정 오류: {e}")
+                return
             self.site_note.configure(text=f"직접 고른 설정 파일: {p}")
 
     def add_site(self) -> None:
@@ -800,37 +894,63 @@ class CollectTab(ttk.Frame):
             messagebox.showinfo("자동 수집", "비밀번호를 입력해 주세요.")
             return
         password = self.password.get()
+        try:
+            cfg = load_config(cfg_path)
+        except (sites.ConfigError, OSError) as e:
+            messagebox.showerror("자동 수집", f"설정 오류: {e}")
+            return
+        passwords, missing = resolve_passwords(cfg.username, password, cfg.devices,
+                                               {n: v.get() for n, v in self.device_vars.items()})
+        if missing:
+            messagebox.showinfo("자동 수집", "비밀번호를 입력해 주세요: " + ", ".join(d.label for d in missing))
+            return
         pin = self.pin.get()
         self.password.set("")
         self.pin.set("")
+        for v in self.device_vars.values():
+            v.set("")
+        self._stop.clear()
+        self.stop_btn.configure(state="normal")
         self.start_btn.configure(state="disabled")
         self.progress.start(12)
         self.out.set("접속 중…\n")
-        threading.Thread(target=self._worker, args=(cfg_path, password, self.outdir.get(), pin), daemon=True).start()
+        threading.Thread(target=self._worker, args=(cfg_path, password, self.outdir.get(), pin, passwords), daemon=True).start()
         self.after(100, self._poll)
 
-    def _worker(self, cfg_path: str, password: str, outdir: str, pin: str = "") -> None:
+    def stop(self) -> None:
+        self._stop.set()
+        self.stop_btn.configure(state="disabled")
+        self.app.status("중지하는 중… (열린 접속을 정리합니다)")
+
+    def _worker(self, cfg_path: str, password: str, outdir: str, pin: str = "",
+                passwords: dict[str, str] | None = None) -> None:
         log = io.StringIO()
-        files: list[str] = []
+        run = None
         try:
-            from ..collect.config import load_config
             from ..collect.runner import collect
             from ..collect.transport import ParamikoTransport
 
             cfg = load_config(cfg_path)
             known = str(Path(cfg_path).resolve().parent / "known_hosts")
             transport = ParamikoTransport(cfg.host, cfg.username, password, cfg.port, cfg.shell_port,
-                                          cfg.host_key, known, cfg.timeout, self._confirm_host_key)
+                                          cfg.host_key, known, cfg.timeout, self._confirm_host_key, self._stop)
             password = ""
-            res = collect(cfg, transport, outdir, log=lambda m: self._q.put(("log", m)), pin=pin)
+
+            def connect(d: Device) -> ParamikoTransport:
+                return ParamikoTransport(d.host, d.username, passwords[d.name], d.port, d.port, cfg.host_key,
+                                         known, cfg.timeout, self._confirm_host_key, self._stop)
+
+            res = collect(cfg, transport, outdir, log=lambda m: self._q.put(("log", m)), pin=pin,
+                          connect=connect)
             ok = len(res.results) - len(res.failed)
-            log.write(f"저장: {res.out_dir}  (성공 {ok} / 실패 {len(res.failed)})\n")
-            for r in res.failed:
-                log.write(f"  실패 [{r.kind}] {r.command}: {r.error}\n")
-            files = sorted(str(p) for p in Path(res.out_dir).glob("*.txt"))
+            head = "중지함 (받은 결과까지만 저장)" if res.stopped else "저장"
+            log.write(f"{head}: {res.out_dir}  (성공 {ok} / 실패 {len(res.failed)})\n")
+            for line in res.failure_lines():
+                log.write(f"  {line}\n")
+            run = runs.load(res.out_dir)
         except Exception as e:
             log.write(f"수집 실패: {e}\n")
-        self._q.put(("done", log.getvalue(), files))
+        self._q.put(("done", log.getvalue(), run))
 
     def _poll(self) -> None:
         try:
@@ -844,14 +964,18 @@ class CollectTab(ttk.Frame):
                     self.out.text.insert("end", item[1] + "\n")
                     self.out.text.see("end")
                 elif item[0] == "done":
-                    _, text, files = item
+                    _, text, run = item
                     self.progress.stop()
                     self.start_btn.configure(state="normal")
+                    self.stop_btn.configure(state="disabled")
                     self.out.set(text)
-                    if files:
-                        self.app.inspect.files.clear()
-                        self.app.inspect.add_files(files)
+                    if run is not None and run.stopped:
+                        self.app.status("중지했습니다. 받은 결과는 폴더에 저장돼 있습니다.")
+                    elif run is not None and run.files:
+                        self.app.inspect.load_run(run)
                         self.app.show(self.app.inspect)
+                    else:
+                        self.app.status("수집하지 못했습니다. 위 실패 이유를 확인하세요.")
                     return
         except queue.Empty:
             pass

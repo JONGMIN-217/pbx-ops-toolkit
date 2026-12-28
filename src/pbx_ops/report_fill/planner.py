@@ -45,11 +45,17 @@ class ReportPlan:
         return sum(len(v) for v in self.by_sheet.values())
 
 
+def is_cm_shell(name: str) -> bool:
+    return name.lower().startswith("shell_")
+
+
 def split_texts(texts: list[tuple[str, str]]) -> tuple[list[tuple[str, str]], list[str], list[str], list[str]]:
-    """(SAT 분석용, G450, CTI, 녹취)."""
+    """(SAT 분석용, G450, CTI, 녹취).
+
+    자동 수집의 CM 셸 결과(shell_df_h.txt 등)는 CTI·녹취 서버의 디스크 값으로 쓰지 않는다."""
     g450 = [t for _, t in texts if g450_show.looks_like_g450(t)]
-    vtm = [t for _, t in texts if not astra_mprc.looks_like(t) and vtm_fill.looks_like(t)]
-    cti = [t for _, t in texts if t not in vtm and (astra_mprc.looks_like(t) or linux_res.looks_like(t))]
+    vtm = [t for n, t in texts if not is_cm_shell(n) and not astra_mprc.looks_like(t) and vtm_fill.looks_like(t)]
+    cti = [t for n, t in texts if not is_cm_shell(n) and t not in vtm and (astra_mprc.looks_like(t) or linux_res.looks_like(t))]
     sat = [(n, t) for n, t in texts if t not in g450 and t not in cti and t not in vtm]
     return sat, g450, cti, vtm
 

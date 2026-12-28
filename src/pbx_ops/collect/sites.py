@@ -12,6 +12,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .devices import Device
 from .config import ConfigError, SiteConfig, load_config, parse_config
 
 # 기본 점검 명령 (예시 설정과 같은 구성. status trunk all = 트렁크 그룹마다 조회, trunks.py)
@@ -39,12 +40,13 @@ class SiteForm:
     shell_commands: list[str] = field(default_factory=lambda: list(DEFAULT_SHELL))
     cycle: str = "monthly"  # 점검 주기 monthly(매월) | quarterly(분기)
     astra_zero_ok: str = ""  # Astra CTI 에서 0 이어도 되는 프로세스 (쉼표 구분)
+    devices: list[Device] = field(default_factory=list)  # CM 외 장비
 
     @classmethod
     def from_config(cls, cfg: SiteConfig) -> "SiteForm":
         return cls(cfg.name, cfg.host, cfg.username, str(cfg.port), str(cfg.shell_port),
                    list(cfg.sat_commands), list(cfg.shell_commands), cfg.cycle,
-                   ", ".join(cfg.astra_zero_ok))
+                   ", ".join(cfg.astra_zero_ok), list(cfg.devices))
 
 
 def render_ini(form: SiteForm) -> str:
@@ -65,6 +67,8 @@ def render_ini(form: SiteForm) -> str:
         f"commands ={block(form.sat_commands)}\n\n"
         f"[shell]\ncommands ={block(form.shell_commands)}\n"
         + (f"\n[astra]\nzero_ok = {form.astra_zero_ok.strip()}\n" if form.astra_zero_ok.strip() else "")
+        + "".join(f"\n[device {d.name}]\ntype = {d.type}\nhost = {d.host}\nport = {d.port}\nusername = {d.username}\n"
+                  for d in form.devices)
     )
 
 
@@ -77,6 +81,9 @@ def validate(form: SiteForm) -> SiteConfig:
         raise ConfigError("Astra 프로세스 목록에 ; # 를 넣을 수 없습니다 (쉼표로 구분)")
     if any(ch in form.host for ch in " ;#\n"):
         raise ConfigError("주소에 공백이나 ; # 를 넣을 수 없습니다")
+    for d in form.devices:
+        if any(ch in d.name + d.host + d.username for ch in " ;#[]\n"):
+            raise ConfigError(f"장비 '{d.name}' 의 이름·주소·계정에 공백이나 ; # [ ] 를 넣을 수 없습니다")
     return parse_config(render_ini(form))
 
 
