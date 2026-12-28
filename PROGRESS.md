@@ -74,14 +74,13 @@
 ### 지금 필요한 것 (우선순위 순)
 1. `display time` (점검내역 Server Time 행) — 사내 CM, ASA export screen capture
 2. `save translation all` (Save 행) — 결과 화면(Command Completion Status 등)
-3. `status aes link`, `status aes cti`, `status aes interface` (AES·CTI Link 행. 사용자 12-28: test 대신 이 명령으로 연결만 확인)
-4. `status cdr-link` (CDR Link Status 행)
-5. SM Link 행은 test 없이 이미 받은 `status trunk` 로 볼지 사용자 확인 필요
-6. `chronyc sources -v` (NTP Sync 행, CM 셸 및 파일 서버) — 판정은 공식 문서 형식으로 구현함(PR #50). 실출력으로 확인만 필요
+3. `status cdr-link` (CDR Link Status 행)
+4. `chronyc sources -v` (NTP Sync 행, CM 셸 및 파일 서버) — 판정은 공식 문서 형식으로 구현함(PR #50). 실출력으로 확인만 필요
 - 위 항목은 승인 화면에서 아직 '수동'인 점검내역 행 중 명령 출력으로 판정할 수 있는 것. 열 이름·정상 화면을 추측하지 않으려고 실샘플을 기다림 (12-23 기준). 육안(FAN·LED·전원)·웹 화면(AES OAM, SM·SMGR 메뉴) 행과 설정 확인 행(list cor·ars·route-pattern 등)은 계속 작업자 확인으로 둠
 - (ivr_conf.ini 공휴일 부분은 후보C 보류로 요청 중단, 2026-12-16)
 
 ### 이미 받은 것 (다시 요청하지 않음)
+- 2026-12-28: `status aes link`·`cti`·`interface`(사내 CM, AES 2대 정상 화면). 마스킹본은 사용자 확인 뒤 커밋
 - 2026-12-28: `list media-gateway`(사내 CM, G450 1대). 마스킹본 사용자 승인 → samples/cm_sat/real/list_media_gateway.txt
 - 2026-12-23: `test license`(정상 화면, 마스킹 없음). display errors·list history 는 샘플 대신 기준: 알람 이상 없으면 OK
 - 2026-12-18: `list measurements occupancy summary`(3페이지), CTI(Astra) `top`/`free`/`df`(호스트명 astra01·계정 cti 로 마스킹). 녹취(VTM)는 협력업체 시스템이라 사내 샘플 없음, 형식은 같음(사용자)
@@ -107,6 +106,7 @@
 ## 실행 기록
 | 일시 (KST) | 백로그 | 내용 | PR |
 |---|---|---|---|
+| 2026-12-28 17:30 | 실샘플 | `status aes link/cti/interface` 해석·판정(parsers/aesvcs.py), 보고서 AES·CTI Link 행 자동 판정, 자동 수집 기본 명령에 추가. 끊긴 화면은 실출력 없음 | 별도 PR |
 | 2026-12-28 16:25 | tlscertmanage | sudo 가 비밀번호를 물으면 입력한 CM 비밀번호를 한 번 보냄(틀리면 중단) | 별도 PR |
 | 2026-12-28 16:20 | 실장비 결과 | 0.1.156: CM Standby 수집·판정 확인. 자동 수집 화면에만 있는 제목·ALARMS 줄을 못 읽어 생긴 확인필요 3건 수정, CM server·statapp·almdisplay 판정 추가, 미등록 IP 단말 수 표시, tlscertmanage 는 CM 별칭이라 실제 경로로 실행(확인 필요) | 별도 PR |
 | 2026-12-28 16:10 | 사용자 지적 | OK 기준을 '이상 조건에 안 걸림'에서 '정상 확인됨'으로 변경: 일부 미해석·명령 누락·일부 그룹만 확인은 확인필요, 기준 없는 명령은 판정 안 함으로 표에 표시. 점검 문서 칸도 같음 | #62 |

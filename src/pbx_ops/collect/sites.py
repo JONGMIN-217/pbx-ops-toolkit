@@ -19,7 +19,8 @@ from .config import ConfigError, SiteConfig, load_config, parse_config
 # 기본 점검 명령 (예시 설정과 같은 구성. status trunk all = 트렁크 그룹마다 조회, trunks.py)
 DEFAULT_SAT = ["list station", "display alarms", "list registered-ip-stations", "list trunk-group",
                "status media-gateways", "display holiday-table 1", "display capacity", "status health",
-               "list configuration software long", "status trunk all"]
+               "list configuration software long", "status aes link", "status aes cti", "status aes interface",
+               "status trunk all"]
 DEFAULT_SHELL = ["server", "statapp", "almdisplay", "tlscertmanage -l", "df -h", "chronyc sources -v", "ls -l /var/home/ftp/pub/"]
 
 

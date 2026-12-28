@@ -1,4 +1,4 @@
-"""AES·CTI 링크 행: test 결과로 판정하지 않고 status aes … 출력 원본을 근거로 보여 준다 (사용자 12-28)."""
+"""AES·CTI 링크 행: test 결과로 판정하지 않고, 형식을 읽지 못한 status 출력은 원본을 근거로 보여 준다 (사용자 12-28)."""
 
 from pathlib import Path
 
@@ -37,10 +37,10 @@ def _build(tpl, *texts):
                                          ("status_aes_interface.txt", "G41"), ("status_aes_cti.txt", "G42"),
                                          ("status_aesvcs_cti_link.txt", "G42"), ("status_cdr_link.txt", "G43"),
                                          ("report_status_aes_link.txt", "G41")])
-def test_status_output_is_evidence_only(tpl, name, coord):
+def test_unreadable_status_output_is_evidence_only(tpl, name, coord):
     by = _build(tpl, (name, "(가상 화면)\n"))
     for c in ("G41", "G42", "G43"):
-        assert by[c].category == review.MANUAL and by[c].choice is None  # 판정은 실샘플을 받은 뒤
+        assert by[c].category == review.MANUAL and by[c].choice is None  # 읽지 못한 형식
         assert by[c].has_output == (c == coord)
     assert any("(가상 화면)" in e for e in by[coord].evidence)
 

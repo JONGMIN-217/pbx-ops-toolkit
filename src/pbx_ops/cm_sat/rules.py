@@ -331,3 +331,49 @@ def check_occupancy(records: list[dict]) -> list[Finding]:
     return [Finding("list measurements occupancy summary", f"{hour_label(r['hour'])} 시간대", "점유율",
                     f"{r['occupancy']:g}%", Severity.NOTICE,
                     f"점유율 {OCC_WARN}% 이상. 피크 트래픽·장애 여부 확인") for r in records if r["occupancy"] >= OCC_WARN]
+
+
+# ---------------------------------------------------------------- status aes link / cti / interface
+# 정상 화면은 사내 CM 실출력(2026-12-28): link 는 연결된 AES 만 나오고, cti 는 established, interface 는 yes·listening.
+# 끊긴 화면은 아직 실출력이 없어, 정상 글자와 다르면 모두 확인 대상으로 올린다.
+def check_aes_link(links: list[dict], interfaces: list[dict] | None = None, cti: list[dict] | None = None) -> list[Finding]:
+    """끊긴 AES 는 목록에서 빠지므로 interface 의 연결 수, cti 의 AES 이름과 맞춰 본다."""
+    out = []
+    if interfaces is not None:
+        total = sum(int(r["connections"]) for r in interfaces)
+        if total != len(links):
+            out.append(Finding("status aes link", "AES 연결", "연결 수", f"{len(links)}/{total}", Severity.WARNING,
+                               "status aes interface 의 연결 수와 다름. 끊겼다 붙은 AES 가 있는지 확인"))
+    names = {r["server"] for r in links}
+    for server in sorted({r["server"] for r in cti or [] if r["server"]} - names):
+        out.append(Finding("status aes link", f"AES {server}", "연결", "목록에 없음", Severity.CRITICAL,
+                           "CTI 링크에는 있는 AES 가 연결 목록에 없음. AES 서비스와 네트워크 확인"))
+    return out
+
+
+def check_aes_cti(records: list[dict]) -> list[Finding]:
+    out = []
+    for r in records:
+        target = f"CTI 링크 {r['link']}" + (f" ({r['server']})" if r["server"] else "")
+        if r["state"].lower() != "established":
+            out.append(Finding("status aes cti", target, "서비스 상태", r["state"], Severity.CRITICAL,
+                               "established 아님. AES 의 TSAPI 링크와 CM 의 CTI 링크 설정 확인"))
+        if r["busy"].lower() != "no":
+            out.append(Finding("status aes cti", target, "Mnt Busy", r["busy"], Severity.NOTICE,
+                               "유지보수 busy 상태. 작업 중이 아니면 release 필요 여부 확인"))
+    return out
+
+
+def check_aes_interface(records: list[dict]) -> list[Finding]:
+    """쓰지 않는(Enabled no) 인터페이스는 다른 인터페이스가 listening 이면 참고만."""
+    out = []
+    alive = any(r["enabled"] == "yes" and r["status"].lower() == "listening" for r in records)
+    for r in records:
+        if r["enabled"] == "yes" and r["status"].lower() == "listening":
+            continue
+        off = r["enabled"] != "yes"
+        out.append(Finding("status aes interface", f"인터페이스 {r['node']}", "Enabled" if off else "상태",
+                           r["enabled"] if off else r["status"] or "-",
+                           Severity.INFO if off and alive else Severity.CRITICAL,
+                           "사용하지 않게 설정된 인터페이스" if off else "listening 아님. AES 가 CM 에 접속할 수 없음"))
+    return out

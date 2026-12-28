@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 
 from .models import Section
+from .parsers import aesvcs
 
 # 화면 제목 -> 명령 키
 TITLES: dict[str, str] = {
@@ -61,6 +62,9 @@ SHORT_TYPES: dict[str, str] = {
     "software": "list configuration software",
     "occupancy": "list measurements occupancy summary",
     "test": "test results",
+    "aeslink": aesvcs.LINK,
+    "aescti": aesvcs.CTI,
+    "aesif": aesvcs.INTERFACE,
 }
 
 _PAGE_SUFFIX = re.compile(r"\s+Page\s+\d+(\s+of\s+\d+)?\s*$", re.I)
@@ -79,6 +83,9 @@ HEADER_SIGNATURES: list[tuple[re.Pattern, str]] = [
     (re.compile(r"^\s*OCC:\s*\d+%"), "status health"),
     (re.compile(r"^\s*Cab\s+EmTr\s+Maj\s+Min\s+Wrn"), "status health"),
     (re.compile(r"^\s*Port\s+Mtce Name\s+Alt\. Name\s+Test No\.", re.I), "test results"),  # test license 등
+    (re.compile(r"^\s*Srvr/\s+AE Services"), aesvcs.LINK),
+    (re.compile(r"^\s*CTI\s+Version\s+Mnt"), aesvcs.CTI),
+    (re.compile(r"^\s*Local Node\s+Enabled\?"), aesvcs.INTERFACE),
 ]
 
 _NOISE = [
@@ -113,7 +120,10 @@ def _match_command(line: str) -> tuple[str, str] | None:
     if not m:
         return None
     verb, obj, rest = m.group(1).lower(), m.group(2).lower(), m.group(3).strip()
-    key = COMMAND_ALIASES.get(f"{verb} {obj}")
+    if verb == "status" and obj in ("aes", "aesvcs"):  # 명령 이름이 세 단어
+        key = aesvcs.command_key(rest)
+    else:
+        key = COMMAND_ALIASES.get(f"{verb} {obj}")
     if key is None:
         return None
     return key, rest
