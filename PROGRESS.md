@@ -82,7 +82,7 @@
 - (ivr_conf.ini 공휴일 부분은 후보C 보류로 요청 중단, 2026-12-16)
 
 ### 이미 받은 것 (다시 요청하지 않음)
-- 2026-12-28: `list media-gateway`(사내 CM, G450 1대). 마스킹본 사용자 확인 뒤 samples/cm_sat/real 에 저장
+- 2026-12-28: `list media-gateway`(사내 CM, G450 1대). 마스킹본 사용자 승인 → samples/cm_sat/real/list_media_gateway.txt
 - 2026-12-23: `test license`(정상 화면, 마스킹 없음). display errors·list history 는 샘플 대신 기준: 알람 이상 없으면 OK
 - 2026-12-18: `list measurements occupancy summary`(3페이지), CTI(Astra) `top`/`free`/`df`(호스트명 astra01·계정 cti 로 마스킹). 녹취(VTM)는 협력업체 시스템이라 사내 샘플 없음, 형식은 같음(사용자)
 - 2026-12-17: `display capacity`(14페이지), `status health`, `list configuration software long` (사내 CM, 마스킹할 곳 없음) → samples/cm_sat/real

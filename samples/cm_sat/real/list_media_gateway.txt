@@ -1,0 +1,21 @@
+              Voice System name:                                                                                 
+Num Name                 Serial No/     IPV4 Address/     Type    NetRgn   Reg? 
+                        FW Ver/HW Vint/ IPV6 Address/                           
+                        RecRule         Cntrl IP Addr                           
+                                                                                
+1   GW-001               00N000000000   192.0.2.205       g450      2       y   
+                        43 .9  .0  /3                                           
+                        none            192.0.2.201                             
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
