@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -18,7 +19,7 @@ from .config import SiteConfig
 from .sat import SatSession
 from .sunt import SuntSession
 from . import certs, gateways, runs, safety, shell, trunks
-from .devices import PROFILES, Device
+from .devices import CM_LOGIN, GATEWAY_LOGIN, PROFILES, Device
 from .transport import CollectError, Stopped, Transport
 
 
@@ -42,6 +43,8 @@ class CommandResult:
     records: int = 0
     error: str = ""
     device: str = ""  # CM 외 장비 (예: 'G450 g450-1'). CM 이면 빈칸
+    login: str = CM_LOGIN  # 어느 솔루션의 결과인지 (devices.Login.key)
+    carried: bool = False  # 이번에 고르지 않아 앞 수집에서 가져온 결과
 
 
 @dataclass
@@ -62,7 +65,19 @@ class CollectResult:
         return [self.out_dir / f for r in self.results if r.kind == "device" and r.ok for f in r.files]
 
     def failure_lines(self) -> list[str]:
-        return runs.failure_lines([(r.device or f"CM {r.kind}", r.command, r.error) for r in self.failed])
+        return runs.failure_lines([(r.device or f"CM {r.kind}", r.command, r.error) for r in self.failed if not r.carried])
+
+    def counts(self) -> tuple[int, int]:
+        """이번에 실행한 명령의 (성공, 실패). 앞 수집에서 가져온 것은 빼고 센다."""
+        new = [r for r in self.results if not r.carried]
+        return sum(r.ok for r in new), sum(not r.ok for r in new)
+
+    def state(self, login: str) -> str:
+        """솔루션 하나의 결과 한마디."""
+        got = [r.ok for r in self.results if r.login == login and not r.carried]
+        if not got:
+            return "대상 없음"
+        return "완료" if all(got) else f"일부 실패 {got.count(False)}/{len(got)}" if any(got) else "실패"
 
     @property
     def failed(self) -> list[CommandResult]:
@@ -86,18 +101,32 @@ def _unique(out: Path, stem: str, suffix: str) -> Path:
 
 def collect(cfg: SiteConfig, transport: Transport, out_root: str | Path = "out",
             now: datetime | None = None, log: Callable[[str], None] = print,
-            pin: str = "", connect: Callable[[Device], Transport] | None = None) -> CollectResult:
+            pin: str = "", connect: Callable[[Device], Transport] | None = None,
+            only: set[str] | None = None,
+            progress: Callable[[str, str], None] = lambda login, state: None) -> CollectResult:
     """CM 을 먼저, 이어서 cfg.devices 를 차례로 수집한다.
 
     pin: 5022 접속 때 묻는 SAT PIN (묻지 않는 계정이면 빈칸). 파일·로그에 남기지 않는다.
     connect: 장비 → 접속 (cfg.devices 가 있을 때 필요). 한 장비가 실패해도 다음 장비로 넘어간다.
+    only: 수집할 솔루션(Login.key). 나머지는 같은 날 앞 수집의 결과를 가져와 폴더 하나로 완성한다.
+    progress: 솔루션마다 상태가 바뀔 때 (Login.key, 상태).
     중지(Stopped)하면 받은 것까지만 저장하고 끝낸다."""
     now = now or datetime.now()
+    before = None
+    if only is not None:
+        before = runs.latest(out_root, cfg.name)
+        rest = {n.key for n in cfg.logins} - only
+        cfg = cfg.select(only)
     out = Path(out_root) / cfg.name / now.strftime("%Y%m%d_%H%M")
     out.mkdir(parents=True, exist_ok=True)
     result = CollectResult(out_dir=out, when=now)
+    if before and before.when.date() == now.date():
+        _carry_over(before, rest, out, result, log)
 
+    current = CM_LOGIN
     try:
+        if cfg.sat_plan or cfg.shell_commands:
+            progress(CM_LOGIN, "수집 중")
         if cfg.sat_plan:
             _collect_sat(cfg, transport, out, now, result, log, pin)
         for cmd in cfg.shell_commands:
@@ -116,15 +145,46 @@ def collect(cfg: SiteConfig, transport: Transport, out_root: str | Path = "out",
             if cmd == certs.LIST_COMMAND:
                 _collect_cert_dates(cfg, transport, out, now, text, result, log)
         transport.close()
-        for device in _found_gateways(cfg, out, result, log) + cfg.devices:
+        if cfg.sat_plan or cfg.shell_commands:
+            progress(CM_LOGIN, result.state(CM_LOGIN))
+        if cfg.gateway_user:
+            current = GATEWAY_LOGIN
+            progress(current, "수집 중")
+            for device in _found_gateways(cfg, out, result, log):
+                _collect_device(cfg, device, connect, out, result, log)
+            progress(current, result.state(current))
+        for device in cfg.devices:
+            current = device.login_key
+            progress(current, "수집 중")
             _collect_device(cfg, device, connect, out, result, log)
+            progress(current, result.state(current))
     except Stopped:
         result.stopped = True
+        progress(current, "중지")
         log("중지했습니다. 받은 결과까지만 저장합니다.")
     finally:
         transport.close()
         _write_manifest(cfg, out, now, result)
     return result
+
+
+def _carry_over(before: runs.Run, logins: set[str], out: Path, result: CollectResult, log) -> None:
+    """이번에 고르지 않은 솔루션의 앞 결과를 복사한다 (일부만 다시 수집해도 점검 결과가 빠지지 않게)."""
+    names = set()
+    for c in before.commands:
+        if c["kind"] == "device" and not c.get("login"):
+            continue  # 솔루션을 알 수 없는 예전 기록
+        r = CommandResult(**{k: v for k, v in c.items() if k in CommandResult.__dataclass_fields__})
+        if r.login not in logins:
+            continue
+        for f in r.files:
+            if before.folder.resolve() != out.resolve() and (before.folder / f).is_file():
+                shutil.copy2(before.folder / f, out / f)
+        r.carried = True
+        result.results.append(r)
+        names.add(r.device or "CM")
+    if names:
+        log(f"{before.when:%H:%M} 수집에서 가져옴: {', '.join(sorted(names))}")
 
 
 def _found_gateways(cfg: SiteConfig, out: Path, result: CollectResult, log) -> list[Device]:
@@ -133,7 +193,8 @@ def _found_gateways(cfg: SiteConfig, out: Path, result: CollectResult, log) -> l
         return []
 
     def fail(where: str, why: str) -> None:
-        result.results.append(CommandResult("device", "show system 등", False, error=why, device=where))
+        result.results.append(CommandResult("device", "show system 등", False, error=why, device=where,
+                                            login=GATEWAY_LOGIN))
         log(f"  {where}: {why}")
 
     got = next((r for r in result.results if r.kind == "sat" and r.ok and r.command.lower() == gateways.COMMAND), None)
@@ -164,7 +225,8 @@ def _collect_device(cfg: SiteConfig, device: Device, connect, out: Path, result:
     """장비 하나: 접속 → 묶음마다 명령 실행 → 묶음당 파일 하나."""
     def fail(commands, why: str) -> None:
         for c in commands:
-            result.results.append(CommandResult("device", c, False, error=why, device=device.label))
+            result.results.append(CommandResult("device", c, False, error=why, device=device.label,
+                                                login=device.login_key))
         log(f"  실패: {why}")
 
     log(f"[{device.label}] 접속")
@@ -205,7 +267,8 @@ def _save_group(device: Device, group, got: list[tuple[str, str]], out: Path, re
     p = _unique(out, f"{group.stem}_{device.name}", ".txt")
     p.write_text(text, encoding="utf-8")
     if group.recognized(text):
-        result.results += [CommandResult("device", c, True, files=[p.name] if n == 0 else [], device=device.label)
+        result.results += [CommandResult("device", c, True, files=[p.name] if n == 0 else [], device=device.label,
+                                         login=device.login_key)
                            for n, (c, _) in enumerate(got)]
     else:
         fail([c for c, _ in got], f"{device.profile.label} 출력으로 읽히지 않음: 장비 종류를 확인하세요 ({p.name})")

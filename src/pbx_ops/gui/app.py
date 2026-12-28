@@ -37,10 +37,11 @@ from ..collect.config import load_config
 from ..deploycheck import core as deploy
 from ..vmpatch import cli as vmpatch_cli
 from ..collect import backup, runs
-from ..collect.devices import GATEWAY_LOGIN, Device, resolve_passwords
-from .device_editor import DeviceEditor
+from ..collect import vault
+from ..collect.devices import CM_LOGIN, Device
 from .model import COLUMNS, InspectionView, build_view
 from .review_dialog import ReviewDialog
+from .solutions import Secrets, SolutionEditor, SolutionRuns
 
 CYCLE_LABELS = {k: v[0] for k, v in backup.CYCLES.items()}  # monthly → 매월
 NO_SITE = "(선택 안 함)"
@@ -589,13 +590,12 @@ class HolidayTab(ttk.Frame):
 # ---------------------------------------------------------------- 탭 3: 자동 수집
 
 class SiteDialog(tk.Toplevel):
-    """사이트 추가·수정 창. 비밀번호 칸은 없음 (점검 시작 때만 입력)."""
+    """사이트 추가·수정 창. 비밀번호는 설정 파일에 쓰지 않고 on_save 로 따로 넘긴다."""
 
-    FIELDS = (("name", "사이트 이름 (영문·숫자·-_)"), ("host", "CM 주소(IP)"), ("username", "계정"),
-              ("port", "SAT 포트"), ("shell_port", "셸 포트"))
+    FIELDS = (("name", "사이트 이름 (영문·숫자·-_)"), ("shell_port", "CM 셸 포트"))
 
     def __init__(self, master, form: "sites.SiteForm", on_save, templates: TemplateStore | None = None,
-                 old_name: str | None = None):
+                 old_name: str | None = None, secrets: Secrets | None = None):
         super().__init__(master)
         self.title("사이트 설정")
         self.transient(master.winfo_toplevel())
@@ -631,18 +631,9 @@ class SiteDialog(tk.Toplevel):
             ttk.Button(trow, text="양식 파일 선택…", command=self.pick_template).pack(side="right", padx=4)
             self._tpl_text()
             r += 1
-        ttk.Label(box, text="CM 외 장비\n(명령은 종류별로 정해져 있음)").grid(row=r, column=0, sticky="nw", pady=(8, 2))
-        self.devices = DeviceEditor(box, form.devices)
-        self.devices.grid(row=r, column=1, sticky="nsew", pady=(8, 2))
-        r += 1
-        ttk.Label(box, text="G450 자동 찾기 계정").grid(row=r, column=0, sticky="w", pady=2)
-        grow = ttk.Frame(box)
-        grow.grid(row=r, column=1, sticky="we", pady=2)
-        self.gateway_user = tk.StringVar(value=form.gateway_user)
-        self.gateway_port = form.gateway_port
-        ttk.Entry(grow, textvariable=self.gateway_user, width=16).pack(side="left")
-        ttk.Label(grow, text="  CM 의 list media-gateway 에서 G450 을 찾아 모두 수집. 안 쓰면 빈칸",
-                  foreground="#666").pack(side="left")
+        ttk.Label(box, text="솔루션별 접속 정보").grid(row=r, column=0, sticky="nw", pady=(8, 2))
+        self.solutions = SolutionEditor(box, form, secrets)
+        self.solutions.grid(row=r, column=1, sticky="w", pady=(8, 2))
         r += 1
         ttk.Label(box, text="SAT 명령 (한 줄에 하나)").grid(row=r, column=0, sticky="nw", pady=(8, 2))
         self.sat = tk.Text(box, height=6, width=40)
@@ -652,7 +643,7 @@ class SiteDialog(tk.Toplevel):
         self.shell = tk.Text(box, height=6, width=40)
         self.shell.insert("1.0", "\n".join(form.shell_commands))
         self.shell.grid(row=r + 1, column=1, sticky="nsew", pady=2)
-        ttk.Label(box, text="조회 명령만 저장됩니다 (list/display/status, 허용된 셸 명령). 비밀번호는 저장하지 않습니다.",
+        ttk.Label(box, text="조회 명령만 저장됩니다 (list/display/status, 허용된 셸 명령). 비밀번호·PIN 은 윈도우 암호화로 이 PC 에만 저장합니다.",
                   foreground="#666").grid(row=r + 2, column=0, columnspan=2, sticky="w", pady=(4, 0))
         self.error = ttk.Label(box, text="", foreground="#c62828")
         self.error.grid(row=r + 3, column=0, columnspan=2, sticky="w")
@@ -667,9 +658,11 @@ class SiteDialog(tk.Toplevel):
             return [ln.strip() for ln in t.get("1.0", "end").splitlines() if ln.strip()]
 
         v = {k: var.get() for k, var in self.vars.items()}
-        return sites.SiteForm(v["name"], v["host"], v["username"], v["port"], v["shell_port"],
-                              lines(self.sat), lines(self.shell), backup.normalize_cycle(self.cycle.get()),
-                              self.astra_ok.get(), list(self.devices.devices), self.gateway_user.get(), self.gateway_port)
+        form = sites.SiteForm(name=v["name"], shell_port=v["shell_port"], sat_commands=lines(self.sat),
+                              shell_commands=lines(self.shell), cycle=backup.normalize_cycle(self.cycle.get()),
+                              astra_zero_ok=self.astra_ok.get())
+        self.solutions.fill(form)
+        return form
 
     # ---- 점검 문서 양식 (등록 양식은 고치지 않음, 저장 버튼을 눌러야 반영)
     def _tpl_text(self) -> None:
@@ -713,10 +706,12 @@ class SiteDialog(tk.Toplevel):
         return None
 
     def save(self) -> None:
-        if not self.devices.finish():
+        err = self.solutions.problem()
+        if err:
+            self.error.configure(text=err)
             return
         form = self.form()
-        err = self.on_save(form)
+        err = self.on_save(form, self.solutions.secrets())
         if not err:
             err = self.apply_template(form.name.strip())
         if err:
@@ -725,17 +720,11 @@ class SiteDialog(tk.Toplevel):
             self.destroy()
 
 
-def _login_label(d: Device) -> str:
-    return "G450 자동 찾기" if d.name == GATEWAY_LOGIN else d.label
-
-
 class CollectTab(ttk.Frame):
     def __init__(self, master, app: "App"):
         super().__init__(master, padding=10)
         self.app = app
         self.config = tk.StringVar()
-        self.password = tk.StringVar()
-        self.pin = tk.StringVar()
         self.outdir = tk.StringVar(value=str(Path.home() / "Documents" / "pbx-ops"))
         self.site = tk.StringVar()
         srow = ttk.Frame(self)
@@ -751,17 +740,13 @@ class CollectTab(ttk.Frame):
         self.site_note = ttk.Label(self, text="", foreground="#666")
         self.site_note.pack(anchor="w", pady=(2, 0))
         self.sites_dir = sites.default_dir()
-        row = ttk.Frame(self)
-        row.pack(fill="x", pady=4)
-        ttk.Label(row, text="비밀번호", width=16).pack(side="left")
-        ttk.Entry(row, textvariable=self.password, show="●", width=24).pack(side="left")
-        ttk.Label(row, text="   SAT PIN").pack(side="left")
-        ttk.Entry(row, textvariable=self.pin, show="●", width=14).pack(side="left", padx=(4, 0))
-        ttk.Label(row, text="  저장 안 함. PIN 을 안 묻는 계정은 빈칸",
-                  foreground="#666").pack(side="left")
-        self.dev_box = ttk.Frame(self)  # CM 외 장비의 비밀번호 칸 (사이트마다 다시 만듦)
-        self.dev_box.pack(fill="x")
-        self.device_vars: dict[str, tk.StringVar] = {}
+        self.solutions = SolutionRuns(self)  # 솔루션마다 한 줄 (사이트마다 다시 만듦)
+        self.solutions.pack(anchor="w", pady=4)
+        ttk.Label(self, text="비밀번호·PIN 은 윈도우 암호화로 이 PC 에만 저장합니다 (같은 윈도우 계정에서만 풀림). PIN 을 안 묻는 계정은 빈칸.",
+                  foreground="#666").pack(anchor="w", pady=(0, 4))
+        self._shown = ""  # 표에 보이는 설정 파일
+        self._running = ""  # 수집 중인 설정 파일
+        self._secrets: dict[str, Secrets] = {}  # 설정 파일별 비밀번호 (켜져 있는 동안)
         row2 = ttk.Frame(self)
         row2.pack(fill="x")
         ttk.Label(row2, text="저장 폴더", width=16).pack(side="left")
@@ -782,7 +767,7 @@ class CollectTab(ttk.Frame):
         self._q: queue.Queue = queue.Queue()
         self.refresh_sites()
 
-    # ---- 사이트 목록 (점검 PC 사용자 폴더, 비밀번호 저장 안 함)
+    # ---- 사이트 목록 (점검 PC 사용자 폴더, 비밀번호는 vault 가 암호문으로)
     def refresh_sites(self, select: str | None = None) -> None:
         names = list(sites.list_sites(self.sites_dir))
         self.site_box.configure(values=names)
@@ -793,7 +778,7 @@ class CollectTab(ttk.Frame):
         elif not names:
             self.site.set("")
             self.config.set("")
-            self._show_devices([])
+            self._show("", [])
             self.site_note.configure(text="등록된 사이트가 없습니다. [추가]로 만드세요 (저장 위치: "
                                           f"{self.sites_dir})")
 
@@ -805,28 +790,37 @@ class CollectTab(ttk.Frame):
         self.config.set(str(path))
         try:
             cfg = sites.load(name, self.sites_dir)
-            self._show_devices(cfg.logins)
-            more = f"  ·  CM 외 장비 {len(cfg.devices)}대" if cfg.devices else ""
-            more += "  ·  G450 자동 찾기" if cfg.gateway_user else ""
-            self.site_note.configure(text=f"{cfg.host}  ·  계정 {cfg.username}  ·  SAT 명령 {len(cfg.sat_commands)}개, "
-                                          f"셸 명령 {len(cfg.shell_commands)}개{more}")
+            self._show(str(path), cfg.logins)
+            self.site_note.configure(text=f"솔루션 {len(cfg.logins)}개  ·  SAT 명령 {len(cfg.sat_commands)}개, "
+                                          f"셸 명령 {len(cfg.shell_commands)}개")
         except Exception as e:
+            self._show("", [])
             self.site_note.configure(text=f"설정 오류: {e}")
 
-    def _show_devices(self, devices: list[Device]) -> None:
-        for w in self.dev_box.winfo_children():
-            w.destroy()
-        self.device_vars = {d.name: tk.StringVar() for d in devices}
-        if not devices:
-            self.dev_box.configure(height=1)
+    def _show(self, path: str, logins: list) -> None:
+        """표를 바꾼다. 앞 사이트에 넣은 비밀번호는 프로그램이 켜져 있는 동안 기억한다."""
+        if self._shown:
+            self._secrets.setdefault(self._shown, self.solutions.secrets())
+        self._shown = path
+        self.solutions.show(logins, self._secrets.pop(path, None) or self._load_secrets(path))
+
+    def _load_secrets(self, path: str) -> Secrets:
+        if not path or not vault.available():
+            return {}
+        try:
+            return vault.load(path)
+        except OSError as e:
+            self.app.status(f"저장된 비밀번호를 읽지 못했습니다. 다시 입력해 주세요: {e}")
+            return {}
+
+    def _save_secrets(self, path: str, secrets: Secrets) -> None:
+        """등록한 사이트만 저장한다 (직접 고른 설정 파일은 기억만)."""
+        if not vault.available() or Path(path).parent != self.sites_dir:
             return
-        for i, d in enumerate(devices):
-            r, c = divmod(i, 2)
-            ttk.Label(self.dev_box, text=f"{_login_label(d)} ({d.username})").grid(row=r, column=c * 2, sticky="w", padx=(0, 6))
-            ttk.Entry(self.dev_box, textvariable=self.device_vars[d.name], show="●", width=18).grid(
-                row=r, column=c * 2 + 1, sticky="w", padx=(0, 16), pady=1)
-        ttk.Label(self.dev_box, text="앞 장비(CM 포함)와 계정·비밀번호가 같으면 빈칸으로 두세요", foreground="#666").grid(
-            row=(len(devices) + 1) // 2, column=0, columnspan=4, sticky="w")
+        try:
+            vault.save(path, secrets)
+        except OSError as e:
+            self.app.status(f"비밀번호를 저장하지 못했습니다: {e}")
 
     def _pick_ini(self) -> None:
         p = filedialog.askopenfilename(filetypes=[("설정", "*.ini"), ("모든 파일", "*.*")])
@@ -834,9 +828,9 @@ class CollectTab(ttk.Frame):
             self.site.set("")
             self.config.set(p)
             try:
-                self._show_devices(load_config(p).logins)
+                self._show(p, load_config(p).logins)
             except (sites.ConfigError, OSError) as e:
-                self._show_devices([])
+                self._show("", [])
                 self.site_note.configure(text=f"설정 오류: {e}")
                 return
             self.site_note.configure(text=f"직접 고른 설정 파일: {p}")
@@ -854,16 +848,22 @@ class CollectTab(ttk.Frame):
         except Exception as e:
             messagebox.showerror("자동 수집", f"설정을 읽을 수 없습니다: {e}")
             return
-        self.dialog = SiteDialog(self, form, on_save=lambda f: self._save_site(f, old_name=name),
-                                 templates=self.app.templates, old_name=name)
+        self.dialog = SiteDialog(self, form, on_save=lambda f, s: self._save_site(f, s, old_name=name),
+                                 templates=self.app.templates, old_name=name, secrets=self.solutions.secrets())
 
-    def _save_site(self, form: "sites.SiteForm", old_name: str | None = None) -> str | None:
+    def _save_site(self, form: "sites.SiteForm", secrets: Secrets | None = None,
+                   old_name: str | None = None) -> str | None:
         """저장 성공이면 None, 실패면 화면에 보여 줄 오류 문구."""
         try:
             path = sites.save(form, self.sites_dir, old_name)
         except sites.ConfigError as e:
             return str(e)
+        if secrets is not None:
+            self._secrets[str(path)] = secrets
+            self._save_secrets(str(path), secrets)
         self.refresh_sites(select=path.stem)
+        if old_name and old_name != path.stem:
+            self._secrets.pop(str(self.sites_dir / f"{old_name}.ini"), None)
         self.app.status(f"사이트 저장: {path.stem}")
         return None
 
@@ -876,6 +876,8 @@ class CollectTab(ttk.Frame):
             if has_tpl:
                 self.app.templates.remove(name)
             self.site.set("")
+            self._show("", [])
+            self._secrets.pop(str(self.sites_dir / f"{name}.ini"), None)
             self.refresh_sites()
 
     def _pick_dir(self) -> None:
@@ -904,31 +906,33 @@ class CollectTab(ttk.Frame):
         if not cfg_path:
             messagebox.showinfo("자동 수집", "사이트를 고르거나 [추가]로 만들어 주세요.")
             return
-        if not self.password.get():
-            messagebox.showinfo("자동 수집", "비밀번호를 입력해 주세요.")
-            return
-        password = self.password.get()
         try:
             cfg = load_config(cfg_path)
+            rows = self.solutions.selected()
+            if not rows:
+                messagebox.showinfo("자동 수집", "수집할 솔루션을 고르세요.")
+                return
+            only = {r.login.key for r in rows}
+            cfg.select(only)
         except (sites.ConfigError, OSError) as e:
             messagebox.showerror("자동 수집", f"설정 오류: {e}")
             return
-        passwords, missing = resolve_passwords(cfg.username, password, cfg.logins,
-                                               {n: v.get() for n, v in self.device_vars.items()})
+        missing = [r.login.label for r in rows if not r.password.get()]
         if missing:
-            messagebox.showinfo("자동 수집", "비밀번호를 입력해 주세요: " + ", ".join(_login_label(d) for d in missing))
+            messagebox.showinfo("자동 수집", f"비밀번호를 입력해 주세요: {', '.join(missing)}\n"
+                                         "지금 수집하지 않을 솔루션은 체크를 빼세요.")
             return
-        pin = self.pin.get()
-        self.password.set("")
-        self.pin.set("")
-        for v in self.device_vars.values():
-            v.set("")
+        secrets = {k: v for k, v in self.solutions.secrets().items() if k in only}
+        for r in self.solutions.rows.values():
+            r.state.set("대기" if r.login.key in only else "")
+        self._running = self._shown
+        self._save_secrets(cfg_path, self.solutions.secrets())
         self._stop.clear()
         self.stop_btn.configure(state="normal")
         self.start_btn.configure(state="disabled")
         self.progress.start(12)
         self.out.set("접속 중…\n")
-        threading.Thread(target=self._worker, args=(cfg_path, password, self.outdir.get(), pin, passwords), daemon=True).start()
+        threading.Thread(target=self._worker, args=(cfg_path, secrets, self.outdir.get(), only), daemon=True).start()
         self.after(100, self._poll)
 
     def stop(self) -> None:
@@ -936,8 +940,7 @@ class CollectTab(ttk.Frame):
         self.stop_btn.configure(state="disabled")
         self.app.status("중지하는 중… (열린 접속을 정리합니다)")
 
-    def _worker(self, cfg_path: str, password: str, outdir: str, pin: str = "",
-                passwords: dict[str, str] | None = None) -> None:
+    def _worker(self, cfg_path: str, secrets: Secrets, outdir: str, only: set[str]) -> None:
         log = io.StringIO()
         run = None
         try:
@@ -946,19 +949,19 @@ class CollectTab(ttk.Frame):
 
             cfg = load_config(cfg_path)
             known = str(Path(cfg_path).resolve().parent / "known_hosts")
+            password, pin = secrets.get(CM_LOGIN, ("", ""))
             transport = ParamikoTransport(cfg.host, cfg.username, password, cfg.port, cfg.shell_port,
                                           cfg.host_key, known, cfg.timeout, self._confirm_host_key, self._stop)
-            password = ""
 
             def connect(d: Device) -> ParamikoTransport:
-                return ParamikoTransport(d.host, d.username, passwords[d.login or d.name], d.port, d.port, cfg.host_key,
+                return ParamikoTransport(d.host, d.username, secrets[d.login_key][0], d.port, d.port, cfg.host_key,
                                          known, cfg.timeout, self._confirm_host_key, self._stop)
 
             res = collect(cfg, transport, outdir, log=lambda m: self._q.put(("log", m)), pin=pin,
-                          connect=connect)
-            ok = len(res.results) - len(res.failed)
+                          connect=connect, only=only, progress=lambda k, state: self._q.put(("state", k, state)))
+            ok, bad = res.counts()
             head = "중지함 (받은 결과까지만 저장)" if res.stopped else "저장"
-            log.write(f"{head}: {res.out_dir}  (성공 {ok} / 실패 {len(res.failed)})\n")
+            log.write(f"{head}: {res.out_dir}  (성공 {ok} / 실패 {bad})\n")
             for line in res.failure_lines():
                 log.write(f"  {line}\n")
             run = runs.load(res.out_dir)
@@ -977,8 +980,14 @@ class CollectTab(ttk.Frame):
                 elif item[0] == "log":  # 진행 상황 (트렁크 그룹이 많으면 오래 걸림)
                     self.out.text.insert("end", item[1] + "\n")
                     self.out.text.see("end")
+                elif item[0] == "state":
+                    if self._shown == self._running and item[1] in self.solutions.rows:
+                        self.solutions.rows[item[1]].state.set(item[2])
                 elif item[0] == "done":
                     _, text, run = item
+                    for r in self.solutions.rows.values():  # 차례가 오지 않은 솔루션
+                        if r.state.get() in ("대기", "수집 중"):
+                            r.state.set("수집 안 함")
                     self.progress.stop()
                     self.start_btn.configure(state="normal")
                     self.stop_btn.configure(state="disabled")

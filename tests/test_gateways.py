@@ -97,12 +97,9 @@ def test_list_failure_is_reported(tmp_path):
 
 
 def test_gateways_share_one_password():
-    from pbx_ops.collect.devices import resolve_passwords
-
     cfg = parse_config(CONFIG)
     d = gateways.to_device(gateways.parse(LIST).gateways[0], "gw")
-    assert resolve_passwords("u", "cm", cfg.logins, {"gateways": "g"})[0][d.login] == "g"
-    assert [m.name for m in resolve_passwords("u", "cm", cfg.logins, {})[1]] == ["gateways"]
+    assert d.login_key == "gateways" and [n.key for n in cfg.logins] == ["", "gateways"]
 
 
 def test_config_and_plan():
@@ -111,7 +108,7 @@ def test_config_and_plan():
     assert (back.gateway_user, back.gateway_port, back.sat_plan) == ("gw", 22, ["list station", gateways.COMMAND])
     assert ("sat", gateways.COMMAND) in plan(cfg) and any("show faults" == c for _, c in plan(cfg))
     off = parse_config(CONFIG[:CONFIG.index("[gateways]")])
-    assert ("sat", gateways.COMMAND) not in plan(off) and off.logins == []
+    assert ("sat", gateways.COMMAND) not in plan(off) and len(off.logins) == 1
     with pytest.raises(ConfigError, match="장비 이름으로"):
         parse_config(CONFIG + "[device gateways]\ntype = g450\nhost = h\nusername = u\n")
     with pytest.raises(ConfigError, match="G450 계정"):

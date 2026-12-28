@@ -50,6 +50,7 @@ PROFILES: dict[str, Profile] = {
     "vtm": Profile("녹취", (Group("vtm", _RESOURCES + ("last -F reboot", "ps -ef | grep -i sql", "ss -nlpt"),
                                 vtm.looks_like),)),
 }
+CM_LOGIN = ""  # CM 의 비밀번호 이름
 GATEWAY_LOGIN = "gateways"  # CM 에서 찾은 G450 들이 같이 쓰는 비밀번호의 이름 (장비 이름으로는 못 씀)
 ALLOWED = frozenset(c for p in PROFILES.values() for c in p.commands)
 
@@ -71,21 +72,16 @@ class Device:
     def label(self) -> str:
         return f"{self.profile.label} {self.name}"
 
+    @property
+    def login_key(self) -> str:
+        return self.login or self.name
 
-def resolve_passwords(cm_user: str, cm_password: str, devices: list[Device],
-                      given: dict[str, str]) -> tuple[dict[str, str], list[Device]]:
-    """({장비 이름: 비밀번호}, 비밀번호가 없는 장비).
 
-    비워 둔 장비는 계정이 같은 앞 장비(CM 포함)의 비밀번호를 쓴다. 계정이 다르면 다른 장비의
-    비밀번호를 보내지 않는다 (로그인 실패·계정 잠금 방지).
-    """
-    known = {cm_user: cm_password} if cm_password else {}
-    out, missing = {}, []
-    for d in devices:
-        pw = given.get(d.name) or known.get(d.username)
-        if not pw:
-            missing.append(d)
-            continue
-        known.setdefault(d.username, pw)
-        out[d.name] = pw
-    return out, missing
+@dataclass(frozen=True)
+class Login:
+    """비밀번호를 따로 넣는 단위. 솔루션마다 하나이고 서로 물려쓰지 않는다."""
+
+    key: str  # CM_LOGIN | GATEWAY_LOGIN | 장비 이름
+    label: str
+    host: str
+    username: str

@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 from . import pipeline, trunks
-from .devices import Device, resolve_passwords
+from .devices import CM_LOGIN, Device
 from .config import ConfigError, load_config
 from .runner import collect, plan
 from .transport import CollectError, ParamikoTransport
@@ -32,7 +32,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--config", help="사이트 설정 파일(.ini). 점검 PC 에만 보관")
     p.add_argument("--out", default="out", help="저장 폴더 (기본 out → out/<사이트>/<날짜_시각>/)")
     p.add_argument("--dry-run", action="store_true", help="접속하지 않고 실행할 명령만 출력")
-    p.add_argument("--password-env", metavar="VAR", help="비밀번호를 읽을 환경변수 이름 (없으면 입력 받음). CM 외 장비는 VAR_<장비 이름>")
+    p.add_argument("--password-env", metavar="VAR", help="비밀번호를 읽을 환경변수 이름 (없으면 입력 받음). CM 외 장비는 VAR_<장비 이름>, G450 자동 찾기는 VAR_gateways")
     p.add_argument("--pin-env", metavar="VAR", help="SAT PIN 을 읽을 환경변수 이름 (PIN 을 묻는 계정만)")
     p.add_argument("--known-hosts", help="호스트 키 저장 파일 (기본: 설정 파일 옆 known_hosts)")
     p.add_argument("--analyze", action="store_true", help="수집 후 SAT 결과를 분석해 저장 폴더에 analysis.md 저장")
@@ -89,15 +89,12 @@ def main(argv: list[str] | None = None) -> int:
         if cfg.sat_plan and not pin:
             pin = getpass.getpass("SAT PIN (묻지 않는 계정이면 Enter): ")
 
-    given = {}
-    for d in cfg.logins:
-        if args.password_env:
-            given[d.name] = os.environ.get(f"{args.password_env}_{d.name}", "")
-        else:
-            given[d.name] = getpass.getpass(f"{d.label} ({d.username}) 비밀번호 (같은 계정의 앞 장비와 같으면 Enter): ")
-    passwords, missing = resolve_passwords(cfg.username, password, cfg.logins, given)
+    others = [n for n in cfg.logins if n.key != CM_LOGIN]
+    passwords = {n.key: os.environ.get(f"{args.password_env}_{n.key}", "") if args.password_env
+                 else getpass.getpass(f"{n.label} ({n.username}) 비밀번호: ") for n in others}
+    missing = [n for n in others if not passwords[n.key]]
     if missing:
-        print("비밀번호가 없습니다: " + ", ".join(d.label for d in missing), file=sys.stderr)
+        print("비밀번호가 없습니다: " + ", ".join(n.label for n in missing), file=sys.stderr)
         return 2
 
     known = args.known_hosts or str(Path(args.config).resolve().parent / "known_hosts")
@@ -111,12 +108,12 @@ def main(argv: list[str] | None = None) -> int:
         password = ""
 
     def connect(d: Device) -> ParamikoTransport:
-        return ParamikoTransport(d.host, d.username, passwords[d.login or d.name], d.port, d.port,
+        return ParamikoTransport(d.host, d.username, passwords[d.login_key], d.port, d.port,
                                  cfg.host_key, known, cfg.timeout, _confirm)
 
     res = collect(cfg, transport, args.out, pin=pin, connect=connect)
-    ok = len(res.results) - len(res.failed)
-    print(f"\n저장: {res.out_dir}  (성공 {ok} / 실패 {len(res.failed)})")
+    ok, bad = res.counts()
+    print(f"\n저장: {res.out_dir}  (성공 {ok} / 실패 {bad})")
     for line in res.failure_lines():
         print(f"  {line}")
     post_ok = True

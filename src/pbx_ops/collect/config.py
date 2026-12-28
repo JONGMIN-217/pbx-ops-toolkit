@@ -39,11 +39,11 @@ port = 22
 from __future__ import annotations
 
 import configparser
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from . import backup, safety
-from .devices import GATEWAY_LOGIN, PROFILES, Device
+from .devices import CM_LOGIN, GATEWAY_LOGIN, PROFILES, Device, Login
 from .gateways import COMMAND as GATEWAY_LIST
 
 HOST_KEY_MODES = ("ask", "accept-new", "strict")
@@ -83,10 +83,20 @@ class SiteConfig:
         return self.sat_commands + ([GATEWAY_LIST] if need else [])
 
     @property
-    def logins(self) -> list[Device]:
-        """CM 외에 비밀번호가 필요한 곳 (gateway 공통 계정은 한 칸)."""
-        auto = [Device(GATEWAY_LOGIN, "g450", "", self.gateway_user)] if self.gateway_user else []
-        return auto + self.devices
+    def logins(self) -> list[Login]:
+        """비밀번호를 넣을 곳: CM, G450 공통 계정, 등록한 장비 순."""
+        auto = [Login(GATEWAY_LOGIN, "G450 자동 찾기", "CM 에서 찾음", self.gateway_user)] if self.gateway_user else []
+        return ([Login(CM_LOGIN, "CM", self.host, self.username)] + auto
+                + [Login(d.login_key, d.label, d.host, d.username) for d in self.devices])
+
+    def select(self, keys: set[str]) -> "SiteConfig":
+        """고른 솔루션만 남긴 설정."""
+        if GATEWAY_LOGIN in keys and CM_LOGIN not in keys:
+            raise ConfigError("G450 자동 찾기는 CM 과 함께 골라야 합니다 (CM 에서 주소를 얻음)")
+        cm = CM_LOGIN in keys
+        return replace(self, sat_commands=self.sat_commands if cm else [], shell_commands=self.shell_commands if cm else [],
+                       gateway_user=self.gateway_user if GATEWAY_LOGIN in keys else "",
+                       devices=[d for d in self.devices if d.login_key in keys])
 
 
 class ConfigError(ValueError):

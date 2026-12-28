@@ -10,7 +10,7 @@ import pytest
 
 from pbx_ops.collect import pipeline, runs
 from pbx_ops.collect.config import ConfigError, parse_config
-from pbx_ops.collect.devices import ALLOWED, Device, resolve_passwords
+from pbx_ops.collect.devices import ALLOWED, Device
 from pbx_ops.collect.runner import collect
 from pbx_ops.collect.shell import ShellSession
 from pbx_ops.collect.sites import SiteForm, render_ini, validate
@@ -250,11 +250,33 @@ def test_cm_disk_is_not_used_as_cti_server():
     assert cti == []
 
 
-def test_password_is_shared_only_with_same_account():
-    ds = [Device("gw1", "g450", "h", "root-a"), Device("gw2", "g450", "h", "root-a"), Device("aes1", "aes", "h", "u")]
-    assert resolve_passwords("u", "cm", ds, {"gw1": "g"}) == ({"gw1": "g", "gw2": "g", "aes1": "cm"}, [])
-    got, missing = resolve_passwords("u", "cm", ds, {})
-    assert got == {"aes1": "cm"} and [d.name for d in missing] == ["gw1", "gw2"]
+def test_collect_only_selected_and_keep_the_rest(tmp_path):
+    """AES 만 실패한 뒤 AES 만 다시 수집하면 나머지는 앞 결과를 쓴다."""
+    def go(when, aes, **kw):
+        seen, states = [], []
+
+        def connect(d):
+            seen.append(d.name)
+            if d.name == "aes1" and not aes:
+                raise CollectError("로그인 실패")
+            return FakeTransport(CHANNELS[d.name]())
+
+        res = collect(parse_config(CONFIG), FakeTransport(FakeSuntChannel()), tmp_path, now=when, log=lambda m: None,
+                      connect=connect, progress=lambda k, s: states.append((k, s)), **kw)
+        return res, seen, states
+
+    first, _, states = go(WHEN, False)
+    assert states[-8:] == [("gw1", "수집 중"), ("gw1", "완료"), ("aes1", "수집 중"), ("aes1", "실패"),
+                           ("sm1", "수집 중"), ("sm1", "완료"), ("cti1", "수집 중"), ("cti1", "완료")]
+    second, seen, states = go(WHEN.replace(hour=10), True, only={"aes1"})
+    assert seen == ["aes1"] and states == [("aes1", "수집 중"), ("aes1", "완료")] and second.counts() == (2, 0)
+    a, b = runs.load(first.out_dir), runs.latest(tmp_path, "lab")
+    assert b.folder == second.out_dir and {f[0] for f in a.failures} - {f[0] for f in b.failures} == {"AES aes1"}
+    names = {Path(f).name for f in b.files}
+    assert names == {Path(f).name for f in a.files} | {"aes_aes1.txt"}
+    # 날짜가 다르면 섞지 않는다
+    third, _, _ = go(WHEN.replace(day=29), True, only={"aes1"})
+    assert {r.login for r in third.results} == {"aes1"}
 
 
 def test_config_round_trip_and_errors():

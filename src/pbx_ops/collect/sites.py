@@ -2,7 +2,7 @@
 
 점검 PC 의 사용자 폴더에만 저장한다: 사이트마다 설정 파일(.ini) 하나.
   윈도우: %APPDATA%\\pbx-ops\\sites\\<이름>.ini   그 외: ~/.pbx-ops/sites/<이름>.ini
-비밀번호는 저장하지 않는다 (config.parse_config 가 password 키를 거부).
+비밀번호는 설정 파일에 쓰지 않는다 (config.parse_config 가 password 키를 거부). 옆 <이름>.secrets 에 암호문만 둔다 (vault.py).
 저장 전에 config.parse_config 로 검사하므로 조회 명령 제한·이름 규칙이 그대로 적용된다.
 """
 
@@ -12,6 +12,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import vault
 from .devices import Device
 from .config import ConfigError, SiteConfig, load_config, parse_config
 
@@ -56,7 +57,7 @@ def render_ini(form: SiteForm) -> str:
         return "".join(f"\n    {c.strip()}" for c in cmds if c.strip())
 
     return (
-        "; pbx-ops 화면에서 만든 사이트 설정. 비밀번호는 저장하지 않음\n"
+        "; pbx-ops 화면에서 만든 사이트 설정. 비밀번호는 여기에 쓰지 않음\n"
         "[site]\n"
         f"name = {form.name.strip()}\n"
         f"host = {form.host.strip()}\n"
@@ -117,9 +118,12 @@ def save(form: SiteForm, directory: Path | None = None, old_name: str | None = N
         raise ConfigError(f"같은 이름의 사이트 '{cfg.name}' 가 이미 있습니다")
     path.write_text(render_ini(form), encoding="utf-8")
     if old_name and old_name != cfg.name:
-        (d / f"{old_name}.ini").unlink(missing_ok=True)
+        delete(old_name, d)
     return path
 
 
 def delete(name: str, directory: Path | None = None) -> None:
-    (directory or default_dir()).joinpath(f"{name}.ini").unlink(missing_ok=True)
+    """설정과 저장된 비밀번호를 지운다."""
+    ini = (directory or default_dir()) / f"{name}.ini"
+    ini.unlink(missing_ok=True)
+    vault.delete(ini)
