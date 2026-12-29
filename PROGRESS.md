@@ -105,6 +105,7 @@
 ## 실행 기록
 | 일시 (KST) | 백로그 | 내용 | PR |
 |---|---|---|---|
+| 2026-12-29 09:40 | 실장비 결과 | 0.1.167 사내 CM: status trunk all·status aes 3개 수집·판정 정상(사용자). display time 은 화면 제목 DATE AND TIME 을 못 읽어 확인필요 → 수정. 정기점검 표에 솔루션 칸, 상세에 해석 못 한 줄 표시 | 별도 PR |
 | 2026-12-28 17:50 | 실샘플 | `display time` → Server Time 행(수집 PC 시각과 60초 이내면 OK, 임시 기준), `save translation all` → Save 행(파일이 있을 때만, 자동 실행 안 함). 사이트 설정에 [빠진 기본 명령 추가] 버튼 | 별도 PR (#65 위) |
 | 2026-12-28 17:30 | 실샘플 | `status aes link/cti/interface` 해석·판정(parsers/aesvcs.py), 보고서 AES·CTI Link 행 자동 판정, 자동 수집 기본 명령에 추가. 끊긴 화면은 실출력 없음 | 별도 PR |
 | 2026-12-28 16:25 | tlscertmanage | sudo 가 비밀번호를 물으면 입력한 CM 비밀번호를 한 번 보냄(틀리면 중단) | 별도 PR |

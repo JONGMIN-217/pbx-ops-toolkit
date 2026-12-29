@@ -43,7 +43,7 @@ def test_gui_view_g450_row(tmp_path):
     p = tmp_path / "g450.log"
     p.write_text(TEXT, encoding="utf-8")
     v = build_view([str(p)])
-    assert v.rows() == [("G450 장비 (G450-001)", "show system", "확인필요",
+    assert v.rows() == [("G450", "G450 장비 (G450-001)", "show system", "확인필요",
                          "G450 FW 43.9.0, 가동 7일, PSU 2개, MP80, FAN 정상 — show mgc, show faults 결과 없음")]
 
 
@@ -89,7 +89,7 @@ def test_faults_only_without_prompt(tmp_path):
     p = tmp_path / "faults.txt"
     p.write_text(only, encoding="utf-8")
     rows = build_view([str(p)]).rows()
-    assert rows == [("G450 장비", "show faults", "확인필요", "고장 없음 — show system, show mgc 결과 없음")]
+    assert rows == [("G450", "G450 장비", "show faults", "확인필요", "고장 없음 — show system, show mgc 결과 없음")]
 
 
 def test_fault_group_title_is_not_a_fault():

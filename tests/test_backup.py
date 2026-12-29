@@ -45,7 +45,7 @@ def test_gui_view_shows_backup_row(tmp_path):
     p = tmp_path / "shell_ls_l_var_home_ftp_pub.txt"
     p.write_text(LISTING, encoding="utf-8")
     v = build_view([str(p)], now=NOW)
-    assert v.rows() == [("백업", "ls -l /var/home/ftp/pub/", "OK", "최근 백업 2026-12-01 (10일 전), 백업 파일 3개 (매월 점검 기준 3개월 이내)")]
+    assert v.rows() == [("CM", "백업", "ls -l /var/home/ftp/pub/", "OK", "최근 백업 2026-12-01 (10일 전), 백업 파일 3개 (매월 점검 기준 3개월 이내)")]
     assert "이상 내역 없음" in v.detail_text(0)
 
 
@@ -89,5 +89,5 @@ def test_gui_view_cycle(tmp_path):
     p = tmp_path / "ls.txt"
     p.write_text(LISTING, encoding="utf-8")
     later = datetime(2027, 4, 1)
-    assert build_view([str(p)], now=later).rows()[0][2] == "확인필요"
-    assert build_view([str(p)], now=later, cycle="quarterly").rows()[0][2] == "OK"
+    assert build_view([str(p)], now=later).rows()[0][3] == "확인필요"
+    assert build_view([str(p)], now=later, cycle="quarterly").rows()[0][3] == "OK"

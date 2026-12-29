@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -15,10 +16,35 @@ from ..cm_sat.summary import CHECK, UNJUDGED, ItemSummary, item_summaries
 from ..cm_sat.trunk_groups import ordered
 from .. import items
 from ..collect import backup, runs, shell
+from ..collect.devices import PROFILES
+from ..linux import chrony
 from ..textio import read_text_any
 
-COLUMNS = ("항목", "명령", "상태", "확인 내용")
+COLUMNS = ("솔루션", "항목", "명령", "상태", "확인 내용")
 CROSS = "교차 점검"
+CM, FILE_SERVER, UNKNOWN = "CM", "파일 서버", "-"  # UNKNOWN: 직접 넣은 파일이라 어느 서버인지 알 수 없음
+_LABELS = [CM] + [p.label for p in PROFILES.values()] + [FILE_SERVER, UNKNOWN]
+_STEMS = {g.stem: p.label for p in PROFILES.values() for g in p.groups}
+_CM_FILE = re.compile(r"^(report_)?(shell|list|display|status|test|save|cert)_", re.I)
+UNPARSED_LINES = 10  # 상세에 보여 줄 해석 못 한 줄 수
+_CM_ITEMS = ("백업", "인증서", "게이트웨이 등록")
+
+
+def solution_of(name: str, item: ItemSummary) -> str:
+    """결과 파일 이름(자동 수집 규칙)과 항목 이름 → 어느 솔루션의 결과인지."""
+    for stem in sorted(_STEMS, key=len, reverse=True):
+        if name.lower().startswith(stem + "_"):
+            return _STEMS[stem]
+    if item.command == chrony.COMMAND and chrony.is_file_server(name):
+        return FILE_SERVER
+    if _CM_FILE.match(name) or item.item in _CM_ITEMS or item.command == chrony.COMMAND:
+        return CM
+    return next((label for label in _LABELS[2:-2] if item.item.startswith(label)), UNKNOWN)
+
+
+def _failed_solution(where: str) -> str:
+    """'AES aes1' → 'AES', 'CM Standby cm2' → 'CM Standby'."""
+    return max((x for x in _LABELS if where == x or where.startswith(x + " ")), key=len, default=UNKNOWN)
 
 
 @dataclass
@@ -30,8 +56,8 @@ class InspectionView:
     result: AnalysisResult | None = None
     raw: dict[str, str] = field(default_factory=dict)  # 판정 안 한 항목 이름 → 원문
 
-    def rows(self) -> list[tuple[str, str, str, str]]:
-        return [(it.item, it.command, it.status, it.detail) for it in self.items]
+    def rows(self) -> list[tuple[str, str, str, str, str]]:
+        return [(it.solution or UNKNOWN, it.item, it.command, it.status, it.detail) for it in self.items]
 
     def findings_for(self, command: str) -> list[Finding]:
         """항목의 이상 내역. 내선 항목에는 등록 교차 점검도 포함."""
@@ -51,6 +77,9 @@ class InspectionView:
         for f in found:
             lines.append(f"- [{f.severity.label}] {f.target}  {f.item}={f.value}")
             lines.append(f"    {f.reason}")
+        parsed = self.result.parsed.get(it.command) if self.result else None
+        if parsed and parsed.unparsed:
+            lines += ["", "해석 못 한 줄"] + [f"  {ln.strip()}" for ln in parsed.unparsed[:UNPARSED_LINES]]
         trunk = self.result.parsed.get("status trunk") if self.result and it.command == "status trunk" else None
         if trunk and trunk.meta.get("groups"):
             lines += ["", "그룹별 상태"] + [f"  {g.label}: {g.text()}" for g in ordered(trunk.meta["groups"])]
@@ -92,11 +121,13 @@ def build_view(paths: list[str], now: datetime | None = None,
             continue
         item = items.other_item(Path(p).name, text, now, cycle, astra_zero_ok)
         if item:
+            item.solution = solution_of(Path(p).name, item)
             if item.command in ("server", "statapp", "almdisplay", "server/statapp"):
                 view.raw[item.item] = text
             extra.append(item)
         elif not analyze_texts([(Path(p).name, text)]).parsed:
             row = _unjudged(Path(p).name, text)
+            row.solution = solution_of(Path(p).name, row)
             view.raw[row.item] = text
             extra.append(row)
         else:
@@ -105,12 +136,15 @@ def build_view(paths: list[str], now: datetime | None = None,
         extra = [i for i in extra if not (i.status == UNJUDGED and "tlscertmanage" in i.item)]
     for where, cmds, error in runs.group_failures(list(failures)):
         name = cmds[0] if len(cmds) == 1 else f"{cmds[0]} 외 {len(cmds) - 1}개"
-        extra.append(ItemSummary(name, f"수집 실패 ({where})", CHECK, 0, len(cmds), error))
+        extra.append(ItemSummary(name, f"수집 실패 ({where})", CHECK, 0, len(cmds), error, _failed_solution(where)))
     if not texts and not extra:
         return view
     result = analyze_texts(texts) if texts else AnalysisResult()
     view.result = result
     view.items = item_summaries(result, extra)
+    for it in view.items[:len(view.items) - len(extra)]:
+        it.solution = CM  # SAT 출력
+    view.items.sort(key=lambda it: _LABELS.index(it.solution))  # 솔루션끼리 모음 (같은 솔루션 안의 순서는 그대로)
     view.findings = list(result.findings)
     view.notes = list(result.notes)
     return view

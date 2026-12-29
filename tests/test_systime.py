@@ -37,6 +37,12 @@ def test_real_screens_are_read_completely():
     assert r.parsed[systime.SAVE].records == [{"status": "Success, see SMI File Synchronization for LSP/ESS status", "code": "0"}]
 
 
+def test_title_of_collected_screen_is_not_an_unread_line():
+    """자동 수집 화면에는 ASA 파일에 없는 명령 줄과 제목이 있다 (사내 CM 2026-12-29)."""
+    text = "display time\n                               DATE AND TIME\n\n" + collected(1, 0)
+    assert item(text).status == "OK"
+
+
 @pytest.mark.parametrize("offset, status", [(0, "OK"), (-1, "OK"), (60, "OK"), (61, "확인필요"), (-70, "확인필요"), (86400, "확인필요")])
 def test_time_difference(offset, status):
     assert item(collected(offset)).status == status
@@ -67,7 +73,7 @@ class TimeSunt(FakeSunt):
         if data != "display time\r":
             return super().feed(data)
         now = datetime.now()
-        lines = ["display time", "", "        DATE", f"   Day of the Week: {now:%A}    Month: {now:%B}",
+        lines = ["display time", "                DATE AND TIME", "        DATE", f"   Day of the Week: {now:%A}    Month: {now:%B}",
                  f"   Day of the Month: {now.day}    Year: {now.year}", "        TIME",
                  f"   Hour: {now.hour}  Minute: {now.minute}   Second: {now.second}   Type: Standard"]
         return (CLEAR_BODY + "".join(f"{ESC}[{r};1H{ln}" for r, ln in enumerate(lines, 1))

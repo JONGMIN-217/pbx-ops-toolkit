@@ -218,9 +218,9 @@ def path_row(master, label: str, var: tk.StringVar, filetypes, save: bool = Fals
 
 
 class ResultTable(ttk.Frame):
-    """항목별 결과 표 (항목 / 명령 / 상태 / 확인 내용). 확인필요는 빨간 글씨."""
+    """항목별 결과 표 (솔루션 / 항목 / 명령 / 상태 / 확인 내용). 확인필요는 빨간 글씨."""
 
-    WIDTHS = (175, 170, 80, 475)
+    WIDTHS = (85, 175, 170, 80, 390)
 
     def __init__(self, master, on_select=None):
         super().__init__(master)
@@ -244,7 +244,7 @@ class ResultTable(ttk.Frame):
     def set_rows(self, rows) -> None:
         self.tree.delete(*self.tree.get_children())
         for i, row in enumerate(rows):
-            self.tree.insert("", "end", iid=str(i), values=row, tags=({"OK": "good", UNJUDGED: "skip"}.get(row[2], "bad"),))
+            self.tree.insert("", "end", iid=str(i), values=row, tags=({"OK": "good", UNJUDGED: "skip"}.get(row[COLUMNS.index("상태")], "bad"),))
 
     def rows(self) -> list[tuple]:
         return [tuple(self.tree.item(i, "values")) for i in self.tree.get_children()]
