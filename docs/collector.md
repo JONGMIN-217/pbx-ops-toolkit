@@ -47,7 +47,7 @@ pbx-ops.exe collect --config site.ini --analyze --template 양식.xlsx   REM 수
 
 ## 화면에서 쓰기 (`pbx-ops-gui.exe` → 자동 수집 탭)
 - [추가]로 사이트 이름·CM 주소·계정·포트·명령을 넣으면 점검 PC 사용자 폴더(`%APPDATA%\pbx-ops\sites\<이름>.ini`)에 저장. 설정 파일을 손으로 만들 필요 없음
-- 기본 명령이 채워져 있음 (list station, display alarms, list registered-ip-stations, list trunk-group, status media-gateways, display holiday-table 1, status aes link·cti·interface / server, statapp, almdisplay, tlscertmanage -l, df -h, chronyc sources -v, 백업 폴더 목록). 트렁크는 `status trunk all` 로 전체 조회(아래)
+- 기본 명령이 채워져 있음 (list station, display alarms, list registered-ip-stations, list trunk-group, status media-gateways, display holiday-table 1, display time, status aes link·cti·interface / server, statapp, almdisplay, tlscertmanage -l, df -h, chronyc sources -v, 백업 폴더 목록). 트렁크는 `status trunk all` 로 전체 조회(아래)
 - 변경 명령은 저장 단계에서 거절
 - '솔루션별 실행 명령'에서 솔루션마다 실행하는 명령을 봄. CM 은 고칠 수 있고 나머지는 정해져 있음
 - 솔루션(CM, G450 자동 찾기, G450, AES, SM, Astra CTI, 녹취)마다 한 줄에 주소·포트·계정·비밀번호를 넣음. SAT PIN 은 CM·CM Standby 줄에만 있음. 비밀번호는 서로 물려쓰지 않음
@@ -114,7 +114,7 @@ pbx-ops.exe collect --config site.ini --analyze --template 양식.xlsx   REM 수
 - 멤버 0개 그룹은 건너뜁니다. 이미 조회한 그룹은 다시 조회하지 않습니다
 - 한 그룹이 실패해도 다음 그룹으로 넘어갑니다. 두 그룹이 연속 응답 없으면 나머지는 조회하지 않고 실패로 남깁니다
 - 정기점검 탭의 '트렁크' 항목을 고르면 그룹별 상태가 비정상, 확인 안 함, 정상 순으로 나옵니다
-- 전에 만든 사이트 설정에는 이 줄이 없습니다. 사이트 [수정]에서 SAT 명령에 추가하세요
+- 전에 만든 사이트 설정에는 이 줄이 없습니다. 사이트 [수정]의 [빠진 기본 명령 추가]를 누르세요
 - `terminal = sunt` 에서만 됩니다. 가상 화면으로 시험했고 실장비에서는 아직 확인하지 않았습니다
 
 ## 안전 장치

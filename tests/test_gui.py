@@ -530,3 +530,22 @@ def test_site_dialog_shows_commands_of_every_solution(tmp_path, monkeypatch):
         dlg.destroy()
     finally:
         app.root.destroy()
+
+
+def test_missing_default_commands_are_added(tmp_path, monkeypatch):
+    from pbx_ops.collect import sites
+    from pbx_ops.gui.app import SiteDialog
+
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    app = _app()
+    try:
+        old = ["list station", "status trunk 7", "Display  Time"]
+        dlg = SiteDialog(app.collect, sites.SiteForm(name="a", host="192.0.2.10", username="u", sat_commands=old),
+                         on_save=app.collect._save_site)
+        dlg.commands.add_defaults()
+        dlg.commands.add_defaults()  # 두 번 눌러도 겹치지 않음
+        got = dlg.sat.get("1.0", "end").split("\n")
+        assert got[:3] == old and "status aes link" in got and "display time" not in got
+        assert len([c for c in got if c == "status aes cti"]) == 1
+    finally:
+        app.root.destroy()

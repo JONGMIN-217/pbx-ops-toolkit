@@ -1,5 +1,7 @@
 """status aes link/cti/interface 해석·판정과 보고서 AES·CTI Link 행. 값은 가상, 열 배치는 사내 CM 실출력(2026-12-28)."""
 
+from pathlib import Path
+
 import pytest
 
 from pbx_ops.cm_sat.analyzer import analyze_texts
@@ -38,6 +40,16 @@ GOOD = [link(ROW1, ROW2), cti(CTI1, CTI2), iface(PROCR)]
 
 def items(*texts):
     return {i.command: i for i in item_summaries(analyze_texts(list(texts)))}
+
+
+def test_real_samples_are_ok():
+    real = Path(__file__).resolve().parent.parent / "samples" / "cm_sat" / "real"
+    names = ["status_aes_link.txt", "status_aes_cti.txt", "status_aes_interface.txt"]
+    texts = [(n, (real / n).read_text(encoding="utf-8")) for n in names]
+    r = analyze_texts(texts)
+    assert [len(r.parsed[c].records) for c in aesvcs.COMMANDS] == [2, 2, 1]
+    assert not any(p.unparsed for p in r.parsed.values())
+    assert {i.status for i in items(*texts).values()} == {"OK"}
 
 
 def test_normal_screens_are_ok():

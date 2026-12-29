@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 
 from .formats import detect_format, parse_export_data, parse_fields
 from .models import Finding, ParseResult
-from .parsers import PARSERS, aesvcs
+from .parsers import PARSERS, aesvcs, systime
 from .preprocess import split_sections
 from . import trunk_groups
 from .rules import (
@@ -22,9 +22,11 @@ from .rules import (
     check_capacity,
     check_health,
     check_registered,
+    check_save,
     check_registration_unknown,
     check_software,
     check_stations,
+    check_time,
     check_media_gateways,
     check_occupancy,
     check_trunk_groups,
@@ -35,7 +37,7 @@ from .rules import (
 ANALYZED_COMMANDS = ("list station", "status trunk", "display alarms", "list registered-ip-stations",
                      "list trunk-group", "status media-gateways", "display capacity", "status health",
                      "list configuration software", "list measurements occupancy summary", "test results",
-                     *aesvcs.COMMANDS)
+                     *aesvcs.COMMANDS, systime.TIME, systime.SAVE)
 
 
 @dataclass
@@ -143,6 +145,10 @@ def judge(result: AnalysisResult, opts: RuleOptions) -> AnalysisResult:
         result.findings += check_aes_cti(p[aesvcs.CTI].records)
     if aesvcs.INTERFACE in p:
         result.findings += check_aes_interface(p[aesvcs.INTERFACE].records)
+    if systime.TIME in p:
+        result.findings += check_time(p[systime.TIME].records)
+    if systime.SAVE in p:
+        result.findings += check_save(p[systime.SAVE].records)
     if "test results" in p:
         result.findings += check_test_results(p["test results"].records)
     if "list registered-ip-stations" in p:

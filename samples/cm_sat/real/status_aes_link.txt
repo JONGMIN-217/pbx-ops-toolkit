@@ -1,0 +1,22 @@
+# 사내 CM 실출력 (2026-12-28, ASA export screen capture). 마스킹: AES 이름, IP
+               Voice System name:                                                                                 
+Srvr/  AE Services     Remote IP        Remote  Local Node      Msgs    Msgs    
+Link   Server                           Port                    Sent    Rcvd    
+                                                                                
+02/01  aes-02                           63134   procr           620     606     
+                       192.0.2.25                                               
+01/02  aes-01                           56706   procr           626     612     
+                       192.0.2.15                                               
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                

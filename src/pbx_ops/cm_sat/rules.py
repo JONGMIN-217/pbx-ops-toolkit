@@ -377,3 +377,33 @@ def check_aes_interface(records: list[dict]) -> list[Finding]:
                            Severity.INFO if off and alive else Severity.CRITICAL,
                            "사용하지 않게 설정된 인터페이스" if off else "listening 아님. AES 가 CM 에 접속할 수 없음"))
     return out
+
+
+# ---------------------------------------------------------------- display time / save translation
+TIME_LIMIT = 60  # 초. 수집 PC 시각과 이보다 많이 다르면 확인필요 (임시 기준 2026-12-28, 사용자 확인 전)
+
+
+def seconds_text(sec: int) -> str:
+    if sec < 60:
+        return f"{sec}초"
+    if sec < 3600:
+        return f"{sec // 60}분 {sec % 60}초"
+    return f"{sec // 86400}일 {sec % 86400 // 3600}시간" if sec >= 86400 else f"{sec // 3600}시간 {sec % 3600 // 60}분"
+
+
+def check_time(records: list[dict]) -> list[Finding]:
+    out = []
+    for r in records:
+        if r["diff"] is None:
+            out.append(Finding("display time", "CM 시각", "비교", r["time"], Severity.NOTICE,
+                               "비교할 시각이 파일에 없음 (자동 수집 결과에만 있음). 현재 시각과 직접 비교"))
+        elif r["diff"] > TIME_LIMIT:
+            out.append(Finding("display time", "CM 시각", "차이", seconds_text(r["diff"]), Severity.WARNING,
+                               f"CM {r['time']}, 수집 PC {r['pc_time']}. PC 시각이 맞는지 먼저 보고 NTP 동기화 확인"))
+    return out
+
+
+def check_save(records: list[dict]) -> list[Finding]:
+    return [Finding("save translation", "번역 저장", "결과", f"{r['status']} (코드 {r['code']})", Severity.CRITICAL,
+                    "저장에 성공하지 않음. 오류 코드를 확인하고 다시 저장")
+            for r in records if not (r["status"].lower().startswith("success") and r["code"] == "0")]

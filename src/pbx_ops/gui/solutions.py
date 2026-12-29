@@ -12,7 +12,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from ..collect.devices import CM_LOGIN, GATEWAY_LOGIN, PROFILES, STANDBY, Device, Login
-from ..collect.sites import SiteForm
+from ..collect.sites import SiteForm, missing_defaults
 from ..collect.vault import Secrets
 
 _CM, _AUTO = "cm", "auto"
@@ -78,6 +78,7 @@ class CommandTabs(ttk.Notebook):
         self.sat = self._editor(cm, 0, "SAT 명령 (한 줄에 하나)", sat)
         self.shell = self._editor(cm, 1, "셸 명령 (한 줄에 하나)", shell)
         cm.rowconfigure(1, weight=1)
+        ttk.Button(cm, text="빠진 기본 명령 추가", command=self.add_defaults).grid(row=2, column=0, sticky="w", padx=4, pady=(4, 0))
         for profile in PROFILES.values():
             page = ttk.Frame(self, padding=6)
             self.add(page, text=profile.label)
@@ -86,6 +87,14 @@ class CommandTabs(ttk.Notebook):
                 note += " · SAT 명령은 Active 에서만 실행"
             ttk.Label(page, text=note, foreground=_GRAY).pack(anchor="w")
             ttk.Label(page, text="\n".join(profile.commands), justify="left").pack(anchor="w", pady=(4, 0))
+
+    def add_defaults(self) -> None:
+        """예전에 만든 사이트에 새로 생긴 기본 SAT 명령만 끝에 붙인다."""
+        lines = [ln.strip() for ln in self.sat.get("1.0", "end").splitlines() if ln.strip()]
+        lines += missing_defaults(lines)
+        self.sat.delete("1.0", "end")
+        self.sat.insert("1.0", "\n".join(lines))
+        self.sat.see("end")
 
     @staticmethod
     def _editor(master, column: int, title: str, lines: list[str]) -> tk.Text:
