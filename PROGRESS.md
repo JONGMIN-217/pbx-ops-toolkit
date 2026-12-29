@@ -56,7 +56,7 @@
   1. ✅ 양식 등록소·입력 칸 목록·양식 보호 (PR #43, CLI 만)
   2. ✅ 승인 화면 (PR #44): 칸마다 제안 값 + 근거 + 승인, 승인한 칸만 guarded_write. 정상 항목 일괄 승인, 확인필요·수동은 개별. 값은 정해진 것만(사용자 12-22 결정: OK/✓·양식 체크 항목·계산 값, 직접 입력 없음, Remark 제외). 정기점검 탭 [사이트에 등록] 으로 양식 등록
   3. ✅ 사이트 설정 창에서 양식 등록·교체·해제 (PR #45). 점검 주기·Astra 0 허용과 한 창. 이름 바꾸면 양식도 옮김, 사이트 삭제 시 양식도 삭제
-  4. 수동 칸 줄이기: ✅ 1차(PR #46) 명령 이름과 같은 출력 파일이 있으면 원본 앞부분을 근거로 표시('수동(출력)'). ✅ 2차(PR #47) test license 해석·판정(실샘플), display errors·list history 는 알람 기준 OK(사용자 12-23). ✅ 3차(PR #50) `chronyc sources -v` → NTP 두 행(CM / 파일 서버) 판정. chrony 공식 문서 형식, 가상 샘플만. ✅ 4차(PR #51) AES·CTI 링크 행은 `status aes link/cti/interface` 출력 원본을 근거로 표시(사용자 12-28: test 는 안 하고 연결만 확인). 다음: 남은 것은 '필요한 실샘플 > 지금 필요한 것' 실샘플 받으면 해석·판정
+  4. 수동 칸 줄이기: ✅ 1차(PR #46) 명령 이름과 같은 출력 파일이 있으면 원본 앞부분을 근거로 표시('수동(출력)'). ✅ 2차(PR #47) test license 해석·판정(실샘플), display errors·list history 는 알람 기준 OK(사용자 12-23). ✅ 3차(PR #50) `chronyc sources -v` → NTP 두 행(CM / 파일 서버) 판정. 실출력 확인 12-29. ✅ 4차(PR #51) AES·CTI 링크 행은 `status aes link/cti/interface` 출력 원본을 근거로 표시(사용자 12-28: test 는 안 하고 연결만 확인). 다음: 남은 것은 '필요한 실샘플 > 지금 필요한 것' 실샘플 받으면 해석·판정
 - ★ [G] SSH 수집기: v0.2 sunt 화면 방식 머지(PR #12), 실샘플 재생 테스트 PR #13. 다음: ① 사용자 실장비에서 1회 실행 확인 ② 셸 허용 목록: server·statapp·almdisplay·tlscertmanage -l + CA·ID(서버/애플리케이션) 인증서별 openssl 만료일 반영(PR #14). 백업: 웹 Backup Now(Full Backup, sftp, /var/home/ftp/pub) → 폴더의 xln_<호스트>_<HHMMSS>_<YYYYMMDD>.tar.gz 가 백업 파일(사용자 확인 12-11). 다음: `ls -l /var/home/ftp/pub/` 로 최근 백업 날짜를 항목별 요약·GUI 결과에 한 줄 ③ ✅ 수집 → 분석 → 보고서 한 번에 `collect --analyze --template` (PR #15, #14 위에 쌓음). 인증서·백업은 양식에 행이 있어도 웹으로 점검(사용자 12-11) → 보고서 칸 연결 안 함
 - ✅ [F] 다중 형식 파서 머지 완료 (PR #6). (12-10 23:27 실행: 실샘플 없이 열 이름 추측은 위험해 건너뜀) 남은 것: export data 다른 항목(trunk-group, route-pattern 등 사용자가 보여 준 목록) 파서, export data extra 열 활용 점검 항목
 0. [백로그2] 점검 보고서 채우기 v0.1 완료(PR #3). ✅ 점검 일자(--date), ✅ G450 두 행(#list media-gateway ← status media-gateways, #show faults ← G450 show 출력) (PR #36). ✅ display capacity(License 3행)·status health·list configuration software (PR #37). ✅ 표지 확인일자 (PR #38). System Occupancy 행은 채우지 않음(사용자 12-21 '패스', 탭 요약만). ✅ CTI 시트 (PR #41: Master 값·IP, Slave 체크만, 디스크는 / 만 맨 아래 칸에, /data·/log 칸은 양식 그대로 — 사용자 12-21). ✅ 녹취(VTM) 시트 v0.1 (PR #42: top/free/df 는 CTI 와 같은 칸 형식, last·ps·ss 는 칸 비우고 확인 사항·탭 상세에 요약만, 가상 샘플). 다음: 재기동·DB·포트 칸 적는 방식 사용자 확인 → 반영. 참고: '점검내역' 시트의 Commend 열(#display alarms 등) 텍스트로 행을 찾아 Status/Remark 칸만 채움. 양식 구조: 표지 / 점검내역(C:구분 D:Item E:Description F:Commend G:Status H:Remark) / CTI / 녹취 시트
@@ -72,12 +72,13 @@
 샘플 수집 리마인더(다른 프로젝트 예약)는 이 목록의 "지금 필요한 것" 위에서부터 3개만 요청한다. 사내 테스트 환경 출력이면 충분.
 
 ### 지금 필요한 것 (우선순위 순)
-1. `chronyc sources -v` (NTP Sync 행, CM 셸 및 파일 서버) — 판정은 공식 문서 형식으로 구현함(PR #50). 실출력으로 확인만 필요
-- 위 항목은 승인 화면에서 아직 '수동'인 점검내역 행 중 명령 출력으로 판정할 수 있는 것. 열 이름·정상 화면을 추측하지 않으려고 실샘플을 기다림 (12-23 기준). 육안(FAN·LED·전원)·웹 화면(AES OAM, SM·SMGR 메뉴) 행과 설정 확인 행(list cor·ars·route-pattern 등)은 계속 작업자 확인으로 둠
+- (없음)
+- 여기 올리는 항목은 승인 화면에서 아직 '수동'인 점검내역 행 중 명령 출력으로 판정할 수 있는 것. 열 이름·정상 화면을 추측하지 않으려고 실샘플을 기다림 (12-23 기준). 육안(FAN·LED·전원)·웹 화면(AES OAM, SM·SMGR 메뉴) 행과 설정 확인 행(list cor·ars·route-pattern 등)은 계속 작업자 확인으로 둠
 - (`status cdr-link` 는 샘플을 뽑을 곳이 없어 보류, 요청 중단. 사용자 2026-12-28)
 - (ivr_conf.ini 공휴일 부분은 후보C 보류로 요청 중단, 2026-12-16)
 
 ### 이미 받은 것 (다시 요청하지 않음)
+- 2026-12-29: `chronyc sources -v`(CM 셸, 파일 서버. 둘 다 동기화 화면) → 판정 맞음 확인. 레포에는 올리지 않음(사용자 승인 전)
 - 2026-12-28: `display time`, `save translation all`(성공 화면) (사내 CM, 마스킹할 곳 없음) → samples/cm_sat/real
 - 2026-12-28: `status aes link`·`cti`·`interface`(사내 CM, AES 2대 정상 화면). 마스킹본 사용자 승인 → samples/cm_sat/real
 - 2026-12-28: `list media-gateway`(사내 CM, G450 1대). 마스킹본 사용자 승인 → samples/cm_sat/real/list_media_gateway.txt
@@ -105,6 +106,7 @@
 ## 실행 기록
 | 일시 (KST) | 백로그 | 내용 | PR |
 |---|---|---|---|
+| 2026-12-29 13:50 | 사용자 샘플 | `chronyc sources -v` 실출력(CM·파일 서버)으로 NTP 두 행 OK 확인. -v 와 -y 를 이어 붙이면 서버 수가 두 배로 나오던 것 수정, 출력이 여러 번이면 모두 동기화여야 OK, 두 서버가 섞인 파일은 확인필요 | 별도 PR |
 | 2026-12-29 09:40 | 실장비 결과 | 0.1.167 사내 CM: status trunk all·status aes 3개 수집·판정 정상(사용자). display time 은 화면 제목 DATE AND TIME 을 못 읽어 확인필요 → 수정. 정기점검 표에 솔루션 칸, 상세에 해석 못 한 줄 표시 | 별도 PR |
 | 2026-12-28 17:50 | 실샘플 | `display time` → Server Time 행(수집 PC 시각과 60초 이내면 OK, 임시 기준), `save translation all` → Save 행(파일이 있을 때만, 자동 실행 안 함). 사이트 설정에 [빠진 기본 명령 추가] 버튼 | 별도 PR (#65 위) |
 | 2026-12-28 17:30 | 실샘플 | `status aes link/cti/interface` 해석·판정(parsers/aesvcs.py), 보고서 AES·CTI Link 행 자동 판정, 자동 수집 기본 명령에 추가. 끊긴 화면은 실출력 없음 | 별도 PR |
