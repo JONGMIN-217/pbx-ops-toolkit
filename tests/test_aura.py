@@ -57,4 +57,4 @@ def test_statapp_only_without_prompt(tmp_path):
     q = tmp_path / "aes.txt"
     q.write_text(AES, encoding="utf-8")
     rows = build_view([str(p), str(q)]).rows()
-    assert [r[0] for r in rows] == ["SM (sm01)", "AES (aes01)"]
+    assert [r[:2] for r in rows] == [("AES", "AES (aes01)"), ("SM", "SM (sm01)")]

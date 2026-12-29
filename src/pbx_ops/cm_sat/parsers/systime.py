@@ -1,5 +1,6 @@
 """display time 과 save translation 결과 화면 파서 (사내 CM 실출력, 2026-12-28).
 
+                               DATE AND TIME          (자동 수집 화면에만 있는 제목, 2026-12-29)
         DATE
             Day of the Week: Monday         Month: December
            Day of the Month: 28              Year: 2026
@@ -26,7 +27,7 @@ TIME, SAVE = "display time", "save translation"
 _MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
            "november", "december"]
 _FIELD = re.compile(r"(Day of the Week|Month|Day of the Month|Year|Hour|Minute|Second|Type|Daylight Saving Rule):\s*(\S*)")
-_FIXED = re.compile(r"^\s*(DATE|TIME|WARNING: Changing the date or time.*|and MEASUREMENTS)\s*$")
+_FIXED = re.compile(r"^\s*(DATE AND TIME|DATE|TIME|WARNING: Changing the date or time.*|and MEASUREMENTS)\s*$")
 _PC = re.compile(r"^수집 PC 시각: (\S+ \S+) ~ (\S+ \S+)$")
 _PC_FORMAT = "%Y-%m-%d %H:%M:%S"
 _SAVE_HEADER = re.compile(r"^\s*Command Completion Status\s+Error Code\s*$")

@@ -34,7 +34,7 @@ def test_tabs_and_inspect_flow():
     try:
         assert [app.nb.tab(t, "text").strip() for t in app.nb.tabs()] == ["자동 수집", "정기점검", "holiday-table", "VM 배포"]
         app.inspect.add_files([str(ROOT / "samples/cm_sat/virtual/status_trunk.txt")])
-        assert app.inspect.table.rows()[0][:3] == ("트렁크", "status trunk", "확인필요")
+        assert app.inspect.table.rows()[0][:4] == ("CM", "트렁크", "status trunk", "확인필요")
         app.holiday.holidays.set(str(ROOT / "samples/holiday/kr_2027.txt"))
         app.holiday.run()
         from_file = app.holiday.out.get()
@@ -60,7 +60,7 @@ def test_inspect_table_rows_and_detail():
         app.inspect.add_files([str(real / n) for n in
                                ("list_station.txt", "list_registered_ip_stations.txt", "status_trunk_80.txt")])
         rows = app.inspect.table.rows()
-        status = {r[1]: r[2] for r in rows}
+        status = {r[2]: r[3] for r in rows}
         assert status == {"list station": "확인필요", "list registered-ip-stations": "OK", "status trunk": "OK"}
         # 처음 확인필요 항목(내선)이 자동 선택되고 상세에 미등록 단말이 보임
         assert app.inspect.table.tree.selection() == ("0",)
@@ -306,9 +306,9 @@ def test_inspect_loads_latest_collection_of_site(tmp_path, monkeypatch):
         tab.pick_site("site-a")
         assert [Path(f).parent.name for f in tab.files.files] == ["20261215_0940"]
         assert tab.date.get() == "2026-12-15" and tab.cycle.get() == "분기"
-        rows = {r[0]: r for r in tab.table.rows()}
-        assert rows["G450 장비 (G450-002)"][2] == "OK"
-        assert rows["수집 실패 (AES aes1)"][2:] == ("확인필요", "로그인 실패")
+        rows = {r[1]: r for r in tab.table.rows()}
+        assert rows["G450 장비 (G450-002)"][3] == "OK"
+        assert rows["수집 실패 (AES aes1)"][3:] == ("확인필요", "로그인 실패")
         # 다른 사이트로 바꾸면 앞 사이트 결과는 빠진다
         tab.pick_site("site-b")
         assert tab.files.files == [] and tab.table.rows() == [] and tab.run is None

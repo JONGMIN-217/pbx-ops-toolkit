@@ -55,6 +55,7 @@ class ItemSummary:
     count: int  # 확인한 레코드 수
     issues: int  # 주의 이상 건수 (알람은 미해결 MAJOR 수)
     detail: str
+    solution: str = ""  # CM | AES | G450 … (정기점검 표의 솔루션 칸)
 
     def as_dict(self) -> dict:
         return asdict(self)

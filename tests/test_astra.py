@@ -47,6 +47,6 @@ def test_site_config_roundtrip(tmp_path):
 def test_gui_view_astra_row(tmp_path):
     p = tmp_path / "astra.txt"
     p.write_text(TEXT, encoding="utf-8")
-    assert build_view([str(p)]).rows()[0][2] == "확인필요"
+    assert build_view([str(p)]).rows()[0][3] == "확인필요"
     assert build_view([str(p)], astra_zero_ok=UNUSED).rows() == [
-        ("Astra CTI (master)", "astramprc.sh", "OK", "실행 2/7 (database, webadmin), 사용 안 함(사이트 설정) 5")]
+        ("Astra CTI", "Astra CTI (master)", "astramprc.sh", "OK", "실행 2/7 (database, webadmin), 사용 안 함(사이트 설정) 5")]
