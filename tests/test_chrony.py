@@ -37,6 +37,31 @@ def test_local_clock_row():
     assert ok and "GPS0" in detail
 
 
+CM = """dadmin@cm-a> chronyc sources -v
+210 Number of sources = 1
+
+/ .- Source state '*' = current synced, '+' = combined , '-' = not combined,
+""" + HEAD + "^* 192.0.2.53                    3   8   377   144  +2297ns[-7577ns] +/-   15ms\n"
+
+
+def test_repeated_output_counts_once():
+    """-v 다음 -y 를 이어 붙인 화면: 서버 수는 한 번만 세고, 둘 다 동기화여야 OK."""
+    again = CM.replace("sources -v", "sources -y") + "dadmin@cm-a>\n"
+    ok, detail = chrony.judge(CM + again)
+    assert ok and "NTP 서버 1개" in detail
+    assert chrony.item_summary(CM + again).count == 1
+    assert not chrony.judge(CM + again.replace("^*", "^?"))[0]
+    assert not chrony.judge(CM.replace("^*", "^?") + again)[0]
+
+
+def test_two_servers_in_one_file_is_not_ok():
+    fs = "[root@fs-a ~]# chronyc sources -v\n" + HEAD + "^* ntp-long-name.ap-north>     2  10   377   770  -1131us[-1093us] +/- 5219us\n"
+    ok, detail = chrony.judge(fs)
+    assert ok and "ntp-long-name.ap-north>" in detail  # 이름이 잘려 '>' 로 끝나는 줄
+    ok, detail = chrony.judge(CM + fs)
+    assert not ok and "cm-a, fs-a" in detail
+
+
 def test_unknown_format_is_not_judged():
     assert chrony.looks_like(TEXT) and chrony.looks_like("506 Cannot talk to daemon")
     assert not chrony.looks_like(HEAD + "^* ntp.example  2  6\n")  # 열이 모자람 → 수동
