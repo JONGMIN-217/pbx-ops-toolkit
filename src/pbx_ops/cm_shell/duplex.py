@@ -1,6 +1,6 @@
 """CM `server`·`statapp`·`almdisplay` 판정과 Active/Standby 판별.
 
-사내 이중화 CM 실출력(2026-12-28) 기준. 이중화가 아닌 CM 의 `server` 와 알람이 있는 CommunicaMgr 표는 실출력이 없다.
+사내 이중화 CM 실출력(2026-12-28) 기준. 이중화가 아닌 CM 의 `server` 는 실출력이 없다.
   statapp:  filesyncd   8/ 8 UP STANDBY      TraceLogger   3/ 3 UP
   server:         Standby Busied? no
                Standby Refreshed? yes
@@ -18,7 +18,10 @@ COMMANDS = ("server", "statapp")
 _PROC = re.compile(r"^\s*([\w.-]+)\s+(\d+)\s*/\s*(\d+)\s+([A-Z][A-Z ]*?)\s*$")
 _PROMPT = re.compile(r"^\[collect@([\w-]+) ~\]\$\s*(\S*)")
 _FIELD = r"\b{}\s*[:?]\s*(\S+)"
-_ALARM = re.compile(r"^\s*\d+\s+\S+\s+\d+\s+([A-Z]{3})\s+[YN]\b")
+# 알람 줄: SERVER 는 ID Source EvtID Lvl Ack Date, CommunicaMgr 는 ID MO Source On-Bd Lvl Ack Date (실출력 2026-12-30)
+_ALARM = {"SERVER": re.compile(r"\d+\s+\S+\s+\d+\s+([A-Z]{3})\s+[YN]\b"),
+          "CommunicaMgr": re.compile(r"\d+\s+\S+\s+\S+\s+[YNyn]\s+([A-Z]{3})\s+[YN]\b")}
+_ALARM_HEAD = re.compile(r"ID\s+(Source\s+EvtID|MO\s+Source\s+On Bd)\s+Lvl\s+Ack")
 # 두 서버 공통 항목과 정상 값
 _PAIR = {"Standby Busied": "no", "Standby Refreshed": "yes", "Standby Shadowing": "on", "Duplication Link": "up"}
 # 서버마다 나오는 항목과 정상 값
@@ -129,7 +132,7 @@ def alarm_item(text: str):
         title = re.fullmatch(r"(CommunicaMgr|SERVER) ALARMS", body)
         if title:
             current = sections.setdefault(title[1], [])
-        elif not body or set(body) <= {"="} or re.match(r"ID\s+Source\s+EvtID\s+Lvl", body):
+        elif not body or set(body) <= {"="} or _ALARM_HEAD.match(body):
             continue
         elif current is not None:
             current.append(body)
@@ -138,7 +141,7 @@ def alarm_item(text: str):
             problems.append(f"{name} 알람을 읽지 못함")
             continue
         lines = [x for x in sections[name] if not re.match(r"No \S+ Alarms", x, re.I)]
-        levels = [m[1] if (m := _ALARM.match(x)) else "" for x in lines]
+        levels = [m[1] if (m := _ALARM[name].match(x)) else "" for x in lines]
         count += len(lines)
         major, unread = levels.count("MAJ"), sum(1 for v in levels if v not in ("MAJ", "MIN", "WRN"))
         parts.append(f"{name} " + (f"MAJOR 외 {len(lines) - major - unread}건 (보고 대상 아님)"

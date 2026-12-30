@@ -135,6 +135,8 @@ def detail(command: str, records: list[dict], meta: dict | None = None) -> str:
         busy = [f"{label} {meta[k]}" for k, label in (("busy_trunks", "트렁크"), ("busy_stations", "내선")) if meta.get(k)]
         if busy:
             text += ", busy-out " + "·".join(busy) + " (참고)"
+        if meta.get("from_totals"):
+            text += " — 알람 100건 이상으로 CM 화면 줄이 깨져 화면 합계로 판정"
         return text
     if command == "display capacity":
         from .parsers.capacity import find

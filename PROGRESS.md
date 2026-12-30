@@ -78,6 +78,9 @@
 - (ivr_conf.ini 공휴일 부분은 후보C 보류로 요청 중단, 2026-12-16)
 
 ### 이미 받은 것 (다시 요청하지 않음)
+- 2026-12-30: `status media-gateways` 경고 100건 이상 화면(원본 로그 포함, 마스킹할 곳 없음) → samples/cm_sat/real/status_media_gateways_warning100.txt
+- 2026-12-30: SM 2대 `swversion`·`statapp`, 녹취 1대 `top`·`free`·`df`·`last`·`ps`·`ss` 자동 수집 실출력 → 판정·보고서 칸 맞음 확인. 레포에는 올리지 않음(사용자 승인 전). Astra CTI 는 나중에 받기로 함
+- 2026-12-30: `almdisplay` CommunicaMgr 알람이 있는 화면 → 해석 추가
 - 2026-12-29: `chronyc sources -v`(CM 셸, 파일 서버. 둘 다 동기화 화면) → 판정 맞음 확인. 레포에는 올리지 않음(사용자 승인 전)
 - 2026-12-28: `display time`, `save translation all`(성공 화면) (사내 CM, 마스킹할 곳 없음) → samples/cm_sat/real
 - 2026-12-28: `status aes link`·`cti`·`interface`(사내 CM, AES 2대 정상 화면). 마스킹본 사용자 승인 → samples/cm_sat/real
@@ -106,6 +109,7 @@
 ## 실행 기록
 | 일시 (KST) | 백로그 | 내용 | PR |
 |---|---|---|---|
+| 2026-12-30 11:20 | 실장비 결과 | almdisplay 의 CommunicaMgr 표(MO·On Bd 열) 해석 추가: MAJOR 없으면 OK. chronyc 목록이 비었을 때 문구와 개수 불일치 검사. status media-gateways 는 경고 100건 이상이면 CM 이 줄을 깨뜨려 보냄(원본 로그로 확인) → 화면 합계로 판정 | 별도 PR |
 | 2026-12-29 13:50 | 사용자 샘플 | `chronyc sources -v` 실출력(CM·파일 서버)으로 NTP 두 행 OK 확인. -v 와 -y 를 이어 붙이면 서버 수가 두 배로 나오던 것 수정, 출력이 여러 번이면 모두 동기화여야 OK, 두 서버가 섞인 파일은 확인필요 | 별도 PR |
 | 2026-12-29 09:40 | 실장비 결과 | 0.1.167 사내 CM: status trunk all·status aes 3개 수집·판정 정상(사용자). display time 은 화면 제목 DATE AND TIME 을 못 읽어 확인필요 → 수정. 정기점검 표에 솔루션 칸, 상세에 해석 못 한 줄 표시 | 별도 PR |
 | 2026-12-28 17:50 | 실샘플 | `display time` → Server Time 행(수집 PC 시각과 60초 이내면 OK, 임시 기준), `save translation all` → Save 행(파일이 있을 때만, 자동 실행 안 함). 사이트 설정에 [빠진 기본 명령 추가] 버튼 | 별도 PR (#65 위) |
