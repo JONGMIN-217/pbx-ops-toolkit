@@ -242,6 +242,23 @@ def test_almdisplay(text, status):
     assert _item("shell_almdisplay.txt", text).status == status
 
 
+MGR_ALARMS = ALARMS.replace("No CommunicaMgr Alarms\n", """\
+ID   MO         Source     On Bd  Lvl  Ack  Date
+1    MG-DS1     001V7      y      MIN  Y    Mon Dec 21 15:16:12 KST 2026
+2    MG-DS1     001V6      y      MIN  Y    Mon Dec 21 15:16:12 KST 2026
+""")
+
+
+@pytest.mark.parametrize("text, status, word", [
+    (MGR_ALARMS, "OK", "CommunicaMgr MAJOR 외 2건"),
+    (MGR_ALARMS.replace("MIN", "MAJ", 1), "확인필요", "CommunicaMgr MAJOR 1건"),
+    (MGR_ALARMS.replace("001V7      y      MIN", "001V7      y      ???"), "확인필요", "해석 못 한 줄 1개"),
+])
+def test_almdisplay_communicamgr_table(text, status, word):
+    item = _item("shell_almdisplay.txt", text)
+    assert item.status == status and word in item.detail
+
+
 def test_screen_only_lines_are_read():
     """자동 수집 화면에만 있고 ASA 저장 파일에는 없는 줄 (실장비 2026-12-28)."""
     from pbx_ops.cm_sat import analyze_text

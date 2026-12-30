@@ -127,3 +127,13 @@ def test_status_trunk_96_all_oos_real():
     assert "OOS/FE-idle 255" in f.reason and "FE: 상대국/통신사" in f.reason
     it = item_summaries(r)[0]
     assert it.status == "확인필요" and it.detail == "멤버 255개 중 비정상 255 (OOS/FE-idle 255)"
+
+
+def test_media_gateway_row_unread_shows_totals():
+    """경고가 100건을 넘어 줄이 깨진 화면(2026-12-30 실장비): 확인필요로 두고 화면 합계를 보여 준다."""
+    from pbx_ops.cm_sat.analyzer import analyze_texts
+    from pbx_ops.cm_sat.summary import item_summaries
+
+    text = (REAL / "status_media_gateways.txt").read_text(encoding="utf-8").replace("0| 4|up ", "6|**tup|")
+    [item] = item_summaries(analyze_texts([("status_media_gateways.txt", text)]))
+    assert item.status == "확인필요" and "링크 up 1, down 0, MAJOR 0" in item.detail

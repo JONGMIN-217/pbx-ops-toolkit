@@ -54,6 +54,14 @@ def test_repeated_output_counts_once():
     assert not chrony.judge(CM.replace("^*", "^?") + again)[0]
 
 
+def test_empty_list_and_count_mismatch():
+    row = CM.splitlines()[-1] + "\n"
+    ok, detail = chrony.judge(CM.replace(row, "").replace("= 1", "= 0"))
+    assert not ok and "NTP 서버가 없음" in detail
+    ok, detail = chrony.judge(CM.replace("sources = 1", "sources = 2"))
+    assert not ok and "2개 중 1개만 읽음" in detail
+
+
 def test_two_servers_in_one_file_is_not_ok():
     fs = "[root@fs-a ~]# chronyc sources -v\n" + HEAD + "^* ntp-long-name.ap-north>     2  10   377   770  -1131us[-1093us] +/- 5219us\n"
     ok, detail = chrony.judge(fs)

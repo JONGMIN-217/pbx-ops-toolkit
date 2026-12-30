@@ -206,8 +206,11 @@ def item_summaries(result: AnalysisResult, extra: list[ItemSummary] | tuple = ()
             if command in ("status aes link", "status aes cti") and not parsed.unparsed:
                 out.append(ItemSummary(command, ITEM_NAMES[command], CHECK, 0, 1, "연결된 링크가 하나도 없음"))
                 continue
-            out.append(ItemSummary(command, ITEM_NAMES.get(command, command), CHECK, 0, 0,
-                                   f"해석한 항목 없음 (해석 못 한 줄 {len(parsed.unparsed)}개, 출력 형식 확인)"))
+            text = f"해석한 항목 없음 (해석 못 한 줄 {len(parsed.unparsed)}개, 출력 형식 확인)"
+            m = parsed.meta
+            if command == "status media-gateways" and {"links_up", "links_down", "major"} <= m.keys():
+                text += f". 화면 합계: 링크 up {m['links_up']}, down {m['links_down']}, MAJOR {m['major']}"
+            out.append(ItemSummary(command, ITEM_NAMES.get(command, command), CHECK, 0, 0, text))
             continue
         text = detail(command, recs, parsed.meta)
         status = CHECK if issues else OK

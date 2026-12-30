@@ -23,6 +23,7 @@ _HEADER = re.compile(r"^\s*MS\s+Name/IP address\s+Stratum\s+Poll\s+Reach", re.I 
 _ROW = re.compile(r"^\s*(?P<mode>[\^=#])(?P<state>[*+\-x~?])\s+(?P<name>\S+)\s+(?P<stratum>\d+)\s+(?P<poll>-?\d+)\s+"
                   r"(?P<reach>[0-7]{1,3})\s+(?P<last>\S+)\s+(?P<sample>\S.*?)\s*$")
 _ROW_START = re.compile(r"^\s*[\^=#][*+\-x~?]\s+\S", re.M)
+_COUNT = re.compile(r"^\s*210 Number of sources = (\d+)", re.M)
 _NO_DAEMON = re.compile(r"^\s*506 Cannot talk to daemon", re.I | re.M)
 _PROMPT = re.compile(r"^\s*\[?[\w.-]+@(?P<host>[\w.-]+)[^\n>#$]*[>#$]", re.M)
 _FILE_SERVER = re.compile(r"file[\s_-]*server|파일[\s_-]*서버", re.I)
@@ -64,13 +65,17 @@ def judge(text: str) -> tuple[bool, str]:
     hosts = list(dict.fromkeys(m["host"] for m in _PROMPT.finditer(text)))
     if len(hosts) > 1:
         return False, f"서버 {len(hosts)}대의 출력이 섞여 있음 ({', '.join(hosts)}). 서버마다 파일을 나눠 저장"
-    results = [_judge_rows(parse(t)) for t in _tables(text)]
+    tables = [parse(t) for t in _tables(text)]
+    told = [int(n) for n in _COUNT.findall(text)]  # chronyc 가 알려 준 개수 (구버전만 나옴)
+    if len(told) == len(tables) and (bad := next(((n, len(t)) for n, t in zip(told, tables) if n != len(t)), None)):
+        return False, f"NTP 서버 {bad[0]}개 중 {bad[1]}개만 읽음, 원문 확인"
+    results = [_judge_rows(t) for t in tables]
     return next((r for r in results if not r[0]), results[-1])
 
 
 def _judge_rows(rows: list[dict]) -> tuple[bool, str]:
     if not rows:
-        return False, "등록된 NTP 서버 없음"
+        return False, "chronyc 목록에 NTP 서버가 없음 (서버에 NTP 설정이 있는지 확인)"
     selected = next((r for r in rows if r["state"] == "*"), None)
     counts = Counter(_NOTES[r["state"]] for r in rows if r["state"] in _NOTES)
     notes = "".join(f", {k} {v}개" for k, v in counts.items())
