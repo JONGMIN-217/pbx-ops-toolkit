@@ -135,6 +135,8 @@ def detail(command: str, records: list[dict], meta: dict | None = None) -> str:
         busy = [f"{label} {meta[k]}" for k, label in (("busy_trunks", "트렁크"), ("busy_stations", "내선")) if meta.get(k)]
         if busy:
             text += ", busy-out " + "·".join(busy) + " (참고)"
+        if meta.get("from_totals"):
+            text += " — 알람 100건 이상으로 CM 화면 줄이 깨져 화면 합계로 판정"
         return text
     if command == "display capacity":
         from .parsers.capacity import find
@@ -206,11 +208,8 @@ def item_summaries(result: AnalysisResult, extra: list[ItemSummary] | tuple = ()
             if command in ("status aes link", "status aes cti") and not parsed.unparsed:
                 out.append(ItemSummary(command, ITEM_NAMES[command], CHECK, 0, 1, "연결된 링크가 하나도 없음"))
                 continue
-            text = f"해석한 항목 없음 (해석 못 한 줄 {len(parsed.unparsed)}개, 출력 형식 확인)"
-            m = parsed.meta
-            if command == "status media-gateways" and {"links_up", "links_down", "major"} <= m.keys():
-                text += f". 화면 합계: 링크 up {m['links_up']}, down {m['links_down']}, MAJOR {m['major']}"
-            out.append(ItemSummary(command, ITEM_NAMES.get(command, command), CHECK, 0, 0, text))
+            out.append(ItemSummary(command, ITEM_NAMES.get(command, command), CHECK, 0, 0,
+                                   f"해석한 항목 없음 (해석 못 한 줄 {len(parsed.unparsed)}개, 출력 형식 확인)"))
             continue
         text = detail(command, recs, parsed.meta)
         status = CHECK if issues else OK

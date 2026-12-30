@@ -129,11 +129,22 @@ def test_status_trunk_96_all_oos_real():
     assert it.status == "확인필요" and it.detail == "멤버 255개 중 비정상 255 (OOS/FE-idle 255)"
 
 
-def test_media_gateway_row_unread_shows_totals():
-    """경고가 100건을 넘어 줄이 깨진 화면(2026-12-30 실장비): 확인필요로 두고 화면 합계를 보여 준다."""
+def _gateways(text):
     from pbx_ops.cm_sat.analyzer import analyze_texts
     from pbx_ops.cm_sat.summary import item_summaries
 
-    text = (REAL / "status_media_gateways.txt").read_text(encoding="utf-8").replace("0| 4|up ", "6|**tup|")
     [item] = item_summaries(analyze_texts([("status_media_gateways.txt", text)]))
-    assert item.status == "확인필요" and "링크 up 1, down 0, MAJOR 0" in item.detail
+    return item
+
+
+def test_media_gateway_broken_row_uses_totals():
+    """경고가 100건을 넘어 CM 이 줄을 깨뜨려 보낸 화면: 화면 합계(링크·MAJOR)로 판정한다."""
+    text = _read("status_media_gateways_warning100.txt")
+    item = _gateways(text)
+    assert item.status == "OK" and item.count == 1
+    assert "링크 up 1" in item.detail and "MAJOR 외 알람 111건" in item.detail and "화면 합계로 판정" in item.detail
+    down = text.replace("Links Down:    0", "Links Down:    1")
+    assert _gateways(down).status == "확인필요" and "down 1" in _gateways(down).detail
+    assert _gateways(text.replace("Major:    0", "Major:    2")).status == "확인필요"
+    assert _gateways(text.replace("Links Down:    0", "")).status == "확인필요"  # 합계가 없으면 판정하지 않음
+    assert _gateways(text + "Unknown LINE\n").status == "확인필요"
